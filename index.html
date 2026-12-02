@@ -161,6 +161,7 @@ header{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
    <div class="reps" id="reps">-</div>
    <div class="desc" id="desc">-</div>
    <a class="video" id="video" href="#" target="_blank" rel="noopener"><div class="yt"><i></i></div><div><b id="vTitle">동작 영상 보기</b><span>유튜브에서 열려요 · 누르면 운동이 일시정지돼요</span></div></a>
+   <a class="video" id="video2" href="#" target="_blank" rel="noopener"><div class="yt"><i></i></div><div><b id="vTitle2">다음 단계 영상</b><span>유튜브에서 열려요 · 누르면 운동이 일시정지돼요</span></div></a>
    <div class="timerrow">
     <div class="ring">
      <svg viewBox="0 0 160 160"><circle cx="80" cy="80" r="70" fill="none" stroke="#24395a" stroke-width="14"/><circle id="ringFg" cx="80" cy="80" r="70" fill="none" stroke="#2ec4b6" stroke-width="14" stroke-linecap="round" stroke-dasharray="439.82" stroke-dashoffset="0"/></svg>
@@ -218,21 +219,21 @@ const SECS=[
 const STEPS=[
  {s:0,type:'time',name:'제자리 빠르게 걷기',reps:'무릎 높이 들기 · 45초',desc:'뛰지 말고 걸어요. "삑" 소리에 맞춰 무릎을 배꼽 높이까지 올리고 팔도 크게 흔들어요.',beepEach:true,ph:[[45,'march']]},
  {s:0,type:'count',name:'팔 크게 돌리기',reps:'앞·뒤 각 10회',desc:'팔을 쭉 펴고 크게 원을 그려요.',tempo:1.5,beat:0,total:30,blocks:[{n:10,anim:'armF',label:'앞으로 돌려요'},{n:10,anim:'armB',label:'뒤로 돌려요'}]},
- {s:0,type:'count',name:'다리 앞뒤 흔들기',reps:'좌우 각 10회',desc:'벽을 한 손으로 잡고 한 발로 서서, 반대 다리를 시계추처럼 앞뒤로 흔들어요.',link:'ogJE4XziR3o',tempo:1.5,beat:1.5,total:31.5,blocks:[{n:10,anim:'legswing',label:'한쪽 다리'},{n:10,anim:'legswing|m',label:'다리 바꿔요'}]},
+ {s:0,type:'count',name:'다리 앞뒤 흔들기',reps:'좌우 각 10회',desc:'양손을 골반에 얹고 한 발로 버티고 서서, 반대 다리를 시계추처럼 앞뒤로 흔들어요.',link:'ogJE4XziR3o',tempo:2.5,beat:2.5,total:53.5,blocks:[{n:10,anim:'legswing',label:'한쪽 다리'},{n:10,anim:'legswing|m',label:'다리 바꿔요'}]},
  {s:0,type:'time',name:'곰 걷기 → 게 걷기',reps:'각 30초',desc:'곰 걷기는 무릎을 바닥에 대지 않고, 게 걷기는 엉덩이를 들고 걸어요.',link:'shorts/q7ZIMTAwIIo',ph:[[30,'bear','곰 걷기'],[30,'crab','게 걷기로!']]},
  {s:1,type:'time',name:'한 발 서기',reps:'왼발 → 오른발 × 2번 · 각 30초',desc:'서 있는 다리 무릎을 살짝 굽히고 흔들리지 않게 버텨요.',ph:[[30,'onefoot','왼발로 서요','왼발로 서요'],[30,'onefoot|m','오른발로 서요'],[30,'onefoot','다시 왼발로'],[30,'onefoot|m','다시 오른발로']]},
  {s:1,type:'time',name:'양말 공 토스 → 풍선 튕기기',reps:'각 40초',desc:'양말 공을 위로 던지고 박수 1번 친 뒤 잡아요. 다음엔 풍선을 양손으로 번갈아 튕겨요.',ph:[[40,'toss','양말 공 토스 (박수 1번!)'],[40,'balloon','풍선 튕기기로!']]},
  {s:1,type:'react',name:'무릎 꿇고 빠르게 일어나기',reps:'좌우 각 5회 · "삑" 소리에 일어나기',desc:'한쪽 무릎을 꿇고 준비해요. "삑" 소리가 나면 앞다리로 바닥을 밀며 빠르게 일어나고, 뒷다리 무릎을 앞으로 끌어올려 한 발로 2초 멈춰요.',link:'Xq_DhdVGQeM',sec:60},
  {s:1,type:'dir',name:'방향 반응 게임',reps:'1분 45초',desc:'노랗게 켜진 칸 쪽으로 한 걸음 갔다가 가운데로 돌아와요. 위 칸은 뒤, 아래 칸은 앞이에요.',sec:105},
  {s:2,type:'count',name:'별 모양 균형 잡기',reps:'한 발로 서서 앞·옆·뒤·옆 찍기, 좌우 각 5바퀴',desc:'한 발로 서서 무릎을 살짝 굽혀요. 다른 발끝으로 앞, 옆, 뒤, 반대쪽 옆을 살짝 찍고 매번 제자리로 돌아와요. 찍는 발에 체중을 싣지 않아요.',link:'Ow02kvMBbCk',tempo:2.5,beat:2.5,total:107.5,blocks:[{n:20,anim:'star',label:'한쪽 발로 서요',words:['앞','옆','뒤','옆'],per:4},{n:20,anim:'star|m',label:'발 바꿔요',words:['앞','옆','뒤','옆'],per:4}]},
- {s:2,type:'time',name:'좌우 셔플 이동',reps:'20초 × 3세트',desc:'자세를 낮추고 발을 끌듯이 옆으로 빠르게 이동해요. 발이 엇갈리지 않게!',link:'h9s3NYIA85o',ph:[[20,'shuffle','1세트'],[20,'shuffle','2세트'],[20,'shuffle','마지막 세트!']]},
- {s:2,type:'count',name:'옆으로 크게 런지',reps:'좌우 번갈아 각 8회',desc:'옆으로 크게 한 발 내딛고 엉덩이를 뒤로 빼며 앉았다가 돌아와요.',link:'acvIb1Hzh5M',tempo:2,beat:0,total:40,blocks:[{n:16,anim:'sidelunge'}]},
- {s:2,type:'count',name:'밴드 몸통 돌리기',reps:'좌우 각 10회',desc:'문고리에 밴드를 걸고 옆으로 서서, 하체부터 몸통을 돌리며 당겨요.',tempo:2,beat:2,total:45,blocks:[{n:10,anim:'rot',label:'한쪽'},{n:10,anim:'rot|m',label:'반대쪽으로'}]},
- {s:3,type:'count',name:'밴드 당겨 벌리기',reps:'15회 × 2세트',desc:'팔을 앞으로 쭉 펴고 밴드를 양옆으로 벌려요. 등 뒤 날개뼈를 모아요.',link:'CNh2RxeJ9xY',tempo:2.5,beat:2.5,total:77.5,blocks:[{n:15,anim:'pull',label:'1세트'},{n:15,anim:'pull',label:'2세트'}]},
+ {s:2,type:'stick',name:'옆으로 디디고 멈추기',reps:'좌우 번갈아 각 6회 · 2초 멈추기',desc:'수비자세로 준비하다가 "디뎌" 소리에 옆으로 크게 한 발 디디고 그 발 하나로 멈춰요. 2초 버티다가 "삑" 소리가 나면 가운데로 돌아와 다시 수비자세! 무릎은 발끝 방향, 상체는 세운 채로.',link:'_36vECDJctg',link2:'gVOcVNQ6h5U',link2Title:'다음 단계 영상 (점프 버전)',sec:50},
+ {s:2,type:'count',name:'옆으로 크게 런지',reps:'좌우 번갈아 각 8회',desc:'옆으로 크게 한 발 내딛고 엉덩이를 뒤로 빼며 앉았다가 돌아와요.',link:'acvIb1Hzh5M',tempo:3,beat:0,total:49,blocks:[{n:16,anim:'sidelunge'}]},
+ {s:2,type:'count',name:'밴드 몸통 돌리기',reps:'좌우 각 10회',desc:'문고리에 밴드를 걸고 옆으로 서서, 하체부터 몸통을 돌리며 당겨요.',link:'JUnqLosLGcs',link2:'-EQIbRinzhc',link2Title:'영상 보기 2',tempo:2,beat:2,total:45,blocks:[{n:10,anim:'rot',label:'한쪽'},{n:10,anim:'rot|m',label:'반대쪽으로'}]},
+ {s:3,type:'count',name:'밴드 당겨 벌리기',reps:'15회 × 2세트 (1세트 손등 위 · 2세트 손등 아래)',desc:'팔을 앞으로 쭉 펴고 밴드를 양옆으로 벌려요. 1세트는 손등이 위로, 2세트는 손등이 바닥 쪽으로 가게 잡아요. 등 뒤 날개뼈를 모아요.',link:'CNh2RxeJ9xY',tempo:2.5,beat:2.5,total:77.5,blocks:[{n:15,anim:'pull',label:'손등 위로'},{n:15,anim:'pull',label:'손등 아래로'}]},
  {s:3,type:'count',name:'밴드 바깥으로 돌리기',reps:'좌우 각 12회 × 2세트',desc:'문고리에 밴드를 걸고, 팔꿈치를 옆구리에 딱 붙인 채 바깥쪽으로 돌려요.',link:'aaNbjzepJuc',tempo:2.5,beat:2.5,total:127.5,blocks:[{n:12,anim:'ext',label:'한쪽 팔'},{n:12,anim:'ext|m',label:'팔 바꿔요'},{n:12,anim:'ext',label:'2세트'},{n:12,anim:'ext|m',label:'팔 바꿔요'}]},
  {s:3,type:'count',name:'밴드 안으로 돌리기',reps:'좌우 각 12회 × 2세트',desc:'같은 자세로 이번엔 안쪽으로 돌려요. 천천히 돌아와요.',link:'BIW-nwry9cY',tempo:2.5,beat:2.5,total:127.5,blocks:[{n:12,anim:'int',label:'한쪽 팔'},{n:12,anim:'int|m',label:'팔 바꿔요'},{n:12,anim:'int',label:'2세트'},{n:12,anim:'int|m',label:'팔 바꿔요'}]},
- {s:3,type:'count',name:'밴드 Y·T 자세',reps:'각 10회',desc:'팔을 Y자, T자로 벌려요. 어깨가 귀 쪽으로 올라가지 않게!',link:'B7zOfA7dx4E',tempo:2.5,beat:2.5,total:52.5,blocks:[{n:10,anim:'Y',label:'Y 자세'},{n:10,anim:'T',label:'T 자세'}]},
- {s:4,type:'count',name:'밴드 옆걸음',reps:'좌우 각 10걸음',desc:'무릎 위에 밴드를 끼우고 자세를 낮춰 옆으로 걸어요.',link:'1hCKcwwGaww',tempo:1.5,beat:0,total:30,blocks:[{n:10,anim:'bandwalk',label:'오른쪽으로'},{n:10,anim:'bandwalk|m',label:'왼쪽으로'}]},
+ {s:3,type:'count',name:'밴드 Y 자세',reps:'10회 × 2세트',desc:'팔을 Y자로 들어 올려요. 등으로 날개뼈를 아래로 누르는 느낌! 어깨가 귀 쪽으로 올라가지 않게 해요.',link:'shorts/lxsMqBKXVv4',linkTitle:'동작 영상 보기 (Y레이즈)',link2:'hzARk9wm7JU',link2Title:"영상 보기 2 (Y's and T's)",tempo:2.5,beat:2.5,total:52.5,blocks:[{n:10,anim:'Y',label:'1세트'},{n:10,anim:'Y',label:'2세트'}]},
+ {s:4,type:'count',name:'옆으로 누워 다리 들기',reps:'좌우 각 12회',desc:'옆으로 누워 아래 다리는 살짝 굽히고, 위 다리를 쭉 편 채로 천장 쪽으로 들었다가 천천히 내려요. 발끝은 정면을 보게 하고, 골반이 뒤로 넘어가지 않게!',link:'gBlYD2hYDEM',tempo:2.5,beat:2.5,total:63.5,blocks:[{n:12,anim:'sideleg',label:'한쪽 다리'},{n:12,anim:'sideleg|m',label:'반대쪽으로 누워요'}]},
  {s:4,type:'count',name:'스쿼트',reps:'15회',desc:'엉덩이를 뒤로 빼면서 앉고, 무릎은 발끝 방향으로!',link:'SmnCqGYOORU',tempo:2,beat:0,total:30,blocks:[{n:15,anim:'squat'}]},
  {s:4,type:'time',name:'플랭크',reps:'40초 버티기',desc:'머리부터 발끝까지 일자! 엉덩이가 처지지 않게 버텨요.',link:'Zq8nRY9P_cM',ph:[[40,'plank','버텨요!']]},
  {s:4,type:'count',name:'데드버그',reps:'좌우 번갈아 각 8회',desc:'허리를 바닥에 붙이고, 반대쪽 팔과 다리를 천천히 뻗어요.',link:'TzE9l0n11Zk',tempo:3.5,beat:0,total:60,blocks:[{n:16,anim:'deadbug'}]},
@@ -282,6 +283,9 @@ const STB=f({...STH,y:186.5,l1:25,s1:-25,l2:-5,s2:45,tap:2});
 const STX=f({...STH,y:186.5,l1:25,s1:-25,l2:25,s2:25,tap:3});
 const KN=s({y:217,l1:85,s1:0,l2:0,s2:-88,a1:10,f1:20,a2:-10,f2:-5});
 const UP=s({y:179,l1:0,s1:0,l2:90,s2:0,a1:-40,f1:50,a2:50,f2:140});
+const SC=f({y:192,t:8,l1:24,s1:-6,l2:-24,s2:6,a1:28,f1:-30,a2:-28,f2:30});
+const SS=f({x:112,y:181,t:-5,l2:-12,s2:8,l1:15,s1:-50,a1:55,f1:70,a2:-55,f2:-70});
+const SM=mir(SS,true);
 const MID={l1:5,s1:5,l2:5,s2:5,a1:0,f1:30,a2:0,f2:30};
 const bwFrames=[];for(let k=0;k<10;k++){bwFrames.push(f({...bwN,x:105+9*k}));bwFrames.push(f({...bwW,x:109.5+9*k}));}bwFrames.push(f({...bwN,x:195}));
 
@@ -289,7 +293,7 @@ const AN={
  march:{ms:1100,frames:[s({l1:85,s1:0,l2:0,s2:0,a1:-30,f1:70,a2:30,f2:120}),s(MID),s({l2:85,s2:0,l1:0,s1:0,a1:30,f1:120,a2:-30,f2:70}),s(MID)]},
  armF:{ms:1500,linear:true,noloop:true,frames:[0,90,180,270,360].map(a=>s({a1:a,f1:a,a2:a+12,f2:a+12}))},
  armB:{ms:1500,linear:true,noloop:true,frames:[360,270,180,90,0].map(a=>s({a1:a,f1:a,a2:a+12,f2:a+12}))},
- legswing:{ms:1500,props:{wall:212},frames:[s({a1:82,f1:86,a2:-10,f2:-10,l2:0,s2:0,l1:-35,s1:-38}),s({a1:82,f1:86,a2:-10,f2:-10,l2:0,s2:0,l1:60,s1:55})]},
+ legswing:{ms:1500,frames:[s({...H,l2:0,s2:0,l1:-35,s1:-38}),s({...H,l2:0,s2:0,l1:60,s1:55})]},
  bear:{ms:900,frames:[s({x:130,y:192,t:100,a1:30,f1:26,a2:14,f2:16,l1:-26,s1:-30,l2:-38,s2:-36}),s({x:130,y:192,t:100,a1:14,f1:16,a2:30,f2:26,l1:-38,s1:-36,l2:-26,s2:-30})]},
  crab:{ms:900,frames:[s({x:150,y:215,t:-75,a1:-12,f1:-12,a2:-20,f2:-20,l1:100,s1:0,l2:108,s2:-6}),s({x:150,y:212,t:-75,a1:-16,f1:-16,a2:-14,f2:-14,l1:108,s1:-6,l2:100,s2:0})]},
  onefoot:{ms:1600,frames:[s({l1:88,s1:-2,l2:0,s2:0,a1:70,f1:75,a2:-50,f2:-45,t:-2}),s({l1:85,s1:2,l2:0,s2:0,a1:66,f1:72,a2:-46,f2:-48,t:2})]},
@@ -313,6 +317,8 @@ const AN={
  plank:{ms:2000,frames:[s({x:120,y:226,t:90,a1:0,f1:90,a2:2,f2:88,l1:-68,s1:-68,l2:-70,s2:-70}),s({x:120,y:224,t:90,a1:0,f1:90,a2:2,f2:88,l1:-68,s1:-68,l2:-70,s2:-70})]},
  ninety:{ms:3000,props:{front:true},frames:[f({y:252,t:-20,l2:-92,s2:92,l1:92,s1:92,a1:20,f1:-10,a2:-30,f2:-20}),f({y:252,t:-27,l2:-92,s2:92,l1:92,s1:92,a1:16,f1:-14,a2:-34,f2:-24})]},
  frog:{ms:3000,frames:[s({x:130,y:222,t:95,a1:0,f1:90,a2:3,f2:88,l1:-10,s1:-90,l2:-14,s2:-92}),s({x:118,y:224,t:100,a1:-10,f1:85,a2:-7,f2:83,l1:-25,s1:-90,l2:-29,s2:-92})]},
+ sideleg:{ms:2500,frames:[s({x:170,y:246,t:-90,a1:90,f1:90,a2:-95,f2:160,l2:92,s2:80,l1:90,s1:90}),s({x:170,y:246,t:-90,a1:90,f1:90,a2:-95,f2:160,l2:92,s2:80,l1:125,s1:125})]},
+ stepstick:{ms:9000,rpc:2,props:{front:true},frames:[SC,SS,SS,SS,SC,SC,SC,SM,SM,SM,SC,SC]},
  rest:{ms:3000,frames:[s({}),s({y:181})]},
  deadbug:{ms:7000,rpc:2,frames:[{...DB},{...DB,a1:265,f1:265,l2:100,s2:100},{...DB},{...DB,a2:265,f2:265,l1:100,s1:100}]},
  pitch:{ms:2500,props:{towel:true},frames:[
@@ -407,9 +413,12 @@ function drawAnim(name,phase){
 /* ================= 소리 ================= */
 let ac=null,sound=true,koVoice=null;
 function audio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();}catch(e){}}
-function tone(fq,d,vol,type){if(!sound||!ac)return;try{const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=fq;o.connect(g);g.connect(ac.destination);const t=ac.currentTime;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.03);}catch(e){}}
+function tone(fq,d,vol,type){if(!sound||!ac)return;try{if(ac.state!=='running')ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=fq;o.connect(g);g.connect(ac.destination);const t=ac.currentTime;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.03);}catch(e){}}
 const beep=(fq=880,d=.15)=>tone(fq,d,.32);
-const sharp=()=>{tone(2600,.11,.9,'square');tone(3900,.07,.35,'square');};
+let loudBus=null;
+function getLoud(){if(loudBus)return loudBus;const c=ac.createDynamicsCompressor();c.threshold.value=-40;c.knee.value=0;c.ratio.value=20;c.attack.value=0;c.release.value=.05;const g=ac.createGain();g.gain.value=4;c.connect(g);g.connect(ac.destination);loudBus=c;return c;}
+const sharp=()=>{if(!sound||!ac)return;try{if(ac.state!=='running')ac.resume();const bus=getLoud(),t=ac.currentTime,d=.17;
+ [[2900,'square'],[3400,'square'],[2300,'sawtooth']].forEach(([fq,ty])=>{const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=fq;o.connect(g);g.connect(bus);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(1,t+.004);g.gain.setValueAtTime(1,t+d-.03);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.start(t);o.stop(t+d+.02);});}catch(e){}};
 const tick=()=>tone(2400,.03,.12,'square');
 function pickVoice(){try{const vs=speechSynthesis.getVoices();koVoice=vs.find(v=>/^ko/i.test(v.lang))||null;}catch(e){}}
 try{speechSynthesis.onvoiceschanged=pickVoice;pickVoice();}catch(e){}
@@ -434,7 +443,7 @@ function buildEvents(sg){
   st._b.forEach((b,k)=>{
    const ls=k===0?0:b.start-st.beat;
    ev.push({t:ls,f:()=>{if(b.label)flash(b.label);else hideBanner();if(k===0)say(b.label?st.name+'. '+b.label:st.name+' 시작!',true);else{beep(880,.2);say(b.label);}}});
-   for(let r=0;r<b.n;r++)ev.push({t:b.start+(r+.5)*st.tempo,f:()=>say(b.words?b.words[r%b.words.length]:NUM[r])});
+   for(let r=0;r<b.n;r++)ev.push({t:b.start+(r+(b.at??.5))*st.tempo,f:()=>say(b.words?b.words[r%b.words.length]:NUM[r])});
   });
   if(sg.dur-st._done>1)ev.push({t:st._done+.4,f:()=>{flash('끝! 잠깐 쉬어요');say('끝!');}});
  }else if(st.type==='strike'){
@@ -443,6 +452,13 @@ function buildEvents(sg){
   game={kind:'strike',P};
   ev.push({t:0,f:()=>{hideBanner();say(st.name+' 시작!',true);}});
   P.forEach(p=>ev.push({t:p.t,f:()=>tone(1500,.05,.25,'square')}));
+ }else if(st.type==='stick'){
+  const R=[];let st0=1;
+  for(let r=0;r<12;r++){const start=st0,go=start+(r===0?1.5:2),bp=go+2;R.push({r,side:r%2,start,go,bp});st0=bp;}
+  game={kind:'stick',R,done:R[11].bp};
+  ev.push({t:0,f:()=>{flash('수비자세');say(st.name+'. 수비자세',true);}});
+  R.forEach(q=>{ev.push({t:q.go,f:()=>{hideBanner();say('디뎌');}});ev.push({t:q.bp,f:()=>{sharp();setTimeout(sharp,120);flash('돌아와서 수비자세');}});});
+  ev.push({t:R[11].bp+.8,f:()=>{flash('끝! 잠깐 쉬어요');say('끝!');}});
  }else if(st.type==='react'){
   let R,sw,t;
   do{R=[];t=.8;sw=0;for(let side=0;side<2;side++){if(side===1){sw=t;t+=2.5;}for(let r=0;r<5;r++){const prep=2+Math.random()*2;R.push({side,r,start:t,fire:t+prep,end:t+prep+2});t+=prep+2;}}}while(t>sg.dur-.5);
@@ -473,7 +489,8 @@ function renderInfo(){
  $('name').textContent=rest?'쉬는 시간 10초':st.name;
  $('reps').textContent=rest?'다음: '+st.name:st.reps;
  $('desc').textContent=rest?st.reps+' · '+st.desc:st.desc;
- const v=$('video');if(st.link){v.href=YT(st.link);$('vTitle').textContent=rest?'다음 운동 영상 보기':'동작 영상 보기';v.classList.add('on');}else v.classList.remove('on');
+ const v=$('video');if(st.link){v.href=YT(st.link);$('vTitle').textContent=rest?'다음 운동 영상 보기':(st.linkTitle||'동작 영상 보기');v.classList.add('on');}else v.classList.remove('on');
+ const v2=$('video2');if(st.link2){v2.href=YT(st.link2);$('vTitle2').textContent=st.link2Title||'영상 보기 2';v2.classList.add('on');}else v2.classList.remove('on');
  const nx=rest?STEPS[sg.i+1]:STEPS[sg.i+1];
  $('next').innerHTML=rest?'':(nx?'다음: <b>'+nx.name+'</b>':'<b>마지막 운동이에요!</b>');
  $('tag').classList.toggle('on',rest);
@@ -487,6 +504,7 @@ function renderInfo(){
 }
 function curPhaseLabel(st){
  if(st.type==='time'){let a=0;for(const p of st.ph){a+=p[0];if(el<a)return p[2]||'';}return '';}
+ if(st.type==='stick'&&game&&game.kind==='stick'){for(const q of game.R){if(el<q.go)return '수비자세…';if(el<q.bp)return '한 발로 버텨요!';}return '끝! 잠깐 쉬어요';}
  if(st.type==='react'&&game&&game.kind==='react'){for(const x of game.R){if(el>=x.start&&el<x.end)return el<x.fire?'준비… 소리를 기다려요':'일어나서 멈춰요!';}return el<game.done?'오른 무릎 앉아':'끝! 잠깐 쉬어요';}
  if(st.type==='count'){for(let k=0;k<st._b.length;k++){const b=st._b[k];if(el<b.end)return b.label||'';}return '끝! 잠깐 쉬어요';}
  return '';
@@ -499,6 +517,7 @@ function drawStage(){
  if(sg.kind==='rest'){
   const nm=st.type==='time'?st.ph[0][1]:st.type==='count'?st.blocks[0].anim:null;
   if(st.type==='react'){render(KN,{},false,false);return;}
+  if(st.type==='stick'){render(SC,{},true,false);return;}
   if(nm){const A=AN[nm.replace('|m','')];drawAnim(nm,((animClock/ (A.ms))%1));}else drawAnim('rest',(animClock%3000)/3000);
   return;
  }
@@ -512,9 +531,20 @@ function drawStage(){
   const rel=el-b.start;drawAnim(b.anim,(rel/(st.tempo*A.rpc))%1);
   if(b.per){const rd=Math.min(b.n/b.per,Math.floor(rel/(st.tempo*b.per))+1);$('cNow').textContent=rd;$('cOf').textContent=' / '+(b.n/b.per)+' 바퀴';
    const ti=Math.floor(rel/st.tempo)%b.per,inTap=((rel/st.tempo)%1)>.25&&((rel/st.tempo)%1)<.75;showStar(b.anim.endsWith('|m'),inTap?ti:-1);}
-  else{const shown=Math.min(b.n,Math.floor(rel/st.tempo+.5));$('cNow').textContent=shown;$('cOf').textContent=' / '+b.n;}
+  else{const shown=Math.min(b.n,Math.floor(rel/st.tempo+1-(b.at??.5)));$('cNow').textContent=shown;$('cOf').textContent=' / '+b.n;}
   ctr.classList.add('on');
   return;
+ }
+ if(st.type==='stick'&&game&&game.kind==='stick'){
+  const E=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;const SP=q=>q.side?SM:SS;let p=SC,n=0;
+  for(const q of game.R){
+   if(el<q.go){p=(q.r>0&&el<q.start+.5)?lerp(SP(game.R[q.r-1]),SC,E(Math.min(1,(el-q.start)/.5))):SC;break;}
+   n=q.r+1;
+   if(el<q.bp){p=lerp(SC,SP(q),E(Math.min(1,(el-q.go)/.25)));break;}
+   if(q.r===11){p=lerp(SP(q),SC,E(Math.min(1,(el-q.bp)/.5)));}
+  }
+  $('cNow').textContent=n;$('cOf').textContent=' / 12';ctr.classList.add('on');
+  render(p,{},true,false);return;
  }
  if(st.type==='react'&&game&&game.kind==='react'){
   let q=null;for(const x of game.R){if(el>=x.start&&el<x.end){q=x;break;}}
@@ -601,6 +631,7 @@ $('playBtn').onclick=toggle;
 $('prevBtn').onclick=()=>{if(!started)return;skipPre();const sg=SEGS[si];if(sg.kind==='step'&&el>3)enter(si);else gotoStep(Math.max(0,sg.kind==='rest'?sg.i-1:sg.i-1));};
 $('nextBtn').onclick=()=>{if(!started)return;skipPre();const sg=SEGS[si];if(sg.kind==='rest')enter(si+1);else if(sg.i<STEPS.length-1)gotoStep(sg.i+1);};
 $('video').addEventListener('click',()=>{if(running)setRunning(false);});
+$('video2').addEventListener('click',()=>{if(running)setRunning(false);});
 $('soundBtn').onclick=()=>{audio();sound=!sound;$('soundBtn').textContent=sound?'🔊 소리 켬':'🔇 소리 끔';if(!sound)hush();};
 $('listBtn').onclick=()=>{renderInfo();$('listOv').classList.add('on');};
 $('closeList').onclick=()=>$('listOv').classList.remove('on');
