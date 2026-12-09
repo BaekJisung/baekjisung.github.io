@@ -1,0 +1,16 @@
+{
+  "name": "스케줄 버디",
+  "short_name": "스케줄버디",
+  "description": "아이 공부 스케줄과 숙제를 부모와 아이가 함께 관리해요",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F6FA",
+  "theme_color": "#2563EB",
+  "lang": "ko",
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
