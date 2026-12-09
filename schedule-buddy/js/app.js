@@ -279,6 +279,11 @@ async function loadProfile() {
   }, (e) => { console.error(e); if (state.profile.role === 'child') viewDisconnected(); }));
   state.unsub.push(onSnapshot(collection(db, 'families', fid, 'members'), (qs) => {
     state.members = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+    // 방금 만든 코드로 아이가 연결되면 코드 상자를 닫아요
+    if (state.invite && state.members.some((m) => m.role === 'child' && m.code === state.invite.code)) {
+      state.invite = null;
+      if (state.profile.role === 'parent' && !first) toast('아이 기기가 연결됐어요!');
+    }
     if (state.profile.role === 'child' && !state.members.find((m) => m.id === uid) && !first) return viewDisconnected();
     first = false;
     route();
