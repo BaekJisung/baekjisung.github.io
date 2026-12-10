@@ -6,10 +6,14 @@ import { state, setRenderer, rerender, clearSubs, subscribeData } from './store.
 import { esc, toast, deviceName, isIOS, isStandalone, icon } from './util.js';
 import { parentView } from './parent.js';
 import { childView, checkAlarms } from './child.js';
+import { unlockAudio } from './fx.js';
 
 const $app = document.getElementById('app');
 let handlers = {};
 let pending = false;
+
+// 첫 터치 때 소리 장치를 깨워둬요 (아이폰은 이렇게 해야 나중에 알림 소리를 낼 수 있어요)
+document.addEventListener('pointerdown', unlockAudio, { passive: true });
 
 // 버튼 클릭은 한 곳에서 받아서, 지금 화면의 처리 함수로 넘겨요
 $app.addEventListener('click', (e) => {
@@ -20,7 +24,7 @@ $app.addEventListener('click', (e) => {
 });
 $app.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
-  const map = { qtask: 'quickTask', hw: 'hwAdd', cname: 'create', code: 'join' };
+  const map = { qtask: 'quickTask', hw: 'hwAdd', wish: 'wishAdd', cname: 'create', code: 'join' };
   const act = map[e.target.id];
   if (act && handlers[act]) { e.preventDefault(); handlers[act](e.target, e); }
 });
@@ -48,8 +52,9 @@ function draw() {
       const { html, handlers: h } = parentView({ moreHandlers });
       show(html, h, false);
     } else {
-      const { html, handlers: h } = childView();
+      const { html, handlers: h, after } = childView();
       show(html, h, true);
+      if (after) after();
     }
   }
 }
@@ -246,7 +251,7 @@ onAuthStateChanged(auth, async (user) => {
   state.user = user;
   if (!user) {
     clearSubs();
-    Object.assign(state, { profile: null, family: null, members: [], invite: null, schedules: [], books: [], tasks: [], comps: {} });
+    Object.assign(state, { profile: null, family: null, members: [], invite: null, schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [] });
     state.ui.tab = 'today'; state.ui.form = null; state.ui.bookForm = null;
     if (screen !== 'join') go('landing');
     return;

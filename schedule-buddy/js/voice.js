@@ -1,24 +1,42 @@
 // 음성 인식: 기기에 들어 있는 음성 인식을 써요 (별도 비용 없음)
 export const voiceSupported = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
-export function listen({ onText, onEnd, onError }) {
+export function listen({ onText, onEnd, onError, maxMs = 60000 }) {
+  // 마이크를 다시 누를 때까지 계속 들어요. 아이폰처럼 중간에 끊기면 자동으로 다시 켜서 이어 받아써요.
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { onError && onError('unsupported'); return null; }
-  const r = new SR();
-  r.lang = 'ko-KR';
-  r.interimResults = true;
-  r.continuous = false;
-  let finalText = '';
-  r.onresult = (e) => {
-    let text = '';
-    for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
-    finalText = text;
-    onText && onText(text);
-  };
-  r.onerror = (e) => onError && onError(e.error || 'error');
-  r.onend = () => onEnd && onEnd(finalText);
-  try { r.start(); } catch (e) { onError && onError('start'); return null; }
-  return r;
+  let stopped = false, finals = '', interim = '', r = null, restarts = 0;
+  const timer = setTimeout(() => ctrl.stop(), maxMs);
+  const text = () => (finals + ' ' + interim).replace(/\s+/g, ' ').trim();
+  function start() {
+    r = new SR();
+    r.lang = 'ko-KR';
+    r.interimResults = true;
+    r.continuous = true;
+    r.onresult = (e) => {
+      interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (e.results[i].isFinal) finals += ' ' + t; else interim += ' ' + t;
+      }
+      onText && onText(text());
+    };
+    r.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return; // 잠깐 조용했던 것뿐이라 계속 들어요
+      stopped = true; clearTimeout(timer);
+      onError && onError(e.error || 'error');
+    };
+    r.onend = () => {
+      if (interim) { finals += ' ' + interim; interim = ''; }
+      if (!stopped && restarts < 20) { restarts++; try { start(); return; } catch (err) { /* 아래에서 끝내요 */ } }
+      clearTimeout(timer);
+      if (!ctrl._done) { ctrl._done = true; onEnd && onEnd(text()); }
+    };
+    r.start();
+  }
+  const ctrl = { _done: false, stop() { stopped = true; try { r && r.stop(); } catch (e) { /* 이미 멈춤 */ } } };
+  try { start(); } catch (e) { clearTimeout(timer); onError && onError('start'); return null; }
+  return ctrl;
 }
 
 // ---- 말한 일정 문장을 요일·시간·이름으로 나누기 ----

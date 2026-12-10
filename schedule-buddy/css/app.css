@@ -115,3 +115,37 @@ body {
 .alarm-title { margin: 2px 0 0; font-size: 18px; font-weight: 700; }
 @keyframes pulse { 50% { transform: scale(1.02); } }
 .note b { font-weight: 700; }
+
+/* ---- 3단계: 보상·여가·애니메이션 ---- */
+.chip.purple { background: #EFE7FD; color: #6D28D9; }
+.chip.pts { background: var(--orange-soft); color: var(--orange-ink); }
+.tag-leisure { color: #6D28D9; font-weight: 700; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; background: var(--bg); padding: 4px; border-radius: 12px; }
+.seg button { min-height: 42px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 14px; font-weight: 500; color: var(--muted); cursor: pointer; }
+.seg button.on { background: #fff; color: var(--blue-dark); font-weight: 700; box-shadow: 0 1px 3px rgba(20,30,60,.12); }
+.pts-card { background: var(--orange-soft); }
+.pts-card .num { color: var(--ink); }
+.pending { margin: 0; text-align: right; font-size: 14px; font-weight: 700; color: var(--orange-ink); }
+.pending span { font-size: 12px; font-weight: 400; }
+.goal { display: flex; flex-direction: column; gap: 8px; }
+.goal + .goal { padding-top: 12px; border-top: 1px solid #EEF0F4; }
+.pct { margin: 0; font-size: 14px; font-weight: 700; color: #A8380A; }
+.bar.orange > div { background: var(--orange); }
+.next-card.leisure, .alarm-card.leisure { background: #7C3AED; }
+.list-item.col { flex-direction: column; align-items: stretch; gap: 8px; }
+.goal-form { display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 12px; background: var(--bg); }
+.celebrate { position: fixed; inset: 0; background: rgba(17,24,39,.55); display: flex; align-items: center; justify-content: center; padding: 24px; z-index: 40; }
+.celebrate-box { background: #fff; border-radius: 20px; padding: 28px 20px 20px; text-align: center; display: flex; flex-direction: column; gap: 10px; max-width: 360px; width: 100%; animation: pop .35s ease-out; }
+.celebrate-box h2 { margin: 0; font-size: 22px; }
+.big-emoji { font-size: 56px; margin: 0; line-height: 1; }
+@keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 60; overflow: hidden; }
+.fx-piece { position: fixed; width: 9px; height: 13px; border-radius: 2px; animation: burst 1.3s cubic-bezier(.15,.7,.3,1) forwards; }
+@keyframes burst {
+  0% { transform: translate(-50%, -50%) rotate(0); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 220px)) rotate(var(--r)); opacity: 0; }
+}
+.fx-float { white-space: nowrap; position: fixed; transform: translate(-50%, 0); font-size: 24px; font-weight: 700; color: var(--orange); text-shadow: 0 2px 6px rgba(0,0,0,.15); pointer-events: none; z-index: 61; animation: floatUp 1.3s ease-out forwards; }
+@keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, 0) scale(.6); } 20% { opacity: 1; transform: translate(-50%, -20px) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -110px) scale(1); } }
+.tab { font-size: 13px; }

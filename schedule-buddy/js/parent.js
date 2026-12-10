@@ -1,5 +1,6 @@
 // 부모 화면
 import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan } from './store.js';
+import { rewardsTab, rewardHandlers } from './rewards.js';
 import { esc, toast, DAYS, ymd, addDays, fmtMD, icon, isStandalone } from './util.js';
 import { listen, voiceSupported, parseSchedule } from './voice.js';
 
@@ -18,9 +19,10 @@ export function parentView(ctx) {
   else if (ui.tab === 'today') body = todayTab(ctx);
   else if (ui.tab === 'sched') body = schedTab(ctx);
   else if (ui.tab === 'prog') body = progTab(ctx);
+  else if (ui.tab === 'reward') body = rewardsTab();
   else body = moreTab(ctx);
 
-  const tabs = [['today', '오늘'], ['sched', '스케줄'], ['prog', '진도'], ['more', '연결·설정']];
+  const tabs = [['today', '오늘'], ['sched', '스케줄'], ['prog', '진도'], ['reward', '보상'], ['more', '설정']];
   const showTabs = !ui.form && !ui.bookForm;
   const now = new Date();
   const html = `
@@ -40,8 +42,8 @@ export function parentView(ctx) {
     delTask: async (el) => { if (confirm('이 할 일을 지울까요?')) { try { await deleteTask(el.dataset.arg); } catch (e) { toast('지우지 못했어요'); } } },
     quickTask: () => quickTask(),
     quickMic: (el) => micInto('#qtask', el),
-    newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '' }; rerender(); },
-    editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { ...s, days: [...s.days] }; rerender(); } },
+    newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '', type: 'study', points: 30 }; rerender(); },
+    editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days] }; rerender(); } },
     ...formHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
     editBook: (el) => { const b = state.books.find((x) => x.id === el.dataset.arg); if (b) { ui.bookForm = { ...b }; rerender(); } },
@@ -53,6 +55,7 @@ export function parentView(ctx) {
       if (!b || v === '') return;
       try { await logBook(b, v); ui.logBook = null; toast('진도를 기록했어요'); rerender(); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
     },
+    ...rewardHandlers(),
     ...ctx.moreHandlers
   };
   return { html, handlers };
@@ -60,13 +63,15 @@ export function parentView(ctx) {
 
 // ---------- 오늘 ----------
 function todayTab() {
-  const items = itemsFor(ymd());
-  const done = items.filter((i) => i.status !== 'todo').length;
-  const waiting = items.filter((i) => i.status === 'done').length;
+  const all = itemsFor(ymd());
+  const items = all;
+  const work = all.filter((i) => !i.leisure);
+  const done = work.filter((i) => i.status !== 'todo').length;
+  const waiting = work.filter((i) => i.status === 'done').length;
   const tomorrow = itemsFor(addDays(ymd(), 1));
   return `
     <div class="card stats">
-      <div><p class="lbl">오늘 할 일</p><p class="num">${items.length}</p></div>
+      <div><p class="lbl">오늘 할 일</p><p class="num">${work.length}</p></div>
       <div><p class="lbl">완료</p><p class="num">${done}</p></div>
       <div><p class="lbl">확인 대기</p><p class="num ${waiting ? 'warn' : ''}">${waiting}</p></div>
     </div>
@@ -76,7 +81,8 @@ function todayTab() {
         <div class="list-item">
           <div class="time">${esc(i.start || '언제든')}</div>
           <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}</div>
-          ${i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인</button>`
+          ${i.leisure ? `<span class="chip purple">놀이 ~${esc(i.end)}</span>`
+            : i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button>`
             : `<span class="chip ${STATUS[i.status].cls}">${STATUS[i.status].t}</span>`}
           ${i.kind === 'task' && i.status === 'todo' ? `<button class="icon-btn" data-act="delTask" data-arg="${esc(i.id)}" aria-label="할 일 지우기">${icon.trash}</button>` : ''}
         </div>`).join('') : '<p class="lbl">오늘은 정해진 일정이 없어요. 스케줄 탭에서 요일별 일정을 넣어보세요.</p>'}
@@ -134,7 +140,7 @@ function schedTab() {
       ${list.length ? list.map((s) => `
         <button class="list-item clickable" data-act="editSched" data-arg="${esc(s.id)}">
           <div class="time">${esc(s.start)}<span class="lbl">${esc(s.end)}</span></div>
-          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.days.map((x) => DAYS[x]).join('·')} · ${s.alarm !== false ? '알림 켜짐' : '알림 꺼짐'}</p></div>
+          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${s.alarm !== false ? '알림 켜짐' : '알림 꺼짐'}${s.type !== 'leisure' && (s.points ?? 30) ? ' · ' + (s.points ?? 30) + '점' : ''}</p></div>
           <span class="lbl">수정</span>
         </button>`).join('') : '<p class="lbl">아직 일정이 없어요.</p>'}
     </div>
@@ -155,6 +161,11 @@ function scheduleForm() {
       ${fm._spoken ? `<p class="spoken" id="spoken">“${esc(fm._spoken)}”</p>` : '<p class="spoken" id="spoken" hidden></p>'}
     </div>` : ''}
     <div class="card">
+      <div class="field"><label>어떤 시간인가요?</label>
+        <div class="seg">
+          <button class="${fm.type !== 'leisure' ? 'on' : ''}" data-act="formType" data-arg="study" aria-pressed="${fm.type !== 'leisure'}">공부·학원</button>
+          <button class="${fm.type === 'leisure' ? 'on' : ''}" data-act="formType" data-arg="leisure" aria-pressed="${fm.type === 'leisure'}">여가·놀이</button>
+        </div></div>
       <div class="field"><label for="f-title">일정 이름</label><input id="f-title" class="inp" value="${esc(fm.title)}" placeholder="예: 수학 학원" maxlength="40"></div>
       <div class="field"><label>반복 요일</label>
         <div class="daybar">${DAYS.map((n, i) => `<button class="day ${fm.days.includes(i) ? 'on' : ''} ${i === 0 ? 'sun' : ''}" data-act="formDay" data-arg="${i}" aria-pressed="${fm.days.includes(i)}">${n}</button>`).join('')}</div></div>
@@ -163,13 +174,14 @@ function scheduleForm() {
         <div class="field"><label for="f-end">끝</label><input id="f-end" type="time" class="inp" value="${esc(fm.end)}"></div>
       </div>
       <div class="field"><label for="f-note">메모 (선택)</label><input id="f-note" class="inp" value="${esc(fm.note || '')}" placeholder="예: 교재 챙기기" maxlength="60"></div>
-      <div class="row between"><span>시작 10분 전·시작할 때 아이 폰 알림</span>
+      ${fm.type !== 'leisure' ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 30)}"></div>` : ''}
+      <div class="row between"><span>${fm.type === 'leisure' ? '끝나기 10분 전·끝날 때 아이 폰 알림 (소리)' : '시작 10분 전·시작할 때 아이 폰 알림'}</span>
         <button class="toggle ${fm.alarm !== false ? 'on' : ''}" data-act="formAlarm" aria-pressed="${fm.alarm !== false}">${fm.alarm !== false ? '켜짐' : '꺼짐'}</button></div>
       <p class="err" id="f-err" hidden></p>
     </div>
     <button class="btn primary full big-btn" data-act="formSave">저장하고 아이 폰에 보내기</button>
     ${editing ? '<button class="btn ghost full" data-act="formDelete">이 일정 지우기</button>' : ''}
-    <p class="lbl center">알림은 지금은 아이 폰에서 앱이 열려 있을 때 울려요. 앱을 닫아도 울리는 알림은 다음 업데이트에서 추가돼요.</p>`;
+    <p class="lbl center">알림은 지금은 아이 폰에서 앱이 열려 있을 때 울려요. 앱을 닫아도 오는 알림은 곧 추가돼요.</p>`;
 }
 
 function readForm() {
@@ -177,6 +189,7 @@ function readForm() {
   const g = (id) => document.getElementById(id);
   if (g('f-title')) {
     fm.title = g('f-title').value; fm.start = g('f-start').value; fm.end = g('f-end').value; fm.note = g('f-note').value;
+    if (g('f-points')) fm.points = g('f-points').value;
   }
   return fm;
 }
@@ -186,6 +199,7 @@ function formHandlers() {
     formCancel: () => { if (rec) rec.stop(); state.ui.form = null; rerender(); },
     formDay: (el) => { const fm = readForm(); const d = Number(el.dataset.arg); fm.days = fm.days.includes(d) ? fm.days.filter((x) => x !== d) : [...fm.days, d].sort(); rerender(); },
     formAlarm: () => { const fm = readForm(); fm.alarm = fm.alarm === false; rerender(); },
+    formType: (el) => { const fm = readForm(); fm.type = el.dataset.arg; rerender(); },
     formMic: (el) => {
       const fm = readForm();
       if (rec) { rec.stop(); return; }
@@ -223,6 +237,7 @@ function formHandlers() {
       if (!fm.days.length) return fail('반복할 요일을 하나 이상 골라주세요.');
       if (!fm.start) return fail('시작 시간을 정해주세요.');
       if (fm.end && fm.end <= fm.start) return fail('끝나는 시간이 시작 시간보다 늦어야 해요.');
+      if (fm.type === 'leisure' && !fm.end) return fail('여가 시간은 끝나는 시간을 꼭 정해주세요. 끝나기 10분 전에 알려줘요.');
       try { await saveSchedule(fm, fm.id); toast('저장했어요'); state.ui.day = fm.days.includes(state.ui.day) ? state.ui.day : fm.days[0]; state.ui.form = null; state.ui.tab = 'sched'; rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },

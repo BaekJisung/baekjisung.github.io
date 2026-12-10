@@ -1,46 +1,102 @@
 // 아이 화면
-import { state, rerender, itemsFor, markDone, undoDone, addTask, logBook } from './store.js';
+import {
+  state, rerender, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond
+} from './store.js';
 import { esc, toast, DAYS, ymd, nowHM, toMin, icon, isStandalone } from './util.js';
 import { listen, voiceSupported } from './voice.js';
 import { bookCards } from './parent.js';
+import { confettiFrom, floatText, countUp, buzz, yay, chime } from './fx.js';
 
 let rec = null;
+let shownTotal = null; // 화면에 마지막으로 보여준 포인트(애니메이션용)
 
 export function childView() {
   const f = state.family || {};
   const now = new Date();
   const today = ymd();
   const items = itemsFor(today);
+  const work = items.filter((i) => !i.leisure);
   const nowM = toMin(nowHM());
-  const next = items.find((i) => i.status === 'todo' && i.start && toMin(i.start) >= nowM - 5);
-  const doneCount = items.filter((i) => i.status !== 'todo').length;
+  const leisureNow = items.find((i) => i.leisure && toMin(i.start) <= nowM && nowM < toMin(i.end));
+  const next = items.find((i) => !i.leisure && i.status === 'todo' && i.start && toMin(i.start) >= nowM - 5);
+  const doneCount = work.filter((i) => i.status !== 'todo').length;
   const ui = state.ui;
+  const p = points();
+  const total = p.balance + p.pending;
+  const requested = state.ledger.filter((l) => l.kind === 'spend' && l.status === 'requested');
+  const wishes = state.wishes.filter((w) => w.status === 'pending').slice(-5);
+  const goals = state.goals.filter((g) => g.status !== 'paid');
 
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
       <h1>${esc(f.childName)}아, 오늘도 해보자</h1></div></div>
     <div class="content">
       ${state.alarm ? `
-        <div class="alarm-card" role="alert">
+        <div class="alarm-card ${state.alarm.leisure ? 'leisure' : ''}" role="alert">
           ${icon.bell()}
           <div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title">${esc(state.alarm.title)}</p></div>
-          <button class="btn small" style="background:#fff;color:#1D4ED8" data-act="alarmOk">확인</button>
+          <button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button>
         </div>`
+      : leisureNow ? `
+        <div class="next-card leisure">${icon.bell()}
+          <div><p class="alarm-sub">지금은 놀이 시간</p><p class="alarm-title">${esc(leisureNow.title)} · ${esc(leisureNow.end)}까지</p></div></div>`
       : next ? `
         <div class="next-card">${icon.bell()}
           <div><p class="alarm-sub">다음 할 일</p><p class="alarm-title">${esc(next.start)} ${esc(next.title)}</p></div></div>` : ''}
 
+      <div class="card pts-card">
+        <div class="row between">
+          <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
+          ${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}
+        </div>
+      </div>
+
       <div class="card">
-        <div class="row between"><h2>오늘 할 일</h2><span class="lbl">${doneCount} / ${items.length} 완료</span></div>
+        <div class="row between"><h2>오늘 할 일</h2><span class="lbl">${doneCount} / ${work.length} 완료</span></div>
         ${items.length ? items.map((i) => `
           <div class="list-item">
             <div class="time">${esc(i.start || '언제든')}</div>
-            <div class="grow"><p class="big" style="font-weight:500">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}</div>
-            ${i.status === 'todo' ? `<button class="btn primary small" data-act="done" data-arg="${esc(i.key)}">완료</button>`
+            <div class="grow"><p class="big" style="font-weight:500">${esc(i.title)}</p>
+              ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : `<p class="lbl">${i.note ? esc(i.note) + ' · ' : ''}${i.points ? '+' + i.points + '점' : ''}</p>`}</div>
+            ${i.leisure ? '<span class="chip purple">놀이</span>'
+              : i.status === 'todo' ? `<button class="btn primary small" data-act="done" data-arg="${esc(i.key)}">완료</button>`
               : i.status === 'done' ? `<button class="chip-btn orange" data-act="undo" data-arg="${esc(i.key)}" aria-label="완료 취소">확인 대기</button>`
               : '<span class="chip">확인 완료 ✓</span>'}
           </div>`).join('') : '<p class="lbl">오늘은 정해진 일이 없어요. 부모님이 일정을 넣으면 여기에 나와요.</p>'}
-        ${items.length ? '<p class="lbl">완료를 누르면 부모님이 확인해요. 잘못 눌렀으면 \'확인 대기\'를 한 번 더 누르면 취소돼요.</p>' : ''}
+        ${work.length ? '<p class="lbl">완료를 누르면 부모님이 확인해요. 잘못 눌렀으면 \'확인 대기\'를 한 번 더 누르면 취소돼요.</p>' : ''}
+      </div>
+
+      ${goals.length ? `<h2 class="section-title">도전 중인 보상</h2>
+      <div class="card">${goals.map((g) => { const pr = goalProgress(g); return `
+        <div class="goal">
+          <div class="row between"><p class="big" style="font-size:17px">${esc(g.reward)}</p><p class="pct">${pr.done ? '달성!' : pr.pct + '%'}</p></div>
+          <div class="bar orange"><div style="width:${pr.pct}%"></div></div>
+          <p class="lbl">${esc(goalCond(g))} · ${esc(pr.label)}</p>
+        </div>`; }).join('')}</div>` : ''}
+
+      ${state.menu.length ? `<h2 class="section-title">포인트로 바꾸기</h2>
+      <div class="card">
+        ${state.menu.map((m) => {
+          const can = p.balance >= m.cost;
+          const asked = requested.some((l) => l.menuId === m.id);
+          return `<div class="list-item">
+            <div class="grow"><p class="big" style="font-weight:500">${esc(m.name)}</p><p class="lbl">${m.cost.toLocaleString()}점</p></div>
+            ${asked ? '<span class="chip green">부모님께 요청함</span>'
+              : can ? `<button class="btn orange small" data-act="redeem" data-arg="${esc(m.id)}">바꾸기</button>`
+              : total >= m.cost ? '<span class="lbl">부모님 확인 후 바꿀 수 있어요</span>'
+              : `<span class="lbl">${(m.cost - total).toLocaleString()}점 더 모으기</span>`}
+          </div>`; }).join('')}
+      </div>` : ''}
+
+      <div class="card">
+        <h2>갖고 싶은 것 제안하기</h2>
+        <div class="row">
+          <label for="wish" class="sr">갖고 싶은 것</label>
+          <input id="wish" class="inp grow" placeholder="예: 친구랑 영화 보기" maxlength="40">
+          ${voiceSupported() ? `<button class="mic-btn" data-act="wishMic" aria-label="말로 입력">${icon.mic()}</button>` : ''}
+        </div>
+        <button class="btn soft full" data-act="wishAdd">부모님께 보내기</button>
+        ${wishes.map((w) => `<div class="list-item"><p class="grow">${esc(w.title)}</p><span class="lbl">부모님 확인 중</span></div>`).join('')}
       </div>
 
       <div class="card">
@@ -56,35 +112,67 @@ export function childView() {
       ${state.books.length ? `<h2 class="section-title">교재 진도</h2>${bookCards(false)}` : ''}
 
       ${!isStandalone() ? '<div class="card"><h2>홈 화면에 추가하기</h2><p class="lbl">아래쪽 공유 버튼을 누르고 "홈 화면에 추가"를 고르면 앱처럼 쓸 수 있어요.</p></div>' : ''}
-    </div>`;
+    </div>
+    ${state.celebrate ? `
+      <div class="celebrate" role="dialog" aria-label="보상 달성">
+        <div class="celebrate-box">
+          <p class="big-emoji" aria-hidden="true">🎉</p>
+          <h2>${esc(state.celebrate.title)}</h2>
+          <p class="lbl">${esc(state.celebrate.sub)}</p>
+          <button class="btn primary full" data-act="celebrateOk">좋아요!</button>
+        </div>
+      </div>` : ''}`;
+
+  // 그린 다음: 포인트 숫자 애니메이션, 목표 달성 축하
+  const after = () => {
+    const el = document.getElementById('pts-num');
+    if (shownTotal !== null && shownTotal !== total && el) countUp(el, shownTotal, total);
+    shownTotal = total;
+    checkGoalCelebrate(goals);
+  };
 
   const find = (key) => itemsFor(ymd()).find((i) => i.key === key);
+  const micTo = (inputId, el) => {
+    if (rec) { rec.stop(); return; }
+    const inp = document.getElementById(inputId);
+    el.classList.add('listening');
+    rec = listen({
+      onText: (t) => { inp.value = t; },
+      onEnd: () => { rec = null; el.classList.remove('listening'); },
+      onError: (e) => { rec = null; el.classList.remove('listening'); if (e === 'not-allowed' || e === 'service-not-allowed') toast('마이크 사용을 허용해 주세요'); }
+    });
+  };
   const handlers = {
     done: async (el) => {
       const it = find(el.dataset.arg); if (!it) return;
       el.disabled = true;
-      try { await markDone(it, ymd()); toast('잘했어! 부모님께 알렸어요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); el.disabled = false; }
+      confettiFrom(el, 70); yay(); buzz([20, 40, 20]);
+      if (it.points) floatText(el, `+${it.points}점`);
+      try { await markDone(it, ymd()); toast(it.points ? `잘했어! +${it.points}점 (부모님 확인 대기)` : '잘했어! 부모님께 알렸어요'); }
+      catch (e) { console.error(e); toast('저장하지 못했어요'); el.disabled = false; }
     },
     undo: async (el) => {
       const it = find(el.dataset.arg); if (!it) return;
       try { await undoDone(it); toast('완료를 취소했어요'); } catch (e) { console.error(e); toast('취소하지 못했어요'); }
     },
+    redeem: async (el) => {
+      const m = state.menu.find((x) => x.id === el.dataset.arg); if (!m) return;
+      if (!confirm(`${m.cost}점으로 '${m.name}'(으)로 바꿀까요?`)) return;
+      try { await redeem(m); confettiFrom(el, 40); toast('부모님께 요청했어요!'); } catch (e) { console.error(e); toast('요청하지 못했어요'); }
+    },
+    wishAdd: async () => {
+      const inp = document.getElementById('wish'); const t = inp.value.trim();
+      if (!t) { inp.focus(); return; }
+      try { await addWish(t); inp.value = ''; toast('부모님께 보냈어요'); } catch (e) { console.error(e); toast('보내지 못했어요'); }
+    },
+    wishMic: (el) => micTo('wish', el),
     hwAdd: async () => {
       const inp = document.getElementById('hw');
       const title = inp.value.trim();
       if (!title) { inp.focus(); return; }
       try { await addTask({ title, date: ymd() }); inp.value = ''; toast('오늘 할 일에 넣었어요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
     },
-    hwMic: (el) => {
-      if (rec) { rec.stop(); return; }
-      const inp = document.getElementById('hw');
-      el.classList.add('listening');
-      rec = listen({
-        onText: (t) => { inp.value = t; },
-        onEnd: () => { rec = null; el.classList.remove('listening'); },
-        onError: (e) => { rec = null; el.classList.remove('listening'); if (e === 'not-allowed' || e === 'service-not-allowed') toast('마이크 사용을 허용해 주세요'); }
-      });
-    },
+    hwMic: (el) => micTo('hw', el),
     logOpen: (el) => { ui.logBook = ui.logBook === el.dataset.arg ? null : el.dataset.arg; rerender(); },
     logSave: async (el) => {
       const b = state.books.find((x) => x.id === el.dataset.arg);
@@ -92,39 +180,66 @@ export function childView() {
       if (!b || v === '') return;
       try { await logBook(b, v); ui.logBook = null; toast('진도를 기록했어요'); rerender(); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
     },
-    alarmOk: () => { state.alarm = null; rerender(); }
+    alarmOk: () => { state.alarm = null; rerender(); },
+    celebrateOk: () => { state.celebrate = null; rerender(); }
   };
-  return { html, handlers };
+  return { html, handlers, after };
 }
 
-// ---- 앱이 열려 있을 때 일정 알림 (시작 10분 전, 시작할 때) ----
+// 목표 달성 축하는 목표마다 한 번만
+function checkGoalCelebrate(goals) {
+  if (state.celebrate) return;
+  let seen = [];
+  try { seen = JSON.parse(localStorage.getItem('sb-celebrated') || '[]'); } catch (e) { /* 저장 불가 */ }
+  for (const g of goals) {
+    if (!goalProgress(g).done || seen.includes(g.id)) continue;
+    seen.push(g.id);
+    try { localStorage.setItem('sb-celebrated', JSON.stringify(seen)); } catch (e) { /* 저장 불가 */ }
+    state.celebrate = { title: `${g.reward} 받을 수 있어요!`, sub: `${goalCond(g)} 성공! 부모님께 알려드렸어요.` };
+    setTimeout(() => { confettiFrom(null, 140); yay(); buzz([40, 60, 40, 60, 80]); rerender(); }, 300);
+    return;
+  }
+}
+
+// ---- 앱이 열려 있을 때 일정 알림 ----
+// 공부: 시작 10분 전, 시작할 때 / 여가: 끝나기 10분 전, 끝날 때 (소리)
 const fired = new Set();
-function firedKey(k) {
-  try { const s = JSON.parse(localStorage.getItem('sb-fired') || '[]'); return s.includes(k); } catch (e) { return fired.has(k); }
+function wasFired(k) {
+  try { return JSON.parse(localStorage.getItem('sb-fired') || '[]').includes(k); } catch (e) { return fired.has(k); }
 }
 function setFired(k) {
   fired.add(k);
   try {
     const s = JSON.parse(localStorage.getItem('sb-fired') || '[]').filter((x) => x.startsWith(ymd()));
     s.push(k); localStorage.setItem('sb-fired', JSON.stringify(s));
-  } catch (e) { /* 저장 안 돼도 이번 실행 동안은 기억해요 */ }
+  } catch (e) { /* 이번 실행 동안만 기억 */ }
 }
 export function checkAlarms() {
   if (!state.profile || state.profile.role !== 'child') return;
   const today = ymd();
   const nowM = toMin(nowHM());
   for (const i of itemsFor(today)) {
-    if (i.kind !== 'schedule' || !i.start || i.status !== 'todo') continue;
+    if (i.kind !== 'schedule' || !i.start) continue;
     const s = state.schedules.find((x) => x.id === i.id);
     if (s && s.alarm === false) continue;
-    const st = toMin(i.start);
-    const pre = `${today}_${i.id}_pre`, at = `${today}_${i.id}_at`;
     let alarm = null;
-    if (nowM >= st && nowM <= st + 3 && !firedKey(at)) { setFired(at); setFired(pre); alarm = { sub: '지금 시작할 시간이에요', title: `${i.start} ${i.title}` }; }
-    else if (nowM >= st - 10 && nowM < st && !firedKey(pre)) { setFired(pre); alarm = { sub: `${st - nowM}분 뒤에 시작해요`, title: `${i.start} ${i.title}` }; }
+    if (i.leisure) {
+      if (!i.end) continue;
+      const en = toMin(i.end);
+      const pre = `${today}_${i.id}_lpre`, at = `${today}_${i.id}_lend`;
+      if (nowM >= en && nowM <= en + 3 && !wasFired(at)) { setFired(at); setFired(pre); alarm = { sub: '놀이 시간이 끝났어요', title: `${i.title} 끝! 이제 정리하자`, leisure: true }; }
+      else if (nowM >= en - 10 && nowM < en && !wasFired(pre)) { setFired(pre); alarm = { sub: `놀이 시간 ${en - nowM}분 남았어요`, title: `${i.end}에 ${i.title} 끝나요`, leisure: true }; }
+    } else {
+      if (i.status !== 'todo') continue;
+      const st = toMin(i.start);
+      const pre = `${today}_${i.id}_pre`, at = `${today}_${i.id}_at`;
+      if (nowM >= st && nowM <= st + 3 && !wasFired(at)) { setFired(at); setFired(pre); alarm = { sub: '지금 시작할 시간이에요', title: `${i.start} ${i.title}` }; }
+      else if (nowM >= st - 10 && nowM < st && !wasFired(pre)) { setFired(pre); alarm = { sub: `${st - nowM}분 뒤에 시작해요`, title: `${i.start} ${i.title}` }; }
+    }
     if (alarm) {
       state.alarm = alarm;
-      try { navigator.vibrate && navigator.vibrate([300, 150, 300]); } catch (e) { /* 진동 미지원 */ }
+      chime(alarm.leisure ? 'leisure' : 'study');
+      buzz(alarm.leisure ? [400, 200, 400, 200, 400] : [300, 150, 300]);
       rerender();
       break;
     }

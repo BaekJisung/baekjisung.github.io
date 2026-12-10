@@ -6,8 +6,8 @@ import { ymd, addDays, toMin, daysBetween } from './util.js';
 
 export const state = {
   user: null, profile: null, family: null, members: [], invite: null,
-  schedules: [], books: [], tasks: [], comps: {}, unsub: [],
-  ui: { tab: 'today', day: new Date().getDay(), form: null, bookForm: null, logBook: null }
+  schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], unsub: [],
+  ui: { tab: 'today', day: new Date().getDay(), form: null, bookForm: null, logBook: null, goalForm: null, menuForm: null }
 };
 
 let renderFn = () => {};
@@ -38,6 +38,12 @@ export function subscribeData() {
     state.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     rerender();
   }, err));
+  for (const name of ['ledger', 'menu', 'wishes', 'goals']) {
+    state.unsub.push(onSnapshot(col(name), (qs) => {
+      state[name] = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+      rerender();
+    }, err));
+  }
   state.unsub.push(onSnapshot(query(col('completions'), where('date', '>=', since)), (qs) => {
     const m = {};
     qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
@@ -55,13 +61,14 @@ export function itemsFor(date) {
     if (s.startDate && date < s.startDate) return;
     const key = `${date}_${s.id}`;
     const c = state.comps[key];
+    const leisure = s.type === 'leisure';
     items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: s.start, end: s.end, note: s.note || '',
-      status: c ? c.status : 'todo', doneAt: c && c.doneAt });
+      leisure, points: leisure ? 0 : (s.points ?? 30), status: c ? c.status : 'todo', doneAt: c && c.doneAt });
   });
   state.tasks.forEach((t) => {
     if (t.date !== date) return;
     items.push({ kind: 'task', id: t.id, key: t.id, title: t.title, start: t.time || '', end: '', note: t.note || '',
-      status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
+      leisure: false, points: t.points ?? 20, status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
   });
   return items.sort((a, b) => toMin(a.start) - toMin(b.start));
 }
@@ -71,6 +78,7 @@ export async function saveSchedule(data, id) {
   const clean = {
     title: data.title.trim(), days: data.days, start: data.start, end: data.end || '',
     alarm: data.alarm !== false, askArrival: !!data.askArrival, note: (data.note || '').trim(),
+    type: data.type === 'leisure' ? 'leisure' : 'study', points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
     updatedAt: serverTimestamp()
   };
   if (id) await updateDoc(ref('schedules', id), clean);
@@ -89,6 +97,11 @@ export const deleteTask = (id) => deleteDoc(ref('tasks', id));
 
 // ---- 완료 / 승인 ----
 export async function markDone(item, date) {
+  if (item.points > 0) {
+    await setDoc(ref('ledger', 'pt_' + item.key), {
+      kind: 'earn', amount: item.points, status: 'pending', reason: item.title, date, by: state.user.uid, createdAt: serverTimestamp(), createdAtMs: Date.now()
+    });
+  }
   if (item.kind === 'schedule') {
     await setDoc(ref('completions', item.key), {
       date, scheduleId: item.id, title: item.title, status: 'done', by: state.user.uid, doneAt: serverTimestamp()
@@ -98,10 +111,16 @@ export async function markDone(item, date) {
   }
 }
 export async function undoDone(item) {
+  if (item.points > 0) await deleteDoc(ref('ledger', 'pt_' + item.key)).catch(() => {});
   if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
   else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
 }
 export async function approve(item, date) {
+  if (item.points > 0) {
+    await setDoc(ref('ledger', 'pt_' + item.key), {
+      kind: 'earn', amount: item.points, status: 'confirmed', reason: item.title, date, confirmedAt: serverTimestamp(), createdAtMs: Date.now()
+    }, { merge: true });
+  }
   if (item.kind === 'schedule') {
     await setDoc(ref('completions', item.key), {
       date, scheduleId: item.id, title: item.title, status: 'approved', approvedBy: state.user.uid, approvedAt: serverTimestamp()
@@ -149,4 +168,82 @@ export function bookPlan(b) {
     return { pct: Math.round((done / total) * 100), remaining, perDay, daysLeft, expected, status, overdue: today > b.due && done < total };
   }
   return { pct: Math.round((done / total) * 100), remaining, perDay, daysLeft, expected: done, status: done >= total ? 'finished' : 'on', overdue: false };
+}
+
+// ---- 포인트 ----
+export function points() {
+  let confirmed = 0, pending = 0, spent = 0, earnedTotal = 0;
+  for (const l of state.ledger) {
+    if (l.kind === 'earn') {
+      if (l.status === 'confirmed') { confirmed += l.amount; earnedTotal += l.amount; } else pending += l.amount;
+    } else if (l.kind === 'spend') spent += Math.abs(l.amount);
+    else if (l.kind === 'bonus') { confirmed += l.amount; earnedTotal += l.amount; }
+  }
+  return { balance: confirmed - spent, pending, earnedTotal };
+}
+export async function bonusPoints(amount, reason) {
+  await setDoc(ref('ledger', newId('ledger')), { kind: 'bonus', amount: Number(amount) || 0, reason, status: 'confirmed', by: state.user.uid, createdAt: serverTimestamp(), createdAtMs: Date.now(), date: ymd() });
+}
+
+// ---- 보상 메뉴판 (포인트로 바꾸는 보상) ----
+export async function saveMenu(data, id) {
+  const clean = { name: data.name.trim(), cost: Math.max(1, Number(data.cost) || 1), updatedAt: serverTimestamp() };
+  if (id) await updateDoc(ref('menu', id), clean);
+  else await setDoc(ref('menu', newId('menu')), { ...clean, createdAt: serverTimestamp(), createdAtMs: Date.now() });
+}
+export const deleteMenu = (id) => deleteDoc(ref('menu', id));
+export async function redeem(menuItem) {
+  await setDoc(ref('ledger', newId('ledger')), {
+    kind: 'spend', amount: -menuItem.cost, reason: menuItem.name, status: 'requested', menuId: menuItem.id,
+    by: state.user.uid, date: ymd(), createdAt: serverTimestamp(), createdAtMs: Date.now()
+  });
+}
+export const markPaid = (ledgerId) => updateDoc(ref('ledger', ledgerId), { status: 'paid', paidAt: serverTimestamp() });
+export const cancelRedeem = (ledgerId) => deleteDoc(ref('ledger', ledgerId));
+
+// ---- 위시리스트 ----
+export async function addWish(title) {
+  await setDoc(ref('wishes', newId('wishes')), { title: title.trim(), status: 'pending', by: state.user.uid, createdAt: serverTimestamp(), createdAtMs: Date.now() });
+}
+export async function decideWish(w, ok, cost) {
+  if (ok) {
+    await saveMenu({ name: w.title, cost });
+    await updateDoc(ref('wishes', w.id), { status: 'approved', cost: Number(cost) || 0, decidedAt: serverTimestamp() });
+  } else await updateDoc(ref('wishes', w.id), { status: 'held', decidedAt: serverTimestamp() });
+}
+export const deleteWish = (id) => deleteDoc(ref('wishes', id));
+
+// ---- 조건 보상 (목표를 이루면 받는 보상) ----
+export async function saveGoal(data, id) {
+  const clean = {
+    type: data.type, reward: data.reward.trim(), cond: (data.cond || '').trim(),
+    target: Number(data.target) || 0, bookId: data.bookId || '', early: Number(data.early) || 0, updatedAt: serverTimestamp()
+  };
+  if (id) await updateDoc(ref('goals', id), clean);
+  else await setDoc(ref('goals', newId('goals')), { ...clean, status: 'active', startEarned: points().earnedTotal, createdAt: serverTimestamp(), createdAtMs: Date.now() });
+}
+export const setGoalStatus = (id, status) => updateDoc(ref('goals', id), { status, [status + 'At']: serverTimestamp() });
+export const deleteGoal = (id) => deleteDoc(ref('goals', id));
+
+export function goalProgress(g) {
+  if (g.status === 'achieved' || g.status === 'paid') return { pct: 100, label: g.status === 'paid' ? '받았어요' : '달성!', done: true };
+  if (g.type === 'points') {
+    const got = Math.max(0, points().earnedTotal - (g.startEarned || 0));
+    const pct = Math.min(100, Math.round((got / Math.max(1, g.target)) * 100));
+    return { pct, label: `${got} / ${g.target}점`, done: pct >= 100 };
+  }
+  if (g.type === 'book') {
+    const b = state.books.find((x) => x.id === g.bookId);
+    if (!b) return { pct: 0, label: '교재를 찾을 수 없어요', done: false };
+    const pct = Math.min(100, Math.round(((b.done || 0) / b.total) * 100));
+    let ok = pct >= 100;
+    if (ok && g.early && b.due) ok = ymd() <= addDays(b.due, -g.early);
+    return { pct, label: `${b.done || 0} / ${b.total}쪽${g.early ? ` · 종료일 ${g.early}일 전까지` : ''}`, done: ok };
+  }
+  return { pct: 0, label: '부모님이 확인하면 받아요', done: false };
+}
+export function goalCond(g) {
+  if (g.type === 'points') return `포인트 ${g.target}점 모으기`;
+  if (g.type === 'book') { const b = state.books.find((x) => x.id === g.bookId); return `${b ? b.name : '교재'} ${g.early ? `종료일보다 ${g.early}일 일찍 ` : ''}끝내기`; }
+  return g.cond || '부모님과 정한 목표';
 }
