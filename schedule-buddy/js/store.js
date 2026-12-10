@@ -1,0 +1,152 @@
+// 앱 상태와 데이터 저장/불러오기
+import {
+  db, doc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp
+} from './firebase.js';
+import { ymd, addDays, toMin, daysBetween } from './util.js';
+
+export const state = {
+  user: null, profile: null, family: null, members: [], invite: null,
+  schedules: [], books: [], tasks: [], comps: {}, unsub: [],
+  ui: { tab: 'today', day: new Date().getDay(), form: null, bookForm: null, logBook: null }
+};
+
+let renderFn = () => {};
+export const setRenderer = (f) => { renderFn = f; };
+let raf = 0;
+export const rerender = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => renderFn()); };
+
+export const fid = () => state.profile.familyId;
+const col = (name) => collection(db, 'families', fid(), name);
+const ref = (name, id) => doc(db, 'families', fid(), name, id);
+const newId = (name) => doc(col(name)).id;
+
+export function clearSubs() { state.unsub.forEach((u) => u && u()); state.unsub = []; }
+
+// 가족 데이터(일정·교재·할 일·완료 기록) 실시간 구독
+export function subscribeData() {
+  const since = addDays(ymd(), -14);
+  const err = (e) => console.error(e);
+  state.unsub.push(onSnapshot(col('schedules'), (qs) => {
+    state.schedules = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rerender();
+  }, err));
+  state.unsub.push(onSnapshot(col('books'), (qs) => {
+    state.books = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+    rerender();
+  }, err));
+  state.unsub.push(onSnapshot(query(col('tasks'), where('date', '>=', since)), (qs) => {
+    state.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+    rerender();
+  }, err));
+  state.unsub.push(onSnapshot(query(col('completions'), where('date', '>=', since)), (qs) => {
+    const m = {};
+    qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
+    state.comps = m;
+    rerender();
+  }, err));
+}
+
+// ---- 오늘 할 일 목록 만들기 ----
+export function itemsFor(date) {
+  const wd = new Date(date + 'T00:00:00').getDay();
+  const items = [];
+  state.schedules.forEach((s) => {
+    if (!s.days || !s.days.includes(wd)) return;
+    if (s.startDate && date < s.startDate) return;
+    const key = `${date}_${s.id}`;
+    const c = state.comps[key];
+    items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: s.start, end: s.end, note: s.note || '',
+      status: c ? c.status : 'todo', doneAt: c && c.doneAt });
+  });
+  state.tasks.forEach((t) => {
+    if (t.date !== date) return;
+    items.push({ kind: 'task', id: t.id, key: t.id, title: t.title, start: t.time || '', end: '', note: t.note || '',
+      status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
+  });
+  return items.sort((a, b) => toMin(a.start) - toMin(b.start));
+}
+
+// ---- 일정 ----
+export async function saveSchedule(data, id) {
+  const clean = {
+    title: data.title.trim(), days: data.days, start: data.start, end: data.end || '',
+    alarm: data.alarm !== false, askArrival: !!data.askArrival, note: (data.note || '').trim(),
+    updatedAt: serverTimestamp()
+  };
+  if (id) await updateDoc(ref('schedules', id), clean);
+  else await setDoc(ref('schedules', newId('schedules')), { ...clean, startDate: ymd(), createdAt: serverTimestamp() });
+}
+export const deleteSchedule = (id) => deleteDoc(ref('schedules', id));
+
+// ---- 단발성 할 일 (학원 숙제 등) ----
+export async function addTask({ title, date, time, note, bookId }) {
+  await setDoc(ref('tasks', newId('tasks')), {
+    title: title.trim(), date: date || ymd(), time: time || '', note: note || '', bookId: bookId || '',
+    status: 'todo', createdBy: state.user.uid, createdAt: serverTimestamp()
+  });
+}
+export const deleteTask = (id) => deleteDoc(ref('tasks', id));
+
+// ---- 완료 / 승인 ----
+export async function markDone(item, date) {
+  if (item.kind === 'schedule') {
+    await setDoc(ref('completions', item.key), {
+      date, scheduleId: item.id, title: item.title, status: 'done', by: state.user.uid, doneAt: serverTimestamp()
+    });
+  } else {
+    await updateDoc(ref('tasks', item.id), { status: 'done', doneAt: serverTimestamp(), doneBy: state.user.uid });
+  }
+}
+export async function undoDone(item) {
+  if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
+  else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
+}
+export async function approve(item, date) {
+  if (item.kind === 'schedule') {
+    await setDoc(ref('completions', item.key), {
+      date, scheduleId: item.id, title: item.title, status: 'approved', approvedBy: state.user.uid, approvedAt: serverTimestamp()
+    }, { merge: true });
+  } else {
+    await updateDoc(ref('tasks', item.id), { status: 'approved', approvedBy: state.user.uid, approvedAt: serverTimestamp() });
+  }
+}
+
+// ---- 교재 ----
+export async function saveBook(data, id) {
+  const total = Math.max(1, Number(data.total) || 1);
+  const done = Math.min(total, Math.max(0, Number(data.done) || 0));
+  const clean = { name: data.name.trim(), total, due: data.due, updatedAt: serverTimestamp() };
+  if (id) await updateDoc(ref('books', id), { ...clean, done });
+  else await setDoc(ref('books', newId('books')), {
+    ...clean, done, startDone: done, startDate: ymd(), createdAt: serverTimestamp(), createdAtMs: Date.now(), log: []
+  });
+}
+export async function logBook(book, page) {
+  const done = Math.min(book.total, Math.max(0, Number(page) || 0));
+  const log = (book.log || []).slice(-60);
+  log.push({ date: ymd(), done, by: state.user.uid });
+  await updateDoc(ref('books', book.id), { done, log, updatedAt: serverTimestamp() });
+}
+export const deleteBook = (id) => deleteDoc(ref('books', id));
+
+// 진도 계산: 오늘까지 와 있어야 할 쪽수와 하루 권장 분량
+export function bookPlan(b) {
+  const today = ymd();
+  const total = b.total || 1;
+  const done = b.done || 0;
+  const remaining = Math.max(0, total - done);
+  const daysLeft = b.due ? Math.max(1, daysBetween(today, b.due) + 1) : 0;
+  const perDay = daysLeft ? Math.ceil(remaining / daysLeft) : 0;
+  let status = 'on';
+  if (b.due && b.startDate) {
+    const span = Math.max(1, daysBetween(b.startDate, b.due) + 1);
+    const elapsed = Math.min(span, Math.max(0, daysBetween(b.startDate, today)));
+    const expected = Math.round((b.startDone || 0) + (total - (b.startDone || 0)) * (elapsed / span));
+    if (done >= total) status = 'finished';
+    else if (done > expected + 2) status = 'ahead';
+    else if (done < expected - 2) status = 'behind';
+    else status = 'on';
+    return { pct: Math.round((done / total) * 100), remaining, perDay, daysLeft, expected, status, overdue: today > b.due && done < total };
+  }
+  return { pct: Math.round((done / total) * 100), remaining, perDay, daysLeft, expected: done, status: done >= total ? 'finished' : 'on', overdue: false };
+}

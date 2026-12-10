@@ -2,58 +2,75 @@ import {
   auth, db, GoogleAuthProvider, signInWithPopup, signInAnonymously, onAuthStateChanged, signOut,
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot, serverTimestamp, Timestamp
 } from './firebase.js';
+import { state, setRenderer, rerender, clearSubs, subscribeData } from './store.js';
+import { esc, toast, deviceName, isIOS, isStandalone, icon } from './util.js';
+import { parentView } from './parent.js';
+import { childView, checkAlarms } from './child.js';
 
 const $app = document.getElementById('app');
-const state = { user: null, profile: null, family: null, members: [], invite: null, unsub: [] };
+let handlers = {};
+let pending = false;
 
-// ---------- 공통 도구 ----------
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function toast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2600);
-}
-function setKid(on) { $app.classList.toggle('kid', !!on); }
-function clearSubs() { state.unsub.forEach((u) => u && u()); state.unsub = []; }
-function deviceName() {
-  const ua = navigator.userAgent;
-  if (/iPad|Macintosh/.test(ua) && 'ontouchend' in document) return '아이패드';
-  if (/iPhone/.test(ua)) return '아이폰';
-  if (/Android/.test(ua)) return /Mobile/.test(ua) ? '안드로이드 폰' : '안드로이드 태블릿';
-  return '컴퓨터';
-}
-const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-const icon = {
-  back: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
-  parent: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#2563EB" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/><path d="M19 8v6M22 11h-6"/></svg>',
-  kid: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F08A24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg>',
-  logo: '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="M8 15l3 3 5-6"/></svg>'
-};
+// 버튼 클릭은 한 곳에서 받아서, 지금 화면의 처리 함수로 넘겨요
+$app.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  if (!el || !$app.contains(el)) return;
+  const fn = handlers[el.dataset.act];
+  if (fn) { e.preventDefault(); fn(el, e); }
+});
+$app.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  const map = { qtask: 'quickTask', hw: 'hwAdd', cname: 'create', code: 'join' };
+  const act = map[e.target.id];
+  if (act && handlers[act]) { e.preventDefault(); handlers[act](e.target, e); }
+});
+// 입력 중에는 화면을 새로 그리지 않고, 입력이 끝나면 그려요
+$app.addEventListener('focusout', () => { setTimeout(() => { if (pending && !typing()) { pending = false; draw(); } }, 50); });
+const typing = () => { const a = document.activeElement; return a && $app.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
 
-// ---------- 화면 그리기 ----------
-function render(html, bind) {
+function show(html, h = {}, kid = false) {
+  $app.classList.toggle('kid', kid);
   $app.innerHTML = html;
-  if (bind) bind();
+  handlers = h;
 }
-const on = (sel, ev, fn) => { const el = $app.querySelector(sel); if (el) el.addEventListener(ev, fn); };
+
+// ---------- 지금 상태에 맞는 화면 ----------
+let screen = 'loading';
+function draw() {
+  if (typing()) { pending = true; return; }
+  if (screen === 'landing') return viewLanding();
+  if (screen === 'setup') return viewParentSetup();
+  if (screen === 'join') return viewChildJoin();
+  if (screen === 'disconnected') return viewDisconnected();
+  if (screen === 'home') {
+    if (!state.family) return;
+    if (state.profile.role === 'parent') {
+      const { html, handlers: h } = parentView({ moreHandlers });
+      show(html, h, false);
+    } else {
+      const { html, handlers: h } = childView();
+      show(html, h, true);
+    }
+  }
+}
+setRenderer(draw);
+const go = (s) => { screen = s; draw(); };
 
 function viewLanding() {
-  setKid(false);
-  render(`
+  const iosTip = isIOS() && !isStandalone();
+  show(`
     <div class="hero">
       <div class="logo">${icon.logo}</div>
       <h1>스케줄 버디</h1>
       <p>아이 공부 일정과 숙제를<br>부모와 아이가 함께 챙겨요</p>
     </div>
     <div class="content" style="margin-top:16px">
-      <button class="choice" id="goParent">${icon.parent}
+      ${iosTip ? '<div class="note">아이폰·아이패드는 먼저 아래쪽 공유 버튼 → <b>홈 화면에 추가</b>를 한 다음, 홈 화면 아이콘으로 열어서 시작하세요. Safari에서 시작하면 홈 화면 앱에서 한 번 더 연결해야 해요.</div>' : ''}
+      <button class="choice" data-act="parent">${icon.parent}
         <span><span class="t">부모로 시작하기</span><span class="d">구글 계정으로 로그인해요</span></span></button>
-      <button class="choice" id="goKid">${icon.kid}
+      <button class="choice" data-act="kid">${icon.kid}
         <span><span class="t">아이 기기 연결하기</span><span class="d">부모님 폰에 뜬 숫자 6자리를 넣어요</span></span></button>
-    </div>`, () => {
-    on('#goParent', 'click', parentSignIn);
-    on('#goKid', 'click', viewChildJoin);
-  });
+    </div>`, { parent: parentSignIn, kid: () => go('join') });
 }
 
 async function parentSignIn() {
@@ -71,9 +88,8 @@ async function parentSignIn() {
 }
 
 function viewParentSetup() {
-  setKid(false);
   const name = state.user.displayName ? esc(state.user.displayName) + '님, ' : '';
-  render(`
+  show(`
     <div class="top"><div><p class="lbl">처음 설정</p><h1>${name}반가워요</h1></div></div>
     <div class="content">
       <div class="card">
@@ -81,22 +97,17 @@ function viewParentSetup() {
         <div class="field"><label for="cname">아이 이름 (앱에서 부를 이름)</label>
           <input id="cname" class="inp" maxlength="20" placeholder="예: 민준" autocomplete="off"></div>
         <p class="err" id="err" hidden></p>
-        <button class="btn primary full" id="create">시작하기</button>
+        <button class="btn primary full" data-act="create">시작하기</button>
       </div>
-      <button class="link-btn" id="logout">다른 계정으로 로그인</button>
-    </div>`, () => {
-    on('#create', 'click', createFamily);
-    on('#cname', 'keydown', (e) => { if (e.key === 'Enter') createFamily(); });
-    on('#logout', 'click', () => signOut(auth));
-    $app.querySelector('#cname').focus();
-  });
+      <button class="link-btn" data-act="logout">다른 계정으로 로그인</button>
+    </div>`, { create: createFamily, logout: () => signOut(auth) });
 }
 
 async function createFamily() {
   const name = $app.querySelector('#cname').value.trim();
   const err = $app.querySelector('#err');
   if (!name) { err.textContent = '아이 이름을 적어주세요.'; err.hidden = false; return; }
-  const btn = $app.querySelector('#create'); btn.disabled = true;
+  const btn = $app.querySelector('[data-act=create]'); btn.disabled = true;
   try {
     const uid = state.user.uid;
     const fref = doc(collection(db, 'families'));
@@ -105,6 +116,7 @@ async function createFamily() {
       role: 'parent', name: state.user.displayName || '부모', device: deviceName(), joinedAt: serverTimestamp()
     });
     await setDoc(doc(db, 'users', uid), { familyId: fref.id, role: 'parent', updatedAt: serverTimestamp() });
+    $app.querySelector('#cname').blur();
     await loadProfile();
   } catch (e) {
     console.error(e); btn.disabled = false;
@@ -112,53 +124,14 @@ async function createFamily() {
   }
 }
 
-function viewParentHome() {
-  setKid(false);
-  const f = state.family || {};
-  const kids = state.members.filter((m) => m.role === 'child');
-  const parents = state.members.filter((m) => m.role === 'parent');
-  const inv = state.invite;
-  const invLeft = inv ? Math.max(0, Math.ceil((inv.expiresAt - Date.now()) / 60000)) : 0;
-  render(`
-    <div class="top"><div><p class="lbl">부모용</p><h1>${esc(f.childName)}의 공부</h1></div></div>
-    <div class="content">
-      <div class="card">
-        <div class="row between"><h2>아이 기기 연결</h2><span class="chip ${kids.length ? '' : 'gray'}">${kids.length ? kids.length + '대 연결됨' : '아직 없음'}</span></div>
-        ${inv && invLeft > 0 ? `
-          <div class="code-box"><p class="lbl">아이 기기에서 이 숫자를 넣어주세요</p>
-            <div class="code" aria-label="연결 코드">${esc(inv.code)}</div>
-            <p class="lbl">${invLeft}분 동안 쓸 수 있어요 · 한 번만 쓸 수 있어요</p></div>
-          <button class="btn ghost full small" id="newCode">새 코드 만들기</button>`
-        : `<p class="lbl">아이 폰이나 아이패드에서 이 앱을 열고 '아이 기기 연결하기'를 누른 뒤, 여기서 만든 숫자를 넣으면 연결돼요.</p>
-          <button class="btn primary full" id="newCode">연결 코드 만들기</button>`}
-        ${kids.map((m) => `
-          <div class="list-item"><div class="grow"><p class="big">${esc(m.device || '아이 기기')}</p>
-            <p class="lbl">${m.joinedAt ? '연결: ' + fmtDate(m.joinedAt) : '방금 연결됨'}</p></div>
-            <button class="btn ghost small" data-remove="${esc(m.id)}">연결 끊기</button></div>`).join('')}
-      </div>
-      <div class="card">
-        <h2>함께 보는 부모</h2>
-        ${parents.map((m) => `<div class="list-item"><div class="grow"><p class="big">${esc(m.name || '부모')}</p><p class="lbl">${esc(m.device || '')}</p></div>
-          ${m.id === state.user.uid ? '<span class="chip gray">나</span>' : ''}</div>`).join('')}
-        <p class="lbl">엄마·아빠가 함께 쓰는 기능은 곧 추가돼요.</p>
-      </div>
-      <div class="note">1단계 버전이에요. 스케줄, 할 일, 숙제 확인, 포인트가 다음 업데이트에서 차례로 들어와요.</div>
-      ${!isStandalone() ? '<div class="card"><h2>홈 화면에 추가하기</h2><p class="lbl">아이폰: Safari 아래쪽 공유 버튼 → "홈 화면에 추가". 안드로이드: 크롬 메뉴(⋮) → "홈 화면에 추가". 앱처럼 쓸 수 있고, 나중에 알림도 받을 수 있어요.</p></div>' : ''}
-      <button class="link-btn" id="logout">로그아웃</button>
-    </div>`, () => {
-    on('#newCode', 'click', makeInvite);
-    on('#logout', 'click', () => { clearSubs(); signOut(auth); });
-    $app.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => removeMember(b.dataset.remove)));
-  });
-}
+const moreHandlers = {
+  newCode: (el) => makeInvite(el),
+  removeMember: (el) => removeMember(el.dataset.arg),
+  logout: () => { clearSubs(); signOut(auth); }
+};
 
-function fmtDate(ts) {
-  const d = ts.toDate ? ts.toDate() : new Date(ts);
-  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
-}
-
-async function makeInvite() {
-  const btn = $app.querySelector('#newCode'); if (btn) btn.disabled = true;
+async function makeInvite(btn) {
+  if (btn) btn.disabled = true;
   for (let i = 0; i < 5; i++) {
     const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
     const code = String(n).padStart(6, '0');
@@ -169,7 +142,7 @@ async function makeInvite() {
       const expires = new Date(Date.now() + 30 * 60 * 1000);
       await setDoc(ref, { familyId: state.profile.familyId, createdBy: state.user.uid, createdAt: serverTimestamp(), expiresAt: Timestamp.fromDate(expires) });
       state.invite = { code, expiresAt: expires.getTime() };
-      viewParentHome();
+      draw();
       return;
     } catch (e) { console.error(e); }
   }
@@ -179,86 +152,61 @@ async function makeInvite() {
 
 async function removeMember(uid) {
   if (!uid) return;
-  const ok = window.confirm('이 기기의 연결을 끊을까요? 다시 쓰려면 새 코드로 연결해야 해요.');
-  if (!ok) return;
+  if (!window.confirm('이 기기의 연결을 끊을까요? 다시 쓰려면 새 코드로 연결해야 해요.')) return;
   try { await deleteDoc(doc(db, 'families', state.profile.familyId, 'members', uid)); toast('연결을 끊었어요.'); }
   catch (e) { console.error(e); toast('연결을 끊지 못했어요.'); }
 }
 
 function viewChildJoin() {
-  setKid(true);
-  render(`
-    <div class="top"><button class="back" id="back" aria-label="뒤로">${icon.back}</button><div class="grow"><h1>아이 기기 연결</h1></div></div>
+  show(`
+    <div class="top"><button class="back" data-act="back" aria-label="뒤로">${icon.back}</button><div class="grow"><h1>아이 기기 연결</h1></div></div>
     <div class="content">
       <div class="card">
         <h2>부모님 폰에 뜬 숫자 6자리</h2>
         <label for="code" class="sr">연결 코드</label>
         <input id="code" class="inp code-inp" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000">
         <p class="err" id="err" hidden></p>
-        <button class="btn primary full" id="join">연결하기</button>
+        <button class="btn primary full" data-act="join">연결하기</button>
       </div>
-      <p class="lbl center">부모님 앱의 '연결 코드 만들기'를 누르면 숫자가 나와요.</p>
-    </div>`, () => {
-    on('#back', 'click', viewLanding);
-    on('#join', 'click', joinFamily);
-    const c = $app.querySelector('#code');
-    c.addEventListener('input', () => { c.value = c.value.replace(/\D/g, '').slice(0, 6); if (c.value.length === 6) joinFamily(); });
-    c.focus();
-  });
+      <p class="lbl center">부모님 앱의 '연결·설정' 탭에서 '연결 코드 만들기'를 누르면 숫자가 나와요.</p>
+    </div>`, { back: () => go('landing'), join: joinFamily }, true);
+  const c = $app.querySelector('#code');
+  c.addEventListener('input', () => { c.value = c.value.replace(/\D/g, '').slice(0, 6); if (c.value.length === 6) joinFamily(); });
 }
 
+let joining = false;
 async function joinFamily() {
-  const c = $app.querySelector('#code'); const err = $app.querySelector('#err'); const btn = $app.querySelector('#join');
+  const c = $app.querySelector('#code'); const err = $app.querySelector('#err'); const btn = $app.querySelector('[data-act=join]');
   const code = (c.value || '').trim();
-  const fail = (m) => { err.textContent = m; err.hidden = false; btn.disabled = false; };
+  const fail = (m) => { joining = false; err.textContent = m; err.hidden = false; btn.disabled = false; };
   if (!/^\d{6}$/.test(code)) return fail('숫자 6자리를 넣어주세요.');
-  if (btn.disabled) return;
-  btn.disabled = true; err.hidden = true;
+  if (joining) return;
+  joining = true; btn.disabled = true; err.hidden = true;
   try {
-    state.joining = true;
     if (!auth.currentUser) await signInAnonymously(auth);
     const uid = auth.currentUser.uid;
     const inv = await getDoc(doc(db, 'invites', code));
-    if (!inv.exists()) { state.joining = false; return fail('맞지 않는 숫자예요. 부모님께 다시 확인해 주세요.'); }
+    if (!inv.exists()) return fail('맞지 않는 숫자예요. 부모님께 다시 확인해 주세요.');
     const d = inv.data();
-    if (d.usedBy) { state.joining = false; return fail('이미 쓴 숫자예요. 부모님께 새 숫자를 받아주세요.'); }
-    if (d.expiresAt.toMillis() < Date.now()) { state.joining = false; return fail('시간이 지난 숫자예요. 부모님께 새 숫자를 받아주세요.'); }
+    if (d.usedBy) return fail('이미 쓴 숫자예요. 부모님께 새 숫자를 받아주세요.');
+    if (d.expiresAt.toMillis() < Date.now()) return fail('시간이 지난 숫자예요. 부모님께 새 숫자를 받아주세요.');
     await setDoc(doc(db, 'families', d.familyId, 'members', uid), { role: 'child', code, device: deviceName(), joinedAt: serverTimestamp() });
     await updateDoc(doc(db, 'invites', code), { usedBy: uid, usedAt: serverTimestamp() });
     await setDoc(doc(db, 'users', uid), { familyId: d.familyId, role: 'child', updatedAt: serverTimestamp() });
-    state.joining = false;
+    c.blur();
+    joining = false;
     await loadProfile();
   } catch (e) {
-    console.error(e); state.joining = false;
+    console.error(e);
     fail('연결하지 못했어요. 인터넷 연결을 확인하고 다시 해주세요.');
   }
 }
 
-function viewChildHome() {
-  setKid(true);
-  const f = state.family || {};
-  const now = new Date();
-  const days = ['일', '월', '화', '수', '목', '금', '토'];
-  render(`
-    <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${days[now.getDay()]}요일</p>
-      <h1>${esc(f.childName)}아, 반가워!</h1></div></div>
-    <div class="content">
-      <div class="card" style="align-items:center;text-align:center;padding:28px 16px">
-        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#1E7A4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>
-        <p class="big" style="font-size:18px">부모님과 연결됐어요</p>
-        <p class="lbl">부모님이 일정을 넣으면 여기에 오늘 할 일이 나와요.</p>
-      </div>
-      ${!isStandalone() ? '<div class="card"><h2>홈 화면에 추가하기</h2><p class="lbl">아래쪽 공유 버튼을 누르고 "홈 화면에 추가"를 고르면 앱처럼 쓸 수 있어요.</p></div>' : ''}
-    </div>`);
-}
-
 function viewDisconnected() {
-  setKid(true);
-  render(`
+  show(`
     <div class="hero"><h1>연결이 끊겼어요</h1><p>부모님께 새 연결 숫자를 받아서<br>다시 연결해 주세요.</p></div>
-    <div class="content"><button class="btn primary full" id="again">다시 연결하기</button></div>`, () => {
-    on('#again', 'click', async () => { clearSubs(); await signOut(auth); viewChildJoin(); });
-  });
+    <div class="content"><button class="btn primary full" data-act="again">다시 연결하기</button></div>`,
+  { again: async () => { clearSubs(); await signOut(auth); go('join'); } }, true);
 }
 
 // ---------- 데이터 불러오기 ----------
@@ -267,44 +215,45 @@ async function loadProfile() {
   const uid = state.user.uid;
   const snap = await getDoc(doc(db, 'users', uid));
   state.profile = snap.exists() ? snap.data() : null;
-  if (!state.profile || !state.profile.familyId) {
-    if (state.user.isAnonymous) return viewChildJoin();
-    return viewParentSetup();
-  }
+  if (!state.profile || !state.profile.familyId) return go(state.user.isAnonymous ? 'join' : 'setup');
   const fid = state.profile.familyId;
+  const isChild = state.profile.role === 'child';
   let first = true;
+  screen = 'home';
   state.unsub.push(onSnapshot(doc(db, 'families', fid), (s) => {
     state.family = s.data() || {};
-    route();
-  }, (e) => { console.error(e); if (state.profile.role === 'child') viewDisconnected(); }));
+    draw();
+  }, (e) => { console.error(e); if (isChild) go('disconnected'); }));
   state.unsub.push(onSnapshot(collection(db, 'families', fid, 'members'), (qs) => {
     state.members = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
-    // 방금 만든 코드로 아이가 연결되면 코드 상자를 닫아요
     if (state.invite && state.members.some((m) => m.role === 'child' && m.code === state.invite.code)) {
       state.invite = null;
-      if (state.profile.role === 'parent' && !first) toast('아이 기기가 연결됐어요!');
+      if (!isChild && !first) toast('아이 기기가 연결됐어요!');
     }
-    if (state.profile.role === 'child' && !state.members.find((m) => m.id === uid) && !first) return viewDisconnected();
+    if (isChild && !first && !state.members.find((m) => m.id === uid)) return go('disconnected');
     first = false;
-    route();
-  }, (e) => { console.error(e); if (state.profile.role === 'child') viewDisconnected(); }));
+    draw();
+  }, (e) => { console.error(e); if (isChild) go('disconnected'); }));
+  subscribeData();
 }
 
-function route() {
-  if (!state.family) return;
-  if (state.profile.role === 'parent') viewParentHome();
-  else viewChildHome();
-}
-
-// 연결 코드 남은 시간 표시를 1분마다 새로 그려요
-setInterval(() => { if (state.invite && state.profile?.role === 'parent' && document.activeElement?.tagName !== 'INPUT') viewParentHome(); }, 60000);
+// 연결 코드 남은 시간, 알림 확인
+setInterval(() => { if (screen === 'home' && state.invite && state.profile?.role === 'parent') draw(); }, 60000);
+setInterval(() => { if (screen === 'home') checkAlarms(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'home') { checkAlarms(); rerender(); } });
 
 onAuthStateChanged(auth, async (user) => {
   state.user = user;
-  if (!user) { clearSubs(); state.profile = null; state.family = null; state.members = []; state.invite = null; return viewLanding(); }
-  if (state.joining) return;
+  if (!user) {
+    clearSubs();
+    Object.assign(state, { profile: null, family: null, members: [], invite: null, schedules: [], books: [], tasks: [], comps: {} });
+    state.ui.tab = 'today'; state.ui.form = null; state.ui.bookForm = null;
+    if (screen !== 'join') go('landing');
+    return;
+  }
+  if (joining) return;
   try { await loadProfile(); }
-  catch (e) { console.error(e); toast('정보를 불러오지 못했어요.'); viewLanding(); }
+  catch (e) { console.error(e); toast('정보를 불러오지 못했어요.'); go('landing'); }
 });
 
 if ('serviceWorker' in navigator) {

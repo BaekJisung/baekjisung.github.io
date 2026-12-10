@@ -1,0 +1,73 @@
+// 음성 인식: 기기에 들어 있는 음성 인식을 써요 (별도 비용 없음)
+export const voiceSupported = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+
+export function listen({ onText, onEnd, onError }) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { onError && onError('unsupported'); return null; }
+  const r = new SR();
+  r.lang = 'ko-KR';
+  r.interimResults = true;
+  r.continuous = false;
+  let finalText = '';
+  r.onresult = (e) => {
+    let text = '';
+    for (let i = 0; i < e.results.length; i++) text += e.results[i][0].transcript;
+    finalText = text;
+    onText && onText(text);
+  };
+  r.onerror = (e) => onError && onError(e.error || 'error');
+  r.onend = () => onEnd && onEnd(finalText);
+  try { r.start(); } catch (e) { onError && onError('start'); return null; }
+  return r;
+}
+
+// ---- 말한 일정 문장을 요일·시간·이름으로 나누기 ----
+const DAY_IDX = { 일: 0, 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6 };
+const KNUM = { 열두: 12, 열한: 11, 열: 10, 아홉: 9, 여덟: 8, 일곱: 7, 여섯: 6, 다섯: 5, 네: 4, 세: 3, 두: 2, 한: 1 };
+
+function normalize(t) {
+  let s = ` ${t} `.replace(/\s+/g, ' ');
+  // "세시" "네 시 반" → "3시" "4시 반"
+  for (const [k, v] of Object.entries(KNUM)) s = s.replace(new RegExp(`(^|[^가-힣])${k}\\s?시`, 'g'), `$1${v}시`);
+  s = s.replace(/(\d{1,2})\s?시\s?(\d{1,2})\s?분/g, '$1:$2').replace(/(\d{1,2})\s?시\s?반/g, '$1:30').replace(/(\d{1,2})\s?시/g, '$1:00');
+  return s;
+}
+
+export function parseSchedule(text) {
+  const out = { days: [], start: '', end: '', title: '' };
+  if (!text) return out;
+  let s = normalize(text);
+  const days = new Set();
+  if (/매일|날마다/.test(s)) [0, 1, 2, 3, 4, 5, 6].forEach((d) => days.add(d));
+  if (/평일|주중/.test(s)) [1, 2, 3, 4, 5].forEach((d) => days.add(d));
+  if (/주말/.test(s)) [0, 6].forEach((d) => days.add(d));
+  s = s.replace(/매일|날마다|평일|주중|주말/g, ' ');
+  // "월수금", "화목", "월요일", "토요일마다"
+  s = s.replace(/(^|[\s,])(?:매주\s?)?([월화수목금토일]{1,7})(?:요일)?(?=[\s,에마]|$)/g, (m, pre, grp) => {
+    [...grp].forEach((c) => days.add(DAY_IDX[c]));
+    return pre + ' ';
+  });
+  s = s.replace(/매주/g, ' ');
+
+  // 시간: (오전|오후|저녁|밤|아침)? HH:MM
+  const times = [];
+  s = s.replace(/(오전|오후|아침|저녁|밤|낮)?\s?(\d{1,2}):(\d{2})/g, (m, ampm, h, mm) => {
+    let H = Number(h); const M = Number(mm);
+    if (ampm === '오후' || ampm === '저녁' || ampm === '밤' || ampm === '낮') { if (H < 12) H += 12; }
+    else if (!ampm && H >= 1 && H <= 8) H += 12; // 아이 일정은 대부분 오후라서, 1~8시는 오후로 봐요
+    if (H === 24) H = 0;
+    if (H < 24 && M < 60) times.push(`${String(H).padStart(2, '0')}:${String(M).padStart(2, '0')}`);
+    return ' ';
+  });
+  if (times[0]) out.start = times[0];
+  if (times[1]) out.end = times[1];
+  else if (times[0]) { const [h, m] = times[0].split(':').map(Number); const e = h * 60 + m + 60; out.end = `${String(Math.floor(e / 60) % 24).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`; }
+
+  // 남은 말 → 일정 이름
+  out.title = s.replace(/부터|까지|에서|마다|동안|~|-|,/g, ' ')
+    .replace(/(^|\s)(에|에는|은|는|이|가|을|를|그리고|하고)(?=\s|$)/g, ' ')
+    .replace(/\s+/g, ' ').trim()
+    .replace(/(에|에는|을|를|은|는)$/, '').trim();
+  out.days = [...days].sort((a, b) => a - b);
+  return out;
+}
