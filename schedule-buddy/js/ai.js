@@ -22,16 +22,114 @@ export function fileToB64(file, max = 1600) {
   });
 }
 
-export async function aiToc({ images, text }) {
+async function call(body) {
   const idToken = await auth.currentUser.getIdToken();
   const r = await fetch(AI_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 이렇게 해야 브라우저가 따로 확인 요청을 안 보내요
-    body: JSON.stringify({ kind: 'toc', idToken, images, text })
+    body: JSON.stringify({ ...body, idToken })
   });
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || 'AI가 답하지 못했어요');
   return j.result;
+}
+
+const DAYK = ['일', '월', '화', '수', '목', '금', '토'];
+function tocPrompt(text) {
+  const d = new Date();
+  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} (${DAYK[d.getDay()]}요일)`;
+  return [
+    `너는 초등학생 교재 진도 계획을 돕는 도우미야. 오늘은 ${today}야.`,
+    '[사진] 교재의 차례(목차)야. 단원 이름, 단원의 시작 쪽, 단원 안의 차시(작은 제목)를 순서대로 빠짐없이 읽어.',
+    '- 단원 이름은 번호를 살려 "1 곱셈"처럼. 차시 이름 끝의 (1),(2) 표시는 그대로 둬.',
+    '- "응용력 기르기", "단원평가", "탐구 수학" 같은 단원 끝 활동은 차시에 넣지 말고 extras에 넣어.',
+    '- 책의 마지막 쪽을 알 수 있으면 total, 모르면 0.',
+    `[부모님 말] "${String(text || '').slice(0, 800)}"`,
+    '- startDate, due: YYYY-MM-DD. "다음 주 월요일", "1월 말"은 오늘 기준으로 계산. "1월 말까지"면 그 달의 마지막 날. 말이 없으면 빈 문자열.',
+    '- studyDays: 공부하는 요일 번호 목록 (0=일,1=월,2=화,3=수,4=목,5=금,6=토). "월요일과 주말은 빼고"면 [2,3,4,5]. "평일"은 [1,2,3,4,5]. 요일 말이 없으면 빈 목록.',
+    '- anyDays: 시간을 정하지 않고 "아무 때나" 하는 요일 번호 목록. 없으면 빈 목록.',
+    '- start: 공부 시작 시간 HH:MM (24시간). "저녁 7시 반"=19:30, "오후 3시"=15:00. 없으면 빈 문자열.',
+    '- minutes: 한 번에 하는 시간(분). "한 시간씩"=60, "40분"=40. 없으면 0.',
+    '- dayTimes: 요일마다 시간이 다를 때만 [{day, start, minutes}]. 아니면 빈 목록.',
+    '- extras: 부모님이 단원마다 한다고 말한 활동도 추가.',
+    '- name: 교재 이름을 알 수 있으면, 아니면 빈 문자열.'
+  ].join('\n');
+}
+const TOC_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    name: { type: 'STRING' }, total: { type: 'INTEGER' }, startDate: { type: 'STRING' }, due: { type: 'STRING' },
+    extras: { type: 'ARRAY', items: { type: 'STRING' } },
+    units: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, start: { type: 'INTEGER' }, lessons: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['name', 'start'] } },
+    studyDays: { type: 'ARRAY', items: { type: 'INTEGER' } },
+    anyDays: { type: 'ARRAY', items: { type: 'INTEGER' } },
+    start: { type: 'STRING' }, minutes: { type: 'INTEGER' },
+    dayTimes: { type: 'ARRAY', items: { type: 'OBJECT', properties: { day: { type: 'INTEGER' }, start: { type: 'STRING' }, minutes: { type: 'INTEGER' } } } }
+  },
+  required: ['units']
+};
+
+export async function aiToc({ images, text }) {
+  try {
+    return await call({ kind: 'gen', prompt: tocPrompt(text), schema: TOC_SCHEMA, images });
+  } catch (e) {
+    if (/알 수 없는 요청/.test(e.message)) throw new Error('AI 서버를 새 버전으로 배포해야 해요 (배포 → 배포 관리 → 수정 → 새 버전)');
+    throw e;
+  }
+}
+
+// ---- 말에서 요일·시간을 직접 읽기 (AI가 놓쳐도 부모님 말이 우선) ----
+const NUMK = { 한: 1, 두: 2, 세: 3, 네: 4, 다섯: 5, 여섯: 6, 일곱: 7, 여덟: 8, 아홉: 9, 열: 10, 열한: 11, 열두: 12 };
+const num = (x) => (x == null ? null : /^\d+$/.test(x) ? Number(x) : NUMK[x] ?? null);
+export function parseWeekText(text) {
+  const t = String(text || '').replace(/\s+/g, ' ');
+  const out = { days: null, start: '', minutes: 0 };
+  // 요일
+  const pick = (seg) => {
+    const set = new Set();
+    if (/매일|날마다/.test(seg)) [0, 1, 2, 3, 4, 5, 6].forEach((d) => set.add(d));
+    if (/평일|주중/.test(seg)) [1, 2, 3, 4, 5].forEach((d) => set.add(d));
+    if (/주말/.test(seg)) [0, 6].forEach((d) => set.add(d));
+    // "월요일", "월욜", 또는 "월수금"처럼 붙여 쓴 요일 (시작일을 말하는 "○요일부터"는 빼요)
+    const seg2 = seg.replace(/(다음\s*주|이번\s*주)?\s*[월화수목금토일]요일\s*부터/g, ' ');
+    let m; const re1 = /([월화수목금토일])(?:요일|욜)/g;
+    while ((m = re1.exec(seg2))) set.add('일월화수목금토'.indexOf(m[1]));
+    const re2 = /(?:^|[^가-힣])([월화수목금토일]{2,7})(?=[^가-힣]|은|는|에|만|$)/g;
+    while ((m = re2.exec(seg2))) [...m[1]].forEach((c) => set.add('일월화수목금토'.indexOf(c)));
+    return set;
+  };
+  const ex = t.match(/(.*?)(?:은|는|을|를)?\s*(?:빼고|제외하고|제외|말고|쉬고)/);
+  if (ex) {
+    const excl = pick(ex[1].split(/[,.]/).pop());
+    if (excl.size) out.days = [0, 1, 2, 3, 4, 5, 6].filter((d) => !excl.has(d));
+  } else {
+    const inc = pick(t.split(/까지/).slice(-1)[0] + ' ' + t);
+    if (inc.size) out.days = [...inc].sort();
+  }
+  // 시작 시간
+  const tm = t.match(/(오전|아침|오후|저녁|밤)?\s*(\d{1,2}|열두|열한|열|아홉|여덟|일곱|여섯|다섯|네|세|두|한)\s*시\s*(반|(\d{1,2})\s*분)?(?!\s*간)/) || t.match(/(\d{1,2}):(\d{2})/);
+  if (tm) {
+    let h, mi;
+    if (tm[0].includes(':')) { h = Number(tm[1]); mi = Number(tm[2]); }
+    else { h = num(tm[2]); mi = tm[3] === '반' ? 30 : Number(tm[4] || 0); if (/오후|저녁|밤/.test(tm[1] || '') && h < 12) h += 12; else if (!tm[1] && h >= 1 && h <= 9) h += 12; }
+    if (h != null && h < 24) out.start = `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`;
+  }
+  // 길이
+  const du = t.match(/(\d+|한|두|세)\s*시간\s*(반)?\s*(씩|동안|정도)?/);
+  const dm = t.match(/(?<!시\s*)(?<!\d)(\d{2,3})\s*분(?!\s*(에|부터))/);
+  if (du) out.minutes = num(du[1]) * 60 + (du[2] ? 30 : 0);
+  else if (dm) out.minutes = Number(dm[1]);
+  // 끝낼 날짜: "(2027년) 1월 말까지", "2월 15일까지"
+  const dd = t.match(/(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(말|(\d{1,2})\s*일)?\s*(?:까지|안에|내로)/);
+  if (dd) {
+    const now = new Date();
+    const mo = Number(dd[2]);
+    let y = dd[1] ? Number(dd[1]) : now.getFullYear();
+    if (!dd[1] && mo < now.getMonth() + 1) y += 1;
+    const day = dd[4] ? Number(dd[4]) : new Date(y, mo, 0).getDate();
+    if (mo >= 1 && mo <= 12 && day >= 1 && day <= 31) out.due = `${y}-${String(mo).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  return out;
 }
 
 const WD = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
@@ -40,7 +138,7 @@ const isHM = (s) => /^\d{1,2}:\d{2}$/.test(s || '');
 const pad = (s) => s.replace(/^(\d):/, '0$1:');
 
 // AI 결과를 교재 입력 화면(bf)에 채워요. 바뀐 것을 글로 돌려줘요
-export function applyToc(bf, r, unitText) {
+export function applyToc(bf, r, unitText, text = '') {
   const notes = [];
   if (r.name && !String(bf.name || '').trim()) { bf.name = r.name; notes.push('교재 이름'); }
   if (r.total > 0 && !(Number(bf.total) > 0)) { bf.total = r.total; notes.push(`전체 ${r.total}쪽`); }
@@ -57,16 +155,32 @@ export function applyToc(bf, r, unitText) {
   extras.forEach((x) => { if (!p.extras.includes(x)) p.extras.push(x); });
   if (extras.length) notes.push('단원마다: ' + extras.join(', '));
   if (isDate(r.startDate)) { p.startDate = r.startDate; notes.push('시작 ' + r.startDate); }
-  if (isDate(r.due)) { bf.due = r.due; notes.push('끝 ' + r.due); }
-  const w = r.week || {};
-  const set = Object.entries(WD).filter(([k]) => w[k] && ['off', 'any', 'time'].includes(w[k].mode));
-  if (set.length) {
-    set.forEach(([k, d]) => {
-      const x = w[k];
-      p.week[d] = x.mode === 'time' && isHM(x.start) ? { mode: 'time', start: pad(x.start), end: isHM(x.end) ? pad(x.end) : '' } : { mode: x.mode === 'time' ? 'any' : x.mode };
-    });
-    notes.push('요일별 시간');
+  const locDue = parseWeekText(text).due;
+  const due = locDue || (isDate(r.due) ? r.due : '');
+  if (due) { bf.due = due; notes.push('끝 ' + due); }
+  // 요일·시간: 부모님 말을 직접 읽은 것 → AI가 읽은 것 순서로
+  const loc = parseWeekText(text);
+  const norm = (x) => { const m = String(x || '').match(/(\d{1,2}):(\d{2})/); return m ? `${m[1].padStart(2, '0')}:${m[2]}` : ''; };
+  const addMin = (hm, mins) => { const [h, m] = hm.split(':').map(Number); const t = h * 60 + m + mins; return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+  const okDays = (a) => (Array.isArray(a) ? a.filter((d) => d >= 0 && d <= 6) : []);
+  const days = loc.days || (okDays(r.studyDays).length ? okDays(r.studyDays) : null);
+  const anyDays = okDays(r.anyDays);
+  const start = loc.start || norm(r.start);
+  const mins = loc.minutes || (r.minutes > 0 ? r.minutes : 0) || 40;
+  const dayTimes = {};
+  (r.dayTimes || []).forEach((x) => { const st = norm(x.start); if (x.day >= 0 && x.day <= 6 && st) dayTimes[x.day] = { start: st, minutes: x.minutes > 0 ? x.minutes : mins }; });
+  const set = days || anyDays.length || Object.keys(dayTimes).length || start;
+  if (set) {
+    for (let d = 0; d < 7; d++) {
+      const studies = days ? days.includes(d) || anyDays.includes(d) || dayTimes[d] : (p.week[d] && p.week[d].mode !== 'off');
+      if (!studies) { p.week[d] = { mode: 'off' }; continue; }
+      if (dayTimes[d]) p.week[d] = { mode: 'time', start: dayTimes[d].start, end: addMin(dayTimes[d].start, dayTimes[d].minutes) };
+      else if (anyDays.includes(d) || !start) p.week[d] = { mode: 'any' };
+      else p.week[d] = { mode: 'time', start, end: addMin(start, mins) };
+    }
+    const on = [1, 2, 3, 4, 5, 6, 0].filter((d) => p.week[d].mode !== 'off');
+    notes.push(on.length ? on.map((d) => DAYK[d]).join('·') + (start ? ` ${start}~${addMin(start, mins)}` : ' 아무 때나') : '공부하는 요일 없음');
   }
-  if (units.length || set.length || isDate(r.due)) p.on = true;
+  if (units.length || set || due) p.on = true;
   return notes;
 }

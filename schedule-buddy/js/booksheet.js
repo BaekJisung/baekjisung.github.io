@@ -102,7 +102,7 @@ export function planFormHandlers(readAll) {
       ai.busy = true; ai.err = ''; ai.notes = null; rerender();
       try {
         const r = await aiToc({ images: ai.imgs, text: ai.text });
-        ai.notes = applyToc(f, r, unitText);
+        ai.notes = applyToc(f, r, unitText, ai.text); ai.raw = r;
         if (!ai.notes.length) ai.err = 'AI가 읽은 내용이 없어요. 사진이 잘 보이게 다시 찍어 주세요.';
       } catch (e) { console.error(e); ai.err = 'AI가 답하지 못했어요: ' + (e.message || e); }
       ai.busy = false; rerender();
