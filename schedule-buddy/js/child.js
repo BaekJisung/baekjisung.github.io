@@ -67,7 +67,7 @@ export function childView() {
             <div class="grow"><p class="big" style="font-weight:500">${esc(i.title)}</p>
               ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : `<p class="lbl">${i.note ? esc(i.note) + ' · ' : ''}${i.points ? '+' + i.points + '점' : ''}</p>`}</div>
             ${i.leisure ? '<span class="chip purple">놀이</span>'
-              : i.status === 'todo' ? `<button class="btn primary small ${state.highlight === i.id ? 'glow' : ''}" data-act="done" data-arg="${esc(i.key)}">${i.cam ? '📷 완료' : '완료'}</button>`
+              : i.status === 'todo' ? `<button class="btn primary small ${(state.highlight === i.id || state.highlight === 'bk_' + i.id) ? 'glow' : ''}" data-act="done" data-arg="${esc(i.key)}">${i.cam ? '📷 완료' : '완료'}</button>`
               : i.status === 'done' ? `<button class="chip-btn orange" data-act="undo" data-arg="${esc(i.key)}" aria-label="완료 취소">확인 대기</button>`
               : '<span class="chip">확인 완료 ✓</span>'}
           </div>`).join('') : '<p class="lbl">오늘은 정해진 일이 없어요. 부모님이 일정을 넣으면 여기에 나와요.</p>'}
