@@ -1,6 +1,7 @@
 // 아이 화면
 import {
-  state, rerender, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck
+  state, rerender, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck,
+  arrive, arrivalKey
 } from './store.js';
 import { openCamera } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -29,10 +30,12 @@ export function childView() {
   const wishes = state.wishes.filter((w) => w.status === 'pending').slice(-5);
   const goals = state.goals.filter((g) => g.status !== 'paid');
 
+  const arrivalCard = arrivalPrompt(items, today, nowM);
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
       <h1>${esc(f.childName)}아, 오늘도 해보자</h1></div></div>
     <div class="content">
+      ${arrivalCard}
       ${state.alarm ? `
         <div class="alarm-card ${state.alarm.leisure ? 'leisure' : ''}" role="alert">
           ${icon.bell()}
@@ -196,6 +199,18 @@ export function childView() {
       try { await logBook(b, v); ui.logBook = null; toast('진도를 기록했어요'); rerender(); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
     },
     alarmOk: () => { state.alarm = null; rerender(); },
+    arrive: async (el) => {
+      const [sid, type] = el.dataset.arg.split('|');
+      const it = itemsFor(ymd()).find((i) => i.id === sid); if (!it) return;
+      el.disabled = true;
+      try {
+        await arrive(it, ymd(), type);
+        confettiFrom(el, type === 'arrive' ? 50 : 30); buzz(30);
+        if (type === 'arrive') { floatText(el, '+10점'); yay(); }
+        toast(type === 'arrive' ? '부모님께 도착을 알렸어요! +10점' : '부모님께 출발을 알렸어요');
+      } catch (e) { console.error(e); toast('알리지 못했어요'); el.disabled = false; }
+    },
+    snooze: (el) => { snoozed[el.dataset.arg] = Date.now() + 10 * 60000; toast('알겠어, 조심히 가! 조금 뒤에 다시 물어볼게'); rerender(); },
     pushOn: async (el) => {
       el.disabled = true; el.textContent = '켜는 중…';
       try { await enablePush(); toast('알림을 켰어요! 앱을 닫아도 알려줄게요'); rerender(); }
@@ -207,6 +222,28 @@ export function childView() {
     celebrateOk: () => { state.celebrate = null; rerender(); }
   };
   return { html, handlers, after };
+}
+
+// 학원 시작 무렵 "도착했어?", 끝날 무렵 "집에 가요?" 묻기
+const snoozed = {};
+function arrivalPrompt(items, today, nowM) {
+  for (const i of items) {
+    if (!i.arrive || !i.start) continue;
+    const st = toMin(i.start), en = i.end ? toMin(i.end) : st + 60;
+    const arrived = state.arrivals[arrivalKey(today, i.id, 'arrive')];
+    const left = state.arrivals[arrivalKey(today, i.id, 'leave')];
+    if (!arrived && nowM >= st - 10 && nowM <= st + 40 && !(snoozed[i.id] > Date.now())) {
+      return `<div class="arrive-card" role="alert"><p class="arrive-q">${esc(i.title)}에 도착했어?</p><p class="lbl">부모님께 알릴까요? 알리면 +10점</p>
+        <div class="row"><button class="btn ghost grow" data-act="snooze" data-arg="${esc(i.id)}">아직 가는 중</button>
+        <button class="btn primary grow" data-act="arrive" data-arg="${esc(i.id)}|arrive">도착했어요</button></div></div>`;
+    }
+    if (arrived && !left && i.end && nowM >= en - 5 && nowM <= en + 40 && !(snoozed[i.id + 'L'] > Date.now())) {
+      return `<div class="arrive-card leave" role="alert"><p class="arrive-q">${esc(i.title)} 끝났어?</p><p class="lbl">집에 간다고 부모님께 알릴까요?</p>
+        <div class="row"><button class="btn ghost grow" data-act="snooze" data-arg="${esc(i.id)}L">아직이요</button>
+        <button class="btn primary grow" data-act="arrive" data-arg="${esc(i.id)}|leave">집에 가요</button></div></div>`;
+    }
+  }
+  return '';
 }
 
 function pushCard() {

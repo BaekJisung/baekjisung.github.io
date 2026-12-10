@@ -6,7 +6,7 @@ import { ymd, addDays, toMin, daysBetween } from './util.js';
 
 export const state = {
   user: null, profile: null, family: null, members: [], invite: null,
-  schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, unsub: [],
+  schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, arrivals: {}, events: [], unsub: [],
   ui: { tab: 'today', day: new Date().getDay(), form: null, bookForm: null, logBook: null, goalForm: null, menuForm: null }
 };
 
@@ -19,6 +19,15 @@ export const fid = () => state.profile.familyId;
 const col = (name) => collection(db, 'families', fid(), name);
 const ref = (name, id) => doc(db, 'families', fid(), name, id);
 const newId = (name) => doc(col(name)).id;
+
+// 부모님께 알림 보내기: 알림함에 넣어두면 알림 서버가 1분 안에 부모 폰으로 보내요
+export async function notifyParent(title, body, kind = '') {
+  if (!state.profile || state.profile.role !== 'child') return;
+  try {
+    await setDoc(ref('notify', newId('notify')), { to: 'parent', title, body, kind, createdAt: serverTimestamp(), createdAtMs: Date.now() });
+  } catch (e) { console.warn('notify', e); }
+}
+const childName = () => (state.family && state.family.childName) || '아이';
 
 export function clearSubs() { state.unsub.forEach((u) => u && u()); state.unsub = []; }
 
@@ -38,12 +47,18 @@ export function subscribeData() {
     state.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     rerender();
   }, err));
-  for (const name of ['ledger', 'menu', 'wishes', 'goals']) {
+  for (const name of ['ledger', 'menu', 'wishes', 'goals', 'events']) {
     state.unsub.push(onSnapshot(col(name), (qs) => {
       state[name] = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
       rerender();
     }, err));
   }
+  state.unsub.push(onSnapshot(query(col('arrivals'), where('date', '>=', since)), (qs) => {
+    const m = {};
+    qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
+    state.arrivals = m;
+    rerender();
+  }, err));
   state.unsub.push(onSnapshot(query(col('checks'), where('date', '>=', since)), (qs) => {
     const m = {};
     qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
@@ -69,7 +84,7 @@ export function itemsFor(date) {
     const c = state.comps[key];
     const leisure = s.type === 'leisure';
     items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: s.start, end: s.end, note: s.note || '',
-      leisure, points: leisure ? 0 : (s.points ?? 30), cam: !leisure && !!s.camCheck, status: c ? c.status : 'todo', doneAt: c && c.doneAt });
+      leisure, points: leisure ? 0 : (s.points ?? 30), cam: !leisure && !!s.camCheck, arrive: !leisure && !!s.askArrival, status: c ? c.status : 'todo', doneAt: c && c.doneAt });
   });
   state.tasks.forEach((t) => {
     if (t.date !== date) return;
@@ -115,6 +130,7 @@ export async function markDone(item, date) {
   } else {
     await updateDoc(ref('tasks', item.id), { status: 'done', doneAt: serverTimestamp(), doneBy: state.user.uid });
   }
+  notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, 'done');
 }
 export async function undoDone(item) {
   await deleteDoc(ref('checks', item.key)).catch(() => {});
@@ -205,6 +221,7 @@ export async function redeem(menuItem) {
     kind: 'spend', amount: -menuItem.cost, reason: menuItem.name, status: 'requested', menuId: menuItem.id,
     by: state.user.uid, date: ymd(), createdAt: serverTimestamp(), createdAtMs: Date.now()
   });
+  notifyParent(`🎁 ${childName()} 보상 교환 요청`, `${menuItem.cost}점으로 '${menuItem.name}' 받고 싶어요`, 'redeem');
 }
 export const markPaid = (ledgerId) => updateDoc(ref('ledger', ledgerId), { status: 'paid', paidAt: serverTimestamp() });
 export const cancelRedeem = (ledgerId) => deleteDoc(ref('ledger', ledgerId));
@@ -212,6 +229,7 @@ export const cancelRedeem = (ledgerId) => deleteDoc(ref('ledger', ledgerId));
 // ---- 위시리스트 ----
 export async function addWish(title) {
   await setDoc(ref('wishes', newId('wishes')), { title: title.trim(), status: 'pending', by: state.user.uid, createdAt: serverTimestamp(), createdAtMs: Date.now() });
+  notifyParent(`💝 ${childName()}의 위시리스트`, `갖고 싶은 것: ${title.trim()} · 보상 탭에서 승인해 주세요`, 'wish');
 }
 export async function decideWish(w, ok, cost) {
   if (ok) {
@@ -261,4 +279,18 @@ export async function saveCheck(item, date, frames, range) {
   await setDoc(ref('checks', item.key), {
     date, title: item.title, frames: frames.slice(0, 10), range: range || '', by: state.user.uid, createdAt: serverTimestamp()
   });
+}
+
+// ---- 학원 도착 / 하원 알리기 ----
+export const arrivalKey = (date, sid, type) => `${date}_${sid}_${type}`;
+export async function arrive(item, date, type) {
+  await setDoc(ref('arrivals', arrivalKey(date, item.id, type)), {
+    date, scheduleId: item.id, title: item.title, type, by: state.user.uid, at: serverTimestamp(), atHM: new Date().toTimeString().slice(0, 5)
+  });
+  if (type === 'arrive') {
+    await setDoc(ref('ledger', 'ar_' + arrivalKey(date, item.id, type)), { kind: 'bonus', amount: 10, status: 'confirmed', reason: item.title + ' 도착 알림', date, createdAt: serverTimestamp(), createdAtMs: Date.now() });
+    notifyParent(`📍 ${childName()} 도착`, `${item.title}에 도착했어요 (${new Date().toTimeString().slice(0, 5)})`, 'arrive');
+  } else {
+    notifyParent(`🏠 ${childName()} 출발`, `${item.title} 끝! 집으로 가요 (${new Date().toTimeString().slice(0, 5)})`, 'leave');
+  }
 }

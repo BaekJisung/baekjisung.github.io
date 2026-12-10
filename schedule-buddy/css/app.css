@@ -192,3 +192,9 @@ body {
 .push-card { border: 2px solid var(--blue-soft); }
 .btn.glow { animation: glow 1s ease-in-out infinite; }
 @keyframes glow { 50% { box-shadow: 0 0 0 8px rgba(37,99,235,.25); transform: scale(1.06); } }
+.arrive-card { background: #fff; border: 3px solid var(--blue); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; animation: pop .3s ease-out; }
+.arrive-card.leave { border-color: var(--green); }
+.arrive-q { margin: 0; font-size: 20px; font-weight: 700; }
+.alarm-card.parent { background: var(--blue); }
+.dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
+.dot.green { background: var(--green); } .dot.blue { background: var(--blue); } .dot.orange { background: var(--orange); }

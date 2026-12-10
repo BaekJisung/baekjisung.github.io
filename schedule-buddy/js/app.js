@@ -247,6 +247,8 @@ async function loadProfile() {
 // 연결 코드 남은 시간, 알림 확인
 setInterval(() => { if (screen === 'home' && state.invite && state.profile?.role === 'parent') draw(); }, 60000);
 setInterval(() => { if (screen === 'home') checkAlarms(); }, 20000);
+// 시간에 따라 바뀌는 카드(다음 할 일, 도착 묻기)를 1분마다 새로 그려요
+setInterval(() => { if (screen === 'home' && !document.hidden) rerender(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && screen === 'home') { checkAlarms(); rerender(); } });
 
 onAuthStateChanged(auth, async (user) => {

@@ -2,6 +2,7 @@
 import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan } from './store.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
+import { pushStatus, enablePush } from './push.js';
 import { esc, toast, DAYS, ymd, addDays, fmtMD, icon, isStandalone } from './util.js';
 import { listen, voiceSupported, parseSchedule } from './voice.js';
 
@@ -28,7 +29,7 @@ export function parentView(ctx) {
   const now = new Date();
   const html = `
     ${showTabs ? `<div class="top"><div><p class="lbl">부모용 · ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p><h1>${esc(f.childName)}의 공부</h1></div></div>` : ''}
-    <div class="content ${showTabs ? 'with-tabs' : ''}">${body}</div>
+    <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
     ${showTabs ? `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}</button>`).join('')}</nav>` : ''}`;
 
   const handlers = {
@@ -58,12 +59,32 @@ export function parentView(ctx) {
       try { await logBook(b, v); ui.logBook = null; toast('진도를 기록했어요'); rerender(); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
     },
     ...rewardHandlers(),
+    alarmOk: () => { state.alarm = null; rerender(); },
+    pushOn: async (el) => {
+      el.disabled = true; el.textContent = '켜는 중…';
+      try { await enablePush(); toast('알림을 켰어요'); rerender(); }
+      catch (e) { console.error(e); el.disabled = false; el.textContent = '알림 켜기'; toast(e.message === 'denied' ? '브라우저나 폰 설정에서 알림을 허용해 주세요' : '알림을 켜지 못했어요'); }
+    },
     ...ctx.moreHandlers
   };
   return { html, handlers };
 }
 
 // ---------- 오늘 ----------
+function arrivalLog() {
+  const today = ymd();
+  const list = Object.values(state.arrivals).filter((a) => a.date === today).sort((a, b) => (a.atHM || '').localeCompare(b.atHM || ''));
+  const expect = itemsFor(today).filter((i) => i.arrive);
+  if (!list.length && !expect.length) return '';
+  const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+  const missing = expect.filter((i) => { const st = Number(i.start.split(':')[0]) * 60 + Number(i.start.split(':')[1]); return nowM > st + 15 && !state.arrivals[`${today}_${i.id}_arrive`]; });
+  return `<div class="card"><h2>오늘 도착 기록</h2>
+    ${list.map((a) => `<div class="list-item"><div class="time">${esc(a.atHM || '')}</div><span class="dot ${a.type === 'arrive' ? 'green' : 'blue'}"></span><p class="grow" style="margin:0">${esc(a.title)} ${a.type === 'arrive' ? '도착' : '끝, 출발'}</p><span class="lbl">직접 알림</span></div>`).join('')}
+    ${missing.map((i) => `<div class="list-item"><div class="time">${esc(i.start)}</div><span class="dot orange"></span><p class="grow" style="margin:0">${esc(i.title)} · 아직 도착 알림이 없어요</p></div>`).join('')}
+    ${!list.length && !missing.length ? '<p class="lbl">도착을 물어보는 일정이 시작되면 여기에 기록돼요.</p>' : ''}
+  </div>`;
+}
+
 function todayTab() {
   const all = itemsFor(ymd());
   const items = all;
@@ -90,6 +111,7 @@ function todayTab() {
           ${i.kind === 'task' && i.status === 'todo' ? `<button class="icon-btn" data-act="delTask" data-arg="${esc(i.id)}" aria-label="할 일 지우기">${icon.trash}</button>` : ''}
         </div>`).join('') : '<p class="lbl">오늘은 정해진 일정이 없어요. 스케줄 탭에서 요일별 일정을 넣어보세요.</p>'}
     </div>
+    ${arrivalLog()}
     <div class="card">
       <h2>오늘 숙제·할 일 추가</h2>
       <div class="row">
@@ -151,7 +173,7 @@ function schedTab() {
       ${list.length ? list.map((s) => `
         <button class="list-item clickable" data-act="editSched" data-arg="${esc(s.id)}">
           <div class="time">${esc(s.start)}<span class="lbl">${esc(s.end)}</span></div>
-          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${s.alarm !== false ? '알림 켜짐' : '알림 꺼짐'}${s.type !== 'leisure' && (s.points ?? 30) ? ' · ' + (s.points ?? 30) + '점' : ''}</p></div>
+          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${s.alarm !== false ? '알림 켜짐' : '알림 꺼짐'}${s.type !== 'leisure' && (s.points ?? 30) ? ' · ' + (s.points ?? 30) + '점' : ''}${s.askArrival ? ' · 도착 묻기' : ''}</p></div>
           <span class="lbl">수정</span>
         </button>`).join('') : '<p class="lbl">아직 일정이 없어요.</p>'}
     </div>
@@ -186,6 +208,8 @@ function scheduleForm() {
       </div>
       <div class="field"><label for="f-note">메모 (선택)</label><input id="f-note" class="inp" value="${esc(fm.note || '')}" placeholder="예: 교재 챙기기" maxlength="60"></div>
       ${fm.type !== 'leisure' ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 30)}"></div>` : ''}
+      ${fm.type !== 'leisure' ? `<div class="row between"><span>시작할 때 도착했는지 아이에게 묻기<br><span class="lbl">학원처럼 가는 곳이면 켜주세요. 아이가 누르면 부모님께 알림이 가요</span></span>
+        <button class="toggle ${fm.askArrival ? 'on' : ''}" data-act="formArrive" aria-pressed="${!!fm.askArrival}">${fm.askArrival ? '켜짐' : '꺼짐'}</button></div>` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>완료할 때 카메라로 숙제 확인<br><span class="lbl">숙제처럼 확인이 필요한 일정에 켜주세요</span></span>
         <button class="toggle ${fm.camCheck ? 'on' : ''}" data-act="formCam" aria-pressed="${!!fm.camCheck}">${fm.camCheck ? '켜짐' : '꺼짐'}</button></div>` : ''}
       <div class="row between"><span>${fm.type === 'leisure' ? '끝나기 10분 전·끝날 때 아이 폰 알림 (소리)' : '시작 10분 전·시작할 때 아이 폰 알림'}</span>
@@ -194,7 +218,7 @@ function scheduleForm() {
     </div>
     <button class="btn primary full big-btn" data-act="formSave">저장하고 아이 폰에 보내기</button>
     ${editing ? '<button class="btn ghost full" data-act="formDelete">이 일정 지우기</button>' : ''}
-    <p class="lbl center">알림은 지금은 아이 폰에서 앱이 열려 있을 때 울려요. 앱을 닫아도 오는 알림은 곧 추가돼요.</p>`;
+    <p class="lbl center">아이 폰에서 알림을 켜두면 앱을 닫아도 알림이 가요.</p>`;
 }
 
 function readForm() {
@@ -214,6 +238,7 @@ function formHandlers() {
     formAlarm: () => { const fm = readForm(); fm.alarm = fm.alarm === false; rerender(); },
     formType: (el) => { const fm = readForm(); fm.type = el.dataset.arg; rerender(); },
     formCam: () => { const fm = readForm(); fm.camCheck = !fm.camCheck; rerender(); },
+    formArrive: () => { const fm = readForm(); fm.askArrival = !fm.askArrival; rerender(); },
     formMic: (el) => {
       const fm = readForm();
       if (rec) { rec.stop(); return; }
@@ -344,12 +369,25 @@ function bookHandlers() {
 }
 
 // ---------- 연결·설정 ----------
+function parentPushCard() {
+  const st = pushStatus();
+  if (st === 'on') return '<div class="card row between" style="flex-direction:row"><div><h2>내 폰 알림</h2><p class="lbl">위시리스트, 보상 요청, 숙제 완료, 학원 도착을 알려드려요</p></div><span class="chip green">켜짐</span></div>';
+  const txt = {
+    off: '아이가 위시리스트를 보내거나, 보상을 요청하거나, 숙제를 끝내거나, 학원에 도착하면 이 기기로 알려드려요.',
+    'need-home': '아이폰은 Safari 공유 버튼 → "홈 화면에 추가"를 한 뒤, 홈 화면 아이콘으로 열어야 알림을 받을 수 있어요. (부모 계정으로 다시 로그인해 주세요)',
+    denied: '이 기기에서 알림이 꺼져 있어요. 폰 설정이나 브라우저 설정에서 알림을 허용해 주세요.',
+    unsupported: '이 브라우저는 알림을 받을 수 없어요.'
+  }[st];
+  return `<div class="card push-card"><h2>내 폰으로 알림 받기</h2><p class="lbl">${txt}</p>${st === 'off' ? '<button class="btn primary full" data-act="pushOn">알림 켜기</button>' : ''}</div>`;
+}
+
 function moreTab(ctx) {
   const kids = state.members.filter((m) => m.role === 'child');
   const parents = state.members.filter((m) => m.role === 'parent');
   const inv = state.invite;
   const invLeft = inv ? Math.max(0, Math.ceil((inv.expiresAt - Date.now()) / 60000)) : 0;
   return `
+    ${parentPushCard()}
     <div class="card">
       <div class="row between"><h2>아이 기기 연결</h2><span class="chip ${kids.length ? '' : 'gray'}">${kids.length ? kids.length + '대 연결됨' : '아직 없음'}</span></div>
       ${inv && invLeft > 0 ? `
