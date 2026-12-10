@@ -278,3 +278,13 @@ button.wchip.book { box-shadow: inset 0 0 0 1px #7DD3FC; }
 .spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); border-top-color: #fff; animation: spin .8s linear infinite; vertical-align: -2px; }
 button.wchip { border: 0; font: inherit; font-size: 13px; cursor: pointer; box-shadow: inset 0 0 0 1px #BFD3FF; }
 button.wchip.leisure { box-shadow: inset 0 0 0 1px #D8C6FA; }
+
+/* 빨간 점 */
+.tab { position: relative; }
+.rdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #EF4444; margin-left: 4px; vertical-align: top; box-shadow: 0 0 0 2px #fff; }
+.tab .rdot { position: absolute; top: 12px; margin-left: 2px; }
+h2 .rdot { margin-left: 6px; vertical-align: super; }
+.news { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #F5C08A; }
+.news p { margin: 0; font-size: 15px; }
+.news .rdot, .news-item .rdot { margin: 0 6px 0 0; vertical-align: middle; }
+.news .btn { align-self: flex-start; }

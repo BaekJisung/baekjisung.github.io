@@ -3,6 +3,7 @@ import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, delet
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
+import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
 import { autoPps, DEFAULT_WEEK, sessionsOf } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
@@ -37,7 +38,7 @@ export function parentView(ctx) {
     <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
     ${bookSheet()}
     ${schedSheet()}
-    ${showTabs ? `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}</button>`).join('')}</nav>` : ''}`;
+    ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
     tab: (el) => { ui.tab = el.dataset.arg; rerender(); window.scrollTo(0, 0); },
@@ -183,9 +184,9 @@ function micInto(sel, btn, onFinal) {
 function schedTab() {
   const v = state.ui.schedView || 'day';
   const seg = `<div class="seg">${[['day', '요일별'], ['week', '한 주'], ['cal', '달력']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="schedView" data-arg="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
-  if (v === 'week') return seg + overlapCard() + weekView(true);
-  if (v === 'cal') return seg + overlapCard() + calendarView(true);
-  return seg + overlapCard() + dayView();
+  if (v === 'week') return seg + weekView(true);
+  if (v === 'cal') return seg + calendarView(true);
+  return seg + dayView();
 }
 
 function dayView() {
@@ -349,7 +350,6 @@ export function bookCards(canEdit) {
 
 function progTab() {
   return `
-    ${overlapCard()}
     ${bookCards(true) || '<div class="card"><h2>교재를 등록해 보세요</h2><p class="lbl">교재 이름, 전체 쪽수, 끝낼 날짜를 넣으면 하루에 몇 쪽씩 하면 되는지 계산해 줘요.</p></div>'}
     <button class="btn primary full" data-act="newBook">+ 교재 등록</button>
     <p class="lbl center">교재를 수정해서 단원(목차)을 넣으면 단원별로 언제 하면 되는지 보여줘요.</p>`;

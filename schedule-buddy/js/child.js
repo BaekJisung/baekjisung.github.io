@@ -1,4 +1,5 @@
 // 아이 화면
+import { childNews, markSeen, dot } from './badges.js';
 import {
   state, rerender, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck,
   arrive, arrivalKey
@@ -31,6 +32,7 @@ export function childView() {
   const wishes = state.wishes.filter((w) => w.status === 'pending').slice(-5);
   const goals = state.goals.filter((g) => g.status !== 'paid');
 
+  const news = childNews();
   const arrivalCard = arrivalPrompt(items, today, nowM);
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
@@ -57,10 +59,13 @@ export function childView() {
           <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
           ${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}
         </div>
+        ${news.pts.length ? `<div class="news">
+          ${news.pts.map((l) => `<p>${dot(true)}${l.kind === 'bonus' ? `🎉 칭찬 포인트 <b>+${l.amount}점</b>${l.reason ? ' · ' + esc(l.reason) : ''}` : `🎁 <b>${esc(l.reason || l.title || '보상')}</b> 받았어요!`}</p>`).join('')}
+          <button class="btn soft small" data-act="seenPts">확인했어요</button></div>` : ''}
       </div>
 
       <div class="card">
-        <div class="row between"><h2>오늘 할 일</h2><span class="lbl">${doneCount} / ${work.length} 완료</span></div>
+        <div class="row between"><h2>오늘 할 일${dot(news.missed > 0, '시간이 지난 할 일이 있어요')}</h2><span class="lbl">${doneCount} / ${work.length} 완료</span></div>
         ${items.length ? items.map((i) => `
           <div class="list-item">
             <div class="time">${esc(i.start || '언제든')}</div>
@@ -100,7 +105,9 @@ export function childView() {
       </div>` : ''}
 
       <div class="card">
-        <h2>갖고 싶은 것 제안하기</h2>
+        <h2>갖고 싶은 것 제안하기${dot(news.wishes.length > 0, '부모님 답이 왔어요')}</h2>
+        ${news.wishes.map((w) => `<div class="list-item news-item">${dot(true)}<p class="grow">${esc(w.title)}</p><span class="chip ${w.status === 'approved' ? 'green' : 'orange'}">${w.status === 'approved' ? `OK! ${w.cost ? w.cost.toLocaleString() + '점이면 바꿀 수 있어요' : ''}` : '다음에 다시 이야기해요'}</span></div>`).join('')}
+        ${news.wishes.length ? '<button class="btn soft small" data-act="seenWish">부모님 답 확인했어요</button>' : ''}
         <div class="row">
           <label for="wish" class="sr">갖고 싶은 것</label>
           <input id="wish" class="inp grow" placeholder="예: 친구랑 영화 보기" maxlength="40">
@@ -154,6 +161,8 @@ export function childView() {
     });
   };
   const handlers = {
+    seenPts: () => { markSeen('pts'); rerender(); },
+    seenWish: () => { markSeen('wish'); rerender(); },
     done: async (el) => {
       const it = find(el.dataset.arg); if (!it) return;
       const finish = async (anchor) => {

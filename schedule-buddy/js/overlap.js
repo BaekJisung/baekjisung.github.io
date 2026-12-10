@@ -60,8 +60,8 @@ export function warnOverlap(uid) {
     const o = upcomingOverlaps().find((x) => uidOf(x.a) === uid || uidOf(x.b) === uid);
     if (!o) return;
     const other = uidOf(o.a) === uid ? o.b : o.a;
-    toast(`${short(other)} 일정과 겹쳐요. 위에서 어떻게 할지 정해 주세요`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (state.ui.tab === 'today') { toast(`${short(other)} 일정과 겹쳐요. 위에서 어떻게 할지 정해 주세요`); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    else toast(`${short(other)} 일정과 겹쳐요. 오늘 탭에서 어떻게 할지 정해 주세요`);
   }, 400);
 }
 
