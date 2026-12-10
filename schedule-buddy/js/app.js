@@ -7,6 +7,7 @@ import { esc, toast, deviceName, isIOS, isStandalone, icon } from './util.js';
 import { parentView } from './parent.js';
 import { childView, checkAlarms } from './child.js';
 import { unlockAudio } from './fx.js';
+import { refreshPush } from './push.js';
 
 const $app = document.getElementById('app');
 let handlers = {};
@@ -240,6 +241,7 @@ async function loadProfile() {
     draw();
   }, (e) => { console.error(e); if (isChild) go('disconnected'); }));
   subscribeData();
+  refreshPush();
 }
 
 // 연결 코드 남은 시간, 알림 확인

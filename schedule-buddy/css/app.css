@@ -188,3 +188,5 @@ body {
 .lb-x { position: absolute; top: calc(12px + var(--safe-top)); right: 12px; font-size: 18px; }
 
 [hidden] { display: none !important; }
+
+.push-card { border: 2px solid var(--blue-soft); }

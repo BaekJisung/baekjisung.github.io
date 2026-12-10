@@ -3,6 +3,7 @@ import {
   state, rerender, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck
 } from './store.js';
 import { openCamera } from './camera.js';
+import { pushStatus, enablePush } from './push.js';
 import { esc, toast, DAYS, ymd, nowHM, toMin, icon, isStandalone } from './util.js';
 import { listen, voiceSupported } from './voice.js';
 import { bookCards } from './parent.js';
@@ -44,6 +45,8 @@ export function childView() {
       : next ? `
         <div class="next-card">${icon.bell()}
           <div><p class="alarm-sub">다음 할 일</p><p class="alarm-title">${esc(next.start)} ${esc(next.title)}</p></div></div>` : ''}
+
+      ${pushCard()}
 
       <div class="card pts-card">
         <div class="row between">
@@ -193,9 +196,29 @@ export function childView() {
       try { await logBook(b, v); ui.logBook = null; toast('진도를 기록했어요'); rerender(); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
     },
     alarmOk: () => { state.alarm = null; rerender(); },
+    pushOn: async (el) => {
+      el.disabled = true; el.textContent = '켜는 중…';
+      try { await enablePush(); toast('알림을 켰어요! 앱을 닫아도 알려줄게요'); rerender(); }
+      catch (e) {
+        console.error(e); el.disabled = false; el.textContent = '알림 켜기';
+        toast(e.message === 'denied' ? '알림이 꺼져 있어요. 설정 → 스케줄버디 → 알림을 켜주세요' : '알림을 켜지 못했어요');
+      }
+    },
     celebrateOk: () => { state.celebrate = null; rerender(); }
   };
   return { html, handlers, after };
+}
+
+function pushCard() {
+  const st = pushStatus();
+  if (st === 'on') return '';
+  const msg = {
+    off: ['앱을 닫아도 알림 받기', '공부 시작 10분 전, 놀이 끝나기 10분 전에 폰으로 알려줘요.', true],
+    'need-home': ['알림을 받으려면', '먼저 Safari 공유 버튼 → "홈 화면에 추가"를 하고, 홈 화면 아이콘으로 열어주세요.', false],
+    denied: ['알림이 꺼져 있어요', '아이폰 설정 → 알림 → 스케줄버디에서 알림을 켜주세요.', false],
+    unsupported: ['이 기기는 알림을 받을 수 없어요', '앱이 열려 있을 때만 알려줄게요.', false]
+  }[st];
+  return `<div class="card push-card"><h2>${msg[0]}</h2><p class="lbl">${msg[1]}</p>${msg[2] ? '<button class="btn primary full" data-act="pushOn">알림 켜기</button>' : ''}</div>`;
 }
 
 // 목표 달성 축하는 목표마다 한 번만

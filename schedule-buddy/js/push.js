@@ -1,0 +1,39 @@
+// 앱을 닫아도 오는 알림 켜기
+import { app, db, doc, setDoc, serverTimestamp, getMessaging, getToken, messagingSupported, VAPID_KEY } from './firebase.js';
+import { state, fid } from './store.js';
+import { deviceName, isIOS, isStandalone } from './util.js';
+
+export function pushStatus() {
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) {
+    if (isIOS() && !isStandalone()) return 'need-home';
+    return 'unsupported';
+  }
+  if (isIOS() && !isStandalone()) return 'need-home';
+  if (Notification.permission === 'denied') return 'denied';
+  if (Notification.permission === 'granted' && localStorage.getItem('sb-push') === fid()) return 'on';
+  return 'off';
+}
+
+export async function enablePush() {
+  if (!(await messagingSupported().catch(() => false))) throw new Error('unsupported');
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('denied');
+  const reg = await navigator.serviceWorker.ready;
+  const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+  if (!token) throw new Error('no-token');
+  await setDoc(doc(db, 'families', fid(), 'devices', state.user.uid), {
+    token, role: state.profile.role, device: deviceName(), updatedAt: serverTimestamp()
+  });
+  try { localStorage.setItem('sb-push', fid()); } catch (e) { /* 저장 불가 */ }
+  return token;
+}
+
+// 앱을 열 때마다 알림 주소를 새로 고쳐 저장해요 (가끔 바뀌어서)
+export async function refreshPush() {
+  try {
+    if (pushStatus() !== 'on') return;
+    const reg = await navigator.serviceWorker.ready;
+    const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+    if (token) await setDoc(doc(db, 'families', fid(), 'devices', state.user.uid), { token, role: state.profile.role, device: deviceName(), updatedAt: serverTimestamp() }, { merge: true });
+  } catch (e) { console.warn('push refresh', e); }
+}

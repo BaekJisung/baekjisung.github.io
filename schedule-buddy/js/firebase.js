@@ -8,6 +8,7 @@ import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot,
   serverTimestamp, Timestamp, writeBatch
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import { getMessaging, getToken, isSupported as messagingSupported } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyA0gtmeMd7j1K46NZGB45JoaGs-ul93tic',
@@ -30,7 +31,11 @@ try {
 }
 export const db = firestore;
 
+// 웹 푸시 공개 키 (공개용 값이에요)
+export const VAPID_KEY = 'BMuHcTQX1L_0X5QeXnZXjoezYRw5pM9aI7dCX6bOnKmBYJKQuud3Mndpgb7y4SLhwU5dqi7zBrC_boDrcgsNOZM';
+
 export {
+  getMessaging, getToken, messagingSupported,
   GoogleAuthProvider, signInWithPopup, signInAnonymously, onAuthStateChanged, signOut,
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot,
   serverTimestamp, Timestamp, writeBatch
