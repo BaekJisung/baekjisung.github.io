@@ -2,7 +2,9 @@
 import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms } from './store.js';
 import { DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor } from './bookplan.js';
 import { warnOverlap } from './overlap.js';
-import { esc, toast, DAYS, ymd, addDays, parseYmd, fmtMD } from './util.js';
+import { fileToB64, aiToc, applyToc } from './ai.js';
+import { listen, voiceSupported } from './voice.js';
+import { icon, esc, toast, DAYS, ymd, addDays, parseYmd, fmtMD } from './util.js';
 
 const MODES = [['off', '안 함'], ['any', '아무 때나'], ['time', '시간']];
 
@@ -10,10 +12,22 @@ const MODES = [['off', '안 함'], ['any', '아무 때나'], ['time', '시간']]
 export function planFormSection(bf) {
   const plan = bf.plan || (bf.plan = { on: false, week: DEFAULT_WEEK(), extras: [], points: 30, camCheck: true, alarm: true, startDate: ymd() });
   const ex = plan.extras || [];
+  const ai = bf._ai || (bf._ai = { imgs: [], text: '', busy: false, notes: null });
   return `
+    <div class="ai-box">
+      <p class="ai-title">✨ 차례 사진 + 말 한마디로 자동 입력</p>
+      <p class="lbl">차례 사진을 찍고 이렇게 말해 보세요: "다음 주 월요일부터 2월 말까지, 평일 저녁 7시 반에 하고, 단원마다 응용력 기르기랑 단원평가가 있어"</p>
+      ${ai.imgs.length ? `<div class="ai-thumbs">${ai.imgs.map((b, i) => `<div class="ai-th"><img src="data:image/jpeg;base64,${b}" alt="차례 사진 ${i + 1}"><button data-act="aiDel" data-arg="${i}" aria-label="사진 지우기">✕</button></div>`).join('')}</div>` : ''}
+      <label class="btn soft full ai-file">📷 차례 사진 ${ai.imgs.length ? '더 넣기' : '찍기 / 고르기'} (최대 4장)<input id="ai-file" type="file" accept="image/*" multiple hidden></label>
+      <div class="row"><textarea id="ai-text" class="inp area grow" rows="3" placeholder="언제부터 언제까지, 무슨 요일 몇 시에, 단원마다 추가로 하는 것">${esc(ai.text)}</textarea>
+        ${voiceSupported() ? `<button class="mic-btn" data-act="aiMic" aria-label="말로 입력">${icon.mic()}</button>` : ''}</div>
+      <button class="btn primary full" data-act="aiRun" ${ai.busy ? 'disabled' : ''}>${ai.busy ? '<span class="spin"></span> AI가 읽는 중… (10~30초)' : 'AI로 채우기'}</button>
+      ${ai.notes ? `<p class="ai-done">✅ AI가 채웠어요: ${esc(ai.notes.join(' · '))}<br><span class="lbl">아래 내용을 확인하고 고친 다음 저장하세요.</span></p>` : ''}
+      ${ai.err ? `<p class="err">${esc(ai.err)}</p>` : ''}
+    </div>
     <div class="field"><label for="b-units">단원과 차시 (목차)</label>
       <textarea id="b-units" class="inp area" rows="8" placeholder="단원 이름과 시작 쪽, 차시는 '-'로 시작\n예)\n1. 곱셈 6\n- (세 자리 수)×(한 자리 수) (1)\n- (세 자리 수)×(한 자리 수) (2)\n2. 나눗셈 40\n- (몇십)÷(몇)">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
-      <p class="lbl">차시를 적으면 하루에 한 차시씩, 안 적으면 쪽수를 나눠서 배정해요. 차례 사진으로 자동 입력은 곧 추가돼요.</p></div>
+      <p class="lbl">차시를 적으면 하루에 한 차시씩, 안 적으면 쪽수를 나눠서 배정해요.</p></div>
     <div class="field"><label>단원마다 추가로 하는 것</label>
       <div class="row wrap">
         ${['응용력 기르기', '단원평가'].map((x) => `<button class="chip-sel ${ex.includes(x) ? 'on' : ''}" data-act="bfExtra" data-arg="${x}" aria-pressed="${ex.includes(x)}">${x}</button>`).join('')}
@@ -53,6 +67,7 @@ export function readPlanForm(bf) {
     if (r && r.mode === 'time' && g('bw-s-' + wd)) { r.start = g('bw-s-' + wd).value; r.end = g('bw-e-' + wd).value; }
   }
   if (g('b-units')) bf._unitText = g('b-units').value;
+  if (g('ai-text') && bf._ai) bf._ai.text = g('ai-text').value;
 }
 
 export function planFormHandlers(readAll) {
@@ -69,6 +84,29 @@ export function planFormHandlers(readAll) {
       rerender();
     },
     bfCopyMon: () => { readAll(); const m = bf().plan.week[1]; [2, 3, 4, 5].forEach((d) => { bf().plan.week[d] = { ...m }; }); rerender(); },
+    aiDel: (el) => { readAll(); bf()._ai.imgs.splice(Number(el.dataset.arg), 1); rerender(); },
+    aiMic: (el) => {
+      if (aiRec) { aiRec.stop(); return; }
+      const inp = document.getElementById('ai-text'); const base = inp.value ? inp.value + ' ' : '';
+      el.classList.add('listening');
+      aiRec = listen({
+        onText: (t) => { inp.value = base + t; },
+        onEnd: () => { aiRec = null; el.classList.remove('listening'); readAll(); },
+        onError: (e) => { aiRec = null; el.classList.remove('listening'); if (e === 'not-allowed') toast('마이크 사용을 허용해 주세요'); }
+      });
+    },
+    aiRun: async () => {
+      readAll();
+      const f = bf(); const ai = f._ai;
+      if (!ai.imgs.length && !ai.text.trim()) { toast('차례 사진이나 말을 넣어 주세요'); return; }
+      ai.busy = true; ai.err = ''; ai.notes = null; rerender();
+      try {
+        const r = await aiToc({ images: ai.imgs, text: ai.text });
+        ai.notes = applyToc(f, r, unitText);
+        if (!ai.notes.length) ai.err = 'AI가 읽은 내용이 없어요. 사진이 잘 보이게 다시 찍어 주세요.';
+      } catch (e) { console.error(e); ai.err = 'AI가 답하지 못했어요: ' + (e.message || e); }
+      ai.busy = false; rerender();
+    },
     bfCam: () => { readAll(); bf().plan.camCheck = !bf().plan.camCheck; rerender(); }
   };
 }
@@ -177,3 +215,14 @@ export function weeklyBookRows(wd) {
       <div class="grow"><p class="big">📘 ${esc(b.name)}</p><p class="lbl">교재 계획 · 그날 차시가 자동으로 들어가요</p></div><span class="lbl">수정</span></button>`;
   }).join('');
 }
+
+let aiRec = null;
+// 사진 고르기 (클릭이 아니라 change라서 따로 들어요)
+document.addEventListener('change', async (e) => {
+  if (!e.target || e.target.id !== 'ai-file') return;
+  const f = state.ui.bookForm; if (!f || !f._ai) return;
+  readPlanForm(f);
+  const files = [...e.target.files].slice(0, 4 - f._ai.imgs.length);
+  for (const file of files) { try { f._ai.imgs.push(await fileToB64(file)); } catch (err) { toast(err.message); } }
+  rerender();
+});
