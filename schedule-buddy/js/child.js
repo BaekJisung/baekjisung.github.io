@@ -1,7 +1,8 @@
 // 아이 화면
 import {
-  state, rerender, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond
+  state, rerender, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck
 } from './store.js';
+import { openCamera } from './camera.js';
 import { esc, toast, DAYS, ymd, nowHM, toMin, icon, isStandalone } from './util.js';
 import { listen, voiceSupported } from './voice.js';
 import { bookCards } from './parent.js';
@@ -59,7 +60,7 @@ export function childView() {
             <div class="grow"><p class="big" style="font-weight:500">${esc(i.title)}</p>
               ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : `<p class="lbl">${i.note ? esc(i.note) + ' · ' : ''}${i.points ? '+' + i.points + '점' : ''}</p>`}</div>
             ${i.leisure ? '<span class="chip purple">놀이</span>'
-              : i.status === 'todo' ? `<button class="btn primary small" data-act="done" data-arg="${esc(i.key)}">완료</button>`
+              : i.status === 'todo' ? `<button class="btn primary small" data-act="done" data-arg="${esc(i.key)}">${i.cam ? '📷 완료' : '완료'}</button>`
               : i.status === 'done' ? `<button class="chip-btn orange" data-act="undo" data-arg="${esc(i.key)}" aria-label="완료 취소">확인 대기</button>`
               : '<span class="chip">확인 완료 ✓</span>'}
           </div>`).join('') : '<p class="lbl">오늘은 정해진 일이 없어요. 부모님이 일정을 넣으면 여기에 나와요.</p>'}
@@ -145,11 +146,22 @@ export function childView() {
   const handlers = {
     done: async (el) => {
       const it = find(el.dataset.arg); if (!it) return;
+      const finish = async (anchor) => {
+        confettiFrom(anchor, 70); yay(); buzz([20, 40, 20]);
+        if (it.points) floatText(anchor, `+${it.points}점`);
+        await markDone(it, ymd());
+        toast(it.points ? `잘했어! +${it.points}점 (부모님 확인 대기)` : '잘했어! 부모님께 알렸어요');
+      };
+      if (it.cam) {
+        openCamera({
+          title: it.title,
+          onSend: async ({ frames, range }) => { await saveCheck(it, ymd(), frames, range); await finish(null); },
+          onSkip: async () => { try { await finish(null); } catch (e) { console.error(e); toast('저장하지 못했어요'); } }
+        });
+        return;
+      }
       el.disabled = true;
-      confettiFrom(el, 70); yay(); buzz([20, 40, 20]);
-      if (it.points) floatText(el, `+${it.points}점`);
-      try { await markDone(it, ymd()); toast(it.points ? `잘했어! +${it.points}점 (부모님 확인 대기)` : '잘했어! 부모님께 알렸어요'); }
-      catch (e) { console.error(e); toast('저장하지 못했어요'); el.disabled = false; }
+      try { await finish(el); } catch (e) { console.error(e); toast('저장하지 못했어요'); el.disabled = false; }
     },
     undo: async (el) => {
       const it = find(el.dataset.arg); if (!it) return;

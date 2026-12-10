@@ -1,6 +1,7 @@
 // 부모 화면
 import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan } from './store.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
+import { viewPhotos } from './camera.js';
 import { esc, toast, DAYS, ymd, addDays, fmtMD, icon, isStandalone } from './util.js';
 import { listen, voiceSupported, parseSchedule } from './voice.js';
 
@@ -41,8 +42,9 @@ export function parentView(ctx) {
     },
     delTask: async (el) => { if (confirm('이 할 일을 지울까요?')) { try { await deleteTask(el.dataset.arg); } catch (e) { toast('지우지 못했어요'); } } },
     quickTask: () => quickTask(),
+    photo: (el) => { const c = state.checks[el.dataset.arg]; if (c) viewPhotos(c.frames, Number(el.dataset.n) || 0, c.title); },
     quickMic: (el) => micInto('#qtask', el),
-    newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '', type: 'study', points: 30 }; rerender(); },
+    newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '', type: 'study', points: 30, camCheck: false }; rerender(); },
     editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days] }; rerender(); } },
     ...formHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
@@ -80,7 +82,8 @@ function todayTab() {
       ${items.length ? items.map((i) => `
         <div class="list-item">
           <div class="time">${esc(i.start || '언제든')}</div>
-          <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}</div>
+          <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}
+            ${photoRow(i)}</div>
           ${i.leisure ? `<span class="chip purple">놀이 ~${esc(i.end)}</span>`
             : i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button>`
             : `<span class="chip ${STATUS[i.status].cls}">${STATUS[i.status].t}</span>`}
@@ -101,6 +104,14 @@ function todayTab() {
       </div>
     </div>
     ${tomorrow.length ? `<div class="card"><h2>내일 미리보기</h2>${tomorrow.map((i) => `<div class="list-item"><div class="time">${esc(i.start || '언제든')}</div><p class="grow big" style="font-weight:500">${esc(i.title)}</p></div>`).join('')}</div>` : ''}`;
+}
+
+function photoRow(i) {
+  if (i.status !== 'done' || !i.cam) return '';
+  const c = state.checks[i.key];
+  if (!c || !c.frames || !c.frames.length) return '<p class="lbl">사진 없이 완료했어요</p>';
+  return `<div class="thumbs">${c.frames.slice(0, 4).map((f, n) => `<button class="thumb" data-act="photo" data-arg="${esc(i.key)}" data-n="${n}" aria-label="숙제 사진 ${n + 1} 크게 보기"><img src="${f}" alt=""></button>`).join('')}${c.frames.length > 4 ? `<button class="thumb more" data-act="photo" data-arg="${esc(i.key)}" data-n="4">+${c.frames.length - 4}</button>` : ''}</div>
+    ${c.range ? `<p class="lbl">“${esc(c.range)}”</p>` : ''}`;
 }
 
 async function quickTask() {
@@ -175,6 +186,8 @@ function scheduleForm() {
       </div>
       <div class="field"><label for="f-note">메모 (선택)</label><input id="f-note" class="inp" value="${esc(fm.note || '')}" placeholder="예: 교재 챙기기" maxlength="60"></div>
       ${fm.type !== 'leisure' ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 30)}"></div>` : ''}
+      ${fm.type !== 'leisure' ? `<div class="row between"><span>완료할 때 카메라로 숙제 확인<br><span class="lbl">숙제처럼 확인이 필요한 일정에 켜주세요</span></span>
+        <button class="toggle ${fm.camCheck ? 'on' : ''}" data-act="formCam" aria-pressed="${!!fm.camCheck}">${fm.camCheck ? '켜짐' : '꺼짐'}</button></div>` : ''}
       <div class="row between"><span>${fm.type === 'leisure' ? '끝나기 10분 전·끝날 때 아이 폰 알림 (소리)' : '시작 10분 전·시작할 때 아이 폰 알림'}</span>
         <button class="toggle ${fm.alarm !== false ? 'on' : ''}" data-act="formAlarm" aria-pressed="${fm.alarm !== false}">${fm.alarm !== false ? '켜짐' : '꺼짐'}</button></div>
       <p class="err" id="f-err" hidden></p>
@@ -200,6 +213,7 @@ function formHandlers() {
     formDay: (el) => { const fm = readForm(); const d = Number(el.dataset.arg); fm.days = fm.days.includes(d) ? fm.days.filter((x) => x !== d) : [...fm.days, d].sort(); rerender(); },
     formAlarm: () => { const fm = readForm(); fm.alarm = fm.alarm === false; rerender(); },
     formType: (el) => { const fm = readForm(); fm.type = el.dataset.arg; rerender(); },
+    formCam: () => { const fm = readForm(); fm.camCheck = !fm.camCheck; rerender(); },
     formMic: (el) => {
       const fm = readForm();
       if (rec) { rec.stop(); return; }

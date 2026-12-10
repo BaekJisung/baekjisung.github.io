@@ -6,7 +6,7 @@ import { ymd, addDays, toMin, daysBetween } from './util.js';
 
 export const state = {
   user: null, profile: null, family: null, members: [], invite: null,
-  schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], unsub: [],
+  schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, unsub: [],
   ui: { tab: 'today', day: new Date().getDay(), form: null, bookForm: null, logBook: null, goalForm: null, menuForm: null }
 };
 
@@ -44,6 +44,12 @@ export function subscribeData() {
       rerender();
     }, err));
   }
+  state.unsub.push(onSnapshot(query(col('checks'), where('date', '>=', since)), (qs) => {
+    const m = {};
+    qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
+    state.checks = m;
+    rerender();
+  }, err));
   state.unsub.push(onSnapshot(query(col('completions'), where('date', '>=', since)), (qs) => {
     const m = {};
     qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
@@ -63,12 +69,12 @@ export function itemsFor(date) {
     const c = state.comps[key];
     const leisure = s.type === 'leisure';
     items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: s.start, end: s.end, note: s.note || '',
-      leisure, points: leisure ? 0 : (s.points ?? 30), status: c ? c.status : 'todo', doneAt: c && c.doneAt });
+      leisure, points: leisure ? 0 : (s.points ?? 30), cam: !leisure && !!s.camCheck, status: c ? c.status : 'todo', doneAt: c && c.doneAt });
   });
   state.tasks.forEach((t) => {
     if (t.date !== date) return;
     items.push({ kind: 'task', id: t.id, key: t.id, title: t.title, start: t.time || '', end: '', note: t.note || '',
-      leisure: false, points: t.points ?? 20, status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
+      leisure: false, points: t.points ?? 20, cam: t.camCheck !== false, status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
   });
   return items.sort((a, b) => toMin(a.start) - toMin(b.start));
 }
@@ -78,7 +84,7 @@ export async function saveSchedule(data, id) {
   const clean = {
     title: data.title.trim(), days: data.days, start: data.start, end: data.end || '',
     alarm: data.alarm !== false, askArrival: !!data.askArrival, note: (data.note || '').trim(),
-    type: data.type === 'leisure' ? 'leisure' : 'study', points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
+    type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
     updatedAt: serverTimestamp()
   };
   if (id) await updateDoc(ref('schedules', id), clean);
@@ -111,11 +117,13 @@ export async function markDone(item, date) {
   }
 }
 export async function undoDone(item) {
+  await deleteDoc(ref('checks', item.key)).catch(() => {});
   if (item.points > 0) await deleteDoc(ref('ledger', 'pt_' + item.key)).catch(() => {});
   if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
   else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
 }
 export async function approve(item, date) {
+  deleteDoc(ref('checks', item.key)).catch(() => {}); // 확인했으니 사진은 지워요
   if (item.points > 0) {
     await setDoc(ref('ledger', 'pt_' + item.key), {
       kind: 'earn', amount: item.points, status: 'confirmed', reason: item.title, date, confirmedAt: serverTimestamp(), createdAtMs: Date.now()
@@ -246,4 +254,11 @@ export function goalCond(g) {
   if (g.type === 'points') return `포인트 ${g.target}점 모으기`;
   if (g.type === 'book') { const b = state.books.find((x) => x.id === g.bookId); return `${b ? b.name : '교재'} ${g.early ? `종료일보다 ${g.early}일 일찍 ` : ''}끝내기`; }
   return g.cond || '부모님과 정한 목표';
+}
+
+// ---- 숙제 확인 사진 (부모가 확인하면 지워져요) ----
+export async function saveCheck(item, date, frames, range) {
+  await setDoc(ref('checks', item.key), {
+    date, title: item.title, frames: frames.slice(0, 10), range: range || '', by: state.user.uid, createdAt: serverTimestamp()
+  });
 }
