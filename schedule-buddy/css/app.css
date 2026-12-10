@@ -190,3 +190,5 @@ body {
 [hidden] { display: none !important; }
 
 .push-card { border: 2px solid var(--blue-soft); }
+.btn.glow { animation: glow 1s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 8px rgba(37,99,235,.25); transform: scale(1.06); } }

@@ -265,4 +265,22 @@ onAuthStateChanged(auth, async (user) => {
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'alarm') showAlarmFromParams(e.data.params); });
 }
+
+// 알림을 눌러서 들어오면 그 알림 내용을 앱 맨 위에 보여줘요
+function showAlarmFromParams(p) {
+  if (!p || !p.alarm) return;
+  state.alarm = { sub: p.alarm, title: p.body || '', leisure: p.kind === 'leisure' };
+  state.highlight = p.sid || null;
+  setTimeout(() => { state.highlight = null; rerender(); }, 8000);
+  rerender();
+  window.scrollTo(0, 0);
+}
+(() => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('alarm')) {
+    showAlarmFromParams(Object.fromEntries(q.entries()));
+    history.replaceState(null, '', location.pathname);
+  }
+})();

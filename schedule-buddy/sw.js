@@ -1,6 +1,6 @@
 // 앱 화면 파일을 저장해 두었다가, 인터넷이 느리거나 끊겼을 때 대신 보여줘요.
 // 항상 최신 파일을 먼저 가져오고(network-first), 실패할 때만 저장본을 써요.
-const CACHE = 'schedule-buddy-v6';
+const CACHE = 'schedule-buddy-v7';
 const SHELL = ['./', './index.html', './css/app.css', './js/app.js', './js/firebase.js', './js/store.js', './js/util.js', './js/voice.js', './js/parent.js', './js/child.js', './js/fx.js', './js/rewards.js', './js/camera.js', './js/push.js', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -27,7 +27,7 @@ self.addEventListener('push', (e) => {
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { notification: { title: '스케줄 버디', body: e.data ? e.data.text() : '' } }; }
   const n = d.notification || (d.data && d.data.title ? d.data : {}) || {};
   const title = n.title || '스케줄 버디';
-  const link = (d.fcmOptions && d.fcmOptions.link) || (d.data && d.data.link) || './';
+  const link = (d.data && d.data.link) || (d.fcmOptions && d.fcmOptions.link) || './';
   e.waitUntil(self.registration.showNotification(title, {
     body: n.body || '', icon: n.icon || './icons/icon-192.png', badge: './icons/icon-192.png',
     tag: n.tag || title, renotify: true, requireInteraction: !!n.requireInteraction,
@@ -36,9 +36,16 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL('./', self.registration.scope).href;
+  const scope = new URL('./', self.registration.scope).href;
+  const target = new URL((e.notification.data && e.notification.data.link) || './', scope);
+  const params = Object.fromEntries(target.searchParams.entries());
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-    for (const c of list) { if (c.url.startsWith(url) && 'focus' in c) return c.focus(); }
-    return self.clients.openWindow(url);
+    for (const c of list) {
+      if (c.url.startsWith(scope) && 'focus' in c) {
+        c.postMessage({ type: 'alarm', params });
+        return c.focus();
+      }
+    }
+    return self.clients.openWindow(target.href);
   }));
 });
