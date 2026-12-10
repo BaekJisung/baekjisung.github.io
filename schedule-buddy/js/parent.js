@@ -1,6 +1,8 @@
 // 부모 화면
 import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
+import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
+import { autoPps, DEFAULT_WEEK, sessionsOf } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -31,6 +33,7 @@ export function parentView(ctx) {
   const html = `
     ${showTabs ? `<div class="top"><div><p class="lbl">부모용 · ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p><h1>${esc(f.childName)}의 공부</h1></div></div>` : ''}
     <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
+    ${bookSheet()}
     ${showTabs ? `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}</button>`).join('')}</nav>` : ''}`;
 
   const handlers = {
@@ -50,7 +53,7 @@ export function parentView(ctx) {
     editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days] }; rerender(); } },
     ...formHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
-    editBook: (el) => { const b = state.books.find((x) => x.id === el.dataset.arg); if (b) { ui.bookForm = { ...b }; rerender(); } },
+    editBook: (el) => { const b = state.books.find((x) => x.id === el.dataset.arg); if (b) { ui.bookForm = JSON.parse(JSON.stringify({ ...b, createdAt: null, updatedAt: null })); if (b.plan && !b.plan.week) ui.bookForm.plan.week = DEFAULT_WEEK(); rerender(); } },
     ...bookHandlers(),
     logOpen: (el) => { ui.logBook = ui.logBook === el.dataset.arg ? null : el.dataset.arg; rerender(); },
     logSave: async (el) => {
@@ -62,6 +65,8 @@ export function parentView(ctx) {
     ...rewardHandlers(),
     ...planHandlers(),
     ...unitHandlers(),
+    ...bookSheetHandlers(),
+    ...planFormHandlers(readBookForm),
     schedView: (el) => { ui.schedView = el.dataset.arg; rerender(); },
     alarmOk: () => { state.alarm = null; rerender(); },
     pushOn: async (el) => {
@@ -107,12 +112,13 @@ function todayTab() {
       ${items.length ? items.map((i) => `
         <div class="list-item">
           <div class="time">${esc(i.start || '언제든')}</div>
-          <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}
+          <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">📘 교재 계획</p>' : ''}
             ${photoRow(i)}</div>
           ${i.leisure ? `<span class="chip purple">놀이 ~${esc(i.end)}</span>`
             : i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button>`
             : `<span class="chip ${STATUS[i.status].cls}">${STATUS[i.status].t}</span>`}
           ${i.kind === 'task' && i.status === 'todo' ? `<button class="icon-btn" data-act="delTask" data-arg="${esc(i.id)}" aria-label="할 일 지우기">${icon.trash}</button>` : ''}
+          ${i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
         </div>`).join('') : '<p class="lbl">오늘은 정해진 일정이 없어요. 스케줄 탭에서 요일별 일정을 넣어보세요.</p>'}
     </div>
     ${arrivalLog()}
@@ -187,7 +193,8 @@ function dayView() {
           <div class="time">${esc(s.start)}<span class="lbl">${esc(s.end)}</span></div>
           <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${s.alarm !== false ? '알림 켜짐' : '알림 꺼짐'}${s.type !== 'leisure' && (s.points ?? 30) ? ' · ' + (s.points ?? 30) + '점' : ''}${s.askArrival ? ' · 도착 묻기' : ''}</p></div>
           <span class="lbl">수정</span>
-        </button>`).join('') : '<p class="lbl">아직 일정이 없어요.</p>'}
+        </button>`).join('') : (weeklyBookRows(d) ? '' : '<p class="lbl">아직 일정이 없어요.</p>')}
+      ${weeklyBookRows(d)}
     </div>
     <button class="btn primary full" data-act="newSched">${icon.mic('#fff', 18)} 일정 추가 (말로도 가능)</button>
     <p class="lbl center">여기서 넣은 일정은 아이 폰에 바로 보여요.</p>`;
@@ -317,6 +324,7 @@ export function bookCards(canEdit) {
         <p class="lbl">${b.done || 0} / ${b.total}쪽 (${p.pct}%)</p>
         <p class="lbl">${p.status === 'finished' ? '완료!' : (b.due ? `하루 ${p.perDay}쪽 · ${fmtMD(b.due)}까지` : '')}</p>
       </div>
+      ${planSummaryHtml(b)}
       ${unitList(b)}
       ${state.ui.logBook === b.id ? `
         <div class="row">
@@ -351,35 +359,47 @@ function bookForm() {
         <div class="field"><label for="b-done">지금 한 쪽수</label><input id="b-done" class="inp" type="number" inputmode="numeric" min="0" value="${esc(bf.done || 0)}"></div>
       </div>
       <div class="field"><label for="b-due">언제까지 끝낼까요?</label><input id="b-due" class="inp" type="date" value="${esc(bf.due)}" min="${ymd()}"></div>
-      <div class="field"><label for="b-units">단원(목차) · 선택</label>
-        <textarea id="b-units" class="inp area" rows="6" placeholder="한 줄에 하나씩, 단원 이름과 시작 쪽
-예)
-1. 수와 연산 1
-2. 문자와 식 33
-3. 함수 65">${esc(unitsToText(bf.units))}</textarea>
-        <p class="lbl">목차를 보고 단원 이름과 시작 쪽만 적으면, 끝날 날짜까지 단원별로 언제 하면 되는지 계산해 줘요. 목차 사진으로 자동 입력은 다음 업데이트에서 추가돼요.</p></div>
+      ${planFormSection(bf)}
       <p class="err" id="b-err" hidden></p>
     </div>
     <button class="btn primary full big-btn" data-act="bookSave">저장</button>
     ${editing ? '<button class="btn ghost full" data-act="bookDelete">이 교재 지우기</button>' : ''}`;
 }
 
+function readBookForm() {
+  const bf = state.ui.bookForm; const g = (id) => document.getElementById(id);
+  if (g('b-name')) { bf.name = g('b-name').value; bf.total = g('b-total').value; bf.done = g('b-done').value; bf.due = g('b-due').value; }
+  readPlanForm(bf);
+  return bf;
+}
+
 function bookHandlers() {
   return {
     bookCancel: () => { state.ui.bookForm = null; rerender(); },
     bookSave: async () => {
-      const bf = state.ui.bookForm;
-      const g = (id) => document.getElementById(id).value;
-      const data = { name: g('b-name'), total: g('b-total'), done: g('b-done'), due: g('b-due') };
+      const bf = readBookForm();
+      const data = { name: bf.name || '', total: bf.total, done: bf.done, due: bf.due };
       const err = document.getElementById('b-err');
-      const fail = (m) => { err.textContent = m; err.hidden = false; };
+      const fail = (m) => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center' }); };
       if (!data.name.trim()) return fail('교재 이름을 적어주세요.');
       if (!(Number(data.total) > 0)) return fail('전체 쪽수를 숫자로 넣어주세요.');
       if (Number(data.done) > Number(data.total)) return fail('지금 한 쪽수가 전체 쪽수보다 많아요.');
       if (!data.due) return fail('끝낼 날짜를 정해주세요.');
-      data.units = parseUnits(g('b-units'), Number(data.total));
-      if (g('b-units').trim() && !data.units.length) return fail('단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어주세요.');
-      try { await saveBook(data, bf.id); state.ui.bookForm = null; toast('저장했어요'); rerender(); }
+      data.units = unitsFromForm(bf, Number(data.total));
+      if ((bf._unitText || '').trim() && !data.units.length) return fail('단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어주세요.');
+      if (bf.plan && bf.plan.on) {
+        if (!Object.values(bf.plan.week).some((r) => r.mode !== 'off')) return fail('공부할 요일을 하루 이상 정해주세요.');
+        const bad = Object.entries(bf.plan.week).find(([, r]) => r.mode === 'time' && !r.start);
+        if (bad) return fail(`${DAYS[bad[0]]}요일 시작 시간을 넣어주세요.`);
+        bf.plan.pps = autoPps({ ...bf, total: Number(data.total), done: Number(data.done), units: data.units, plan: bf.plan });
+      }
+      data.plan = bf.plan;
+      const orig = bf.id ? state.books.find((x) => x.id === bf.id) : null;
+      if (bf.plan && bf.plan.on && (!orig || !(orig.plan && orig.plan.on) || JSON.stringify(orig.units) !== JSON.stringify(data.units) || JSON.stringify(orig.plan.extras) !== JSON.stringify(bf.plan.extras))) {
+        const ss = sessionsOf({ ...bf, total: Number(data.total), units: data.units, startDone: Number(data.done) });
+        data.sessDone = ss.filter((x) => x.page <= Number(data.done)).length;
+      }
+      try { await saveBook(data, bf.id); state.ui.bookForm = null; toast(bf.plan && bf.plan.on ? '저장했어요. 메인 스케줄에 차시를 넣었어요' : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },
     bookDelete: async () => {

@@ -6,7 +6,7 @@ import {
 import {
   initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot,
-  serverTimestamp, Timestamp, writeBatch
+  serverTimestamp, Timestamp, writeBatch, increment, deleteField
 } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import { getMessaging, getToken, isSupported as messagingSupported } from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-messaging.js';
 
@@ -38,5 +38,5 @@ export {
   getMessaging, getToken, messagingSupported,
   GoogleAuthProvider, signInWithPopup, signInAnonymously, onAuthStateChanged, signOut,
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot,
-  serverTimestamp, Timestamp, writeBatch
+  serverTimestamp, Timestamp, writeBatch, increment, deleteField
 };

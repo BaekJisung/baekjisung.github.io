@@ -238,3 +238,22 @@ body {
 .unit-name { margin: 0; font-size: 14px; font-weight: 700; }
 .unit.done .unit-name { color: var(--muted); }
 .bar.thin { height: 6px; }
+
+/* ---- 5-1: 교재 계획 ---- */
+.weekrules { display: flex; flex-direction: column; gap: 6px; }
+.wr { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid #EEF0F4; }
+.wr:first-child { border-top: 0; }
+.wr > b { width: 22px; text-align: center; }
+.wr > b.sun { color: #B91C1C; }
+.wr-times { display: flex; align-items: center; gap: 6px; width: 100%; padding-left: 28px; }
+.wr .inp.t { flex: 1; min-width: 0; height: 42px; font-size: 15px; padding: 0 8px; }
+.wr-note { padding-left: 4px; }
+.mini-seg { display: inline-flex; background: var(--bg); border-radius: 10px; padding: 3px; gap: 2px; }
+.mini-seg button { border: 0; background: transparent; border-radius: 8px; min-height: 36px; padding: 0 10px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.mini-seg button.on { background: #fff; color: var(--blue-dark); font-weight: 700; box-shadow: 0 1px 3px rgba(20,30,60,.12); }
+.mini-seg.big { display: flex; } .mini-seg.big button { flex: 1; min-height: 42px; }
+.plan-sum { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: #F5F8FF; }
+.plan-sum b { font-weight: 700; color: var(--ink); }
+.warn-text { color: #A8380A; font-weight: 700; }
+.wchip.book { background: #E0F2FE; color: #075985; border: 0; font: inherit; font-size: 13px; cursor: pointer; }
+button.wchip.book { box-shadow: inset 0 0 0 1px #7DD3FC; }

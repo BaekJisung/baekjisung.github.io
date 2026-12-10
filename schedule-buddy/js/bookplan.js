@@ -1,0 +1,159 @@
+// 교재 계획: 단원·차시를 공부하는 날에 하나씩 배정하고, 메인 스케줄과 연동해요
+import { state } from './store.js';
+import { ymd, addDays, parseYmd, toMin } from './util.js';
+
+export const DEFAULT_WEEK = () => ({
+  0: { mode: 'off' }, 1: { mode: 'time', start: '19:30', end: '20:10' }, 2: { mode: 'time', start: '19:30', end: '20:10' },
+  3: { mode: 'time', start: '19:30', end: '20:10' }, 4: { mode: 'time', start: '19:30', end: '20:10' },
+  5: { mode: 'time', start: '19:30', end: '20:10' }, 6: { mode: 'off' }
+});
+export const hasPlan = (b) => !!(b && b.plan && b.plan.on);
+
+// 단원 목록을 "할 일 하나하나(차시)"로 펼쳐요
+export function sessionsOf(b) {
+  const plan = b.plan || {};
+  const extras = plan.extras || [];
+  const units = (b.units || []).filter((u) => u.name).slice().sort((x, y) => x.start - y.start);
+  const pps = Math.max(1, plan.pps || 4); // 차시가 없는 단원은 하루 몇 쪽씩
+  const out = [];
+  const chunk = (label, from, to, unitIdx) => {
+    const pages = to - from + 1;
+    const n = Math.max(1, Math.ceil(pages / pps));
+    for (let k = 0; k < n; k++) {
+      const a = from + Math.floor((pages * k) / n), z = from + Math.floor((pages * (k + 1)) / n) - 1;
+      out.push({ unit: unitIdx, title: `${label}${label ? ' ' : ''}${a}~${z}쪽`, page: z });
+    }
+  };
+  if (!units.length) { chunk('', Math.max(1, (b.startDone || 0) + 1), b.total, -1); return out; }
+  units.forEach((u, ui) => {
+    const end = ui < units.length - 1 ? Math.max(u.start, units[ui + 1].start - 1) : b.total;
+    const lessons = (u.lessons || []).filter(Boolean);
+    if (lessons.length) {
+      lessons.forEach((l, li) => out.push({ unit: ui, title: `${ui + 1}-${li + 1} ${l}`, page: Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 }));
+    } else chunk(u.name, u.start, end, ui);
+    extras.forEach((x) => out.push({ unit: ui, title: `${u.name} · ${x}`, page: end, extra: true }));
+  });
+  return out;
+}
+
+const skipEvents = () => new Set(state.events.flatMap((e) => e.skipDates || []));
+
+export function isStudyDay(b, d, evSkip) {
+  const o = (b.over || {})[d];
+  if (o && o.skip) return false;
+  if (o && o.extra) return true;
+  if ((evSkip || skipEvents()).has(d)) return false;
+  if (b.plan.startDate && d < b.plan.startDate) return false;
+  const r = (b.plan.week || {})[parseYmd(d).getDay()];
+  return !!r && r.mode !== 'off';
+}
+export function timeFor(b, d) {
+  const o = (b.over || {})[d] || {};
+  if (o.any) return { start: '', end: '' };
+  if (o.start) return { start: o.start, end: o.end || '' };
+  const r = (b.plan.week || {})[parseYmd(d).getDay()] || {};
+  return r.mode === 'time' ? { start: r.start || '', end: r.end || '' } : { start: '', end: '' };
+}
+
+// 오늘부터 앞으로 날짜별로 어떤 차시를 할지 (완료한 수만큼 앞에서부터 빼고)
+const memo = new Map();
+export function assignments(b) {
+  const sessions = sessionsOf(b);
+  const today = ymd();
+  const sig = JSON.stringify([b.plan, b.over, b.units, b.total, b.sessDone, state.events.map((e) => e.skipDates), today, Object.keys(state.comps).filter((k) => k.includes('_bk_' + b.id)).length]);
+  const c = memo.get(b.id);
+  if (c && c.sig === sig) return c.map;
+  const map = {};
+  let idx = b.sessDone || 0;
+  const evSkip = skipEvents();
+  const todayComp = state.comps[`${today}_bk_${b.id}`];
+  let d = today;
+  if (todayComp) d = addDays(today, 1); // 오늘 것은 이미 했어요
+  for (let guard = 0; idx < sessions.length && guard < 400; guard++, d = addDays(d, 1)) {
+    if (!isStudyDay(b, d, evSkip)) continue;
+    map[d] = { idx, session: sessions[idx], ...timeFor(b, d) };
+    idx++;
+  }
+  memo.set(b.id, { sig, map });
+  return map;
+}
+
+export function planSummary(b) {
+  const sessions = sessionsOf(b);
+  const map = assignments(b);
+  const dates = Object.keys(map).sort();
+  const last = dates[dates.length - 1];
+  return { total: sessions.length, done: Math.min(b.sessDone || 0, sessions.length), last, late: !!(last && b.due && last > b.due), next: dates[0] ? { date: dates[0], ...map[dates[0]] } : null };
+}
+
+// 교재 차시를 그날 할 일로
+export function bookItems(date) {
+  const out = [];
+  const today = ymd();
+  for (const b of state.books) {
+    if (!hasPlan(b)) continue;
+    const key = `${date}_bk_${b.id}`;
+    const comp = state.comps[key];
+    const pts = b.plan.points ?? 30;
+    if (comp) {
+      out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${comp.sessionTitle || ''}`, start: comp.start || '', end: comp.end || '', note: '',
+        leisure: false, points: pts, cam: !!b.plan.camCheck, status: comp.status, sessionIdx: comp.sessionIdx, page: comp.page, any: !comp.start });
+      continue;
+    }
+    if (date < today) continue;
+    const a = assignments(b)[date];
+    if (!a) continue;
+    out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${a.session.title}`, sessionTitle: a.session.title, start: a.start, end: a.end, note: '',
+      leisure: false, points: pts, cam: !!b.plan.camCheck, status: 'todo', sessionIdx: a.idx, page: a.session.page, any: !a.start });
+  }
+  return out;
+}
+
+// 단원 입력 글 ↔ 단원 목록
+// "1. 곱셈 6" 다음 줄에 "- (세 자리 수)×(한 자리 수) (1)" 처럼 '-'로 시작하면 그 단원의 차시예요
+export function parseUnitText(text, total) {
+  const units = [];
+  (text || '').split(/\n+/).forEach((line) => {
+    const t = line.trim(); if (!t) return;
+    if (/^[-·•*]/.test(t)) { if (units.length) units[units.length - 1].lessons.push(t.replace(/^[-·•*]\s*/, '')); return; }
+    const m = t.match(/^(.*?)[\s.·:~-]*(\d{1,4})\s*(쪽|p|페이지)?\s*$/i);
+    if (!m) return;
+    const name = m[1].replace(/[\s.·:~-]+$/, '').trim();
+    const start = Number(m[2]);
+    if (name && start >= 1 && (!total || start <= total)) units.push({ name, start, lessons: [] });
+  });
+  return units.sort((a, b) => a.start - b.start);
+}
+export const unitText = (units) => (units || []).map((u) => [`${u.name} ${u.start}`].concat((u.lessons || []).map((l) => `- ${l}`)).join('\n')).join('\n');
+
+// 하루 몇 쪽(차시 없는 단원용)을 끝날 날짜에 맞춰 계산
+export function autoPps(b) {
+  const units = (b.units || []).filter((u) => u.name).slice().sort((x, y) => x.start - y.start);
+  const done = Number(b.done) || 0;
+  let days = 0;
+  const evSkip = skipEvents();
+  for (let d = b.plan.startDate || ymd(); b.due && d <= b.due && days < 1000; d = addDays(d, 1)) if (isStudyDay(b, d, evSkip)) days++;
+  let pages = 0, fixed = 0;
+  if (!units.length) pages = Math.max(1, b.total - done);
+  units.forEach((u, i) => {
+    const end = i < units.length - 1 ? Math.max(u.start, units[i + 1].start - 1) : b.total;
+    if (end <= done) return;
+    fixed += (b.plan.extras || []).length;
+    if ((u.lessons || []).length) fixed += u.lessons.length;
+    else pages += end - Math.max(u.start, done + 1) + 1;
+  });
+  if (!pages) return b.plan.pps || 4;
+  return Math.max(1, Math.ceil(pages / Math.max(1, days - fixed)));
+}
+
+// 알림 서버가 교재 시간을 알 수 있게, 앞으로 14일 시간을 적어둬요
+export function upcomingTimed(days = 14) {
+  const out = {};
+  for (let i = 0; i < days; i++) {
+    const d = addDays(ymd(), i);
+    const list = bookItems(d).filter((x) => x.start && x.status === 'todo').map((x) => ({ id: 'bk_' + x.id, title: x.title, start: x.start, end: x.end || '' }));
+    if (list.length) out[d] = list;
+  }
+  return out;
+}
+export const byStart = (a, b) => toMin(a.start) - toMin(b.start);

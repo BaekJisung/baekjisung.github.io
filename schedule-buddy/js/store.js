@@ -1,7 +1,8 @@
 // 앱 상태와 데이터 저장/불러오기
 import {
-  db, doc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp
+  db, doc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp, increment, deleteField
 } from './firebase.js';
+import { bookItems, upcomingTimed, assignments } from './bookplan.js';
 import { ymd, addDays, toMin, daysBetween } from './util.js';
 
 export const state = {
@@ -42,6 +43,7 @@ export function subscribeData() {
   state.unsub.push(onSnapshot(col('books'), (qs) => {
     state.books = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
     rerender();
+    syncBookAlarms();
   }, err));
   state.unsub.push(onSnapshot(query(col('tasks'), where('date', '>=', since)), (qs) => {
     state.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -96,6 +98,7 @@ export function itemsFor(date) {
     items.push({ kind: 'task', id: t.id, key: t.id, title: t.title, start: t.time || '', end: '', note: t.note || '',
       leisure: false, points: t.points ?? 20, cam: t.camCheck !== false, status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
   });
+  bookItems(date).forEach((x) => items.push(x));
   return items.sort((a, b) => toMin(a.start) - toMin(b.start));
 }
 
@@ -128,7 +131,16 @@ export async function markDone(item, date) {
       kind: 'earn', amount: item.points, status: 'pending', reason: item.title, date, by: state.user.uid, createdAt: serverTimestamp(), createdAtMs: Date.now()
     });
   }
-  if (item.kind === 'schedule') {
+  if (item.kind === 'book') {
+    await setDoc(ref('completions', item.key), {
+      date, bookId: item.id, title: item.title, sessionIdx: item.sessionIdx, sessionTitle: item.sessionTitle || item.title.split(' · ').slice(1).join(' · '),
+      start: item.start || '', end: item.end || '', page: item.page || 0, status: 'done', by: state.user.uid, doneAt: serverTimestamp()
+    });
+    const b = state.books.find((x) => x.id === item.id);
+    const upd = { sessDone: increment(1) };
+    if (b && item.page && item.page > (b.done || 0)) upd.done = Math.min(b.total, item.page);
+    await updateDoc(ref('books', item.id), upd);
+  } else if (item.kind === 'schedule') {
     await setDoc(ref('completions', item.key), {
       date, scheduleId: item.id, title: item.title, status: 'done', by: state.user.uid, doneAt: serverTimestamp()
     });
@@ -140,7 +152,8 @@ export async function markDone(item, date) {
 export async function undoDone(item) {
   await deleteDoc(ref('checks', item.key)).catch(() => {});
   if (item.points > 0) await deleteDoc(ref('ledger', 'pt_' + item.key)).catch(() => {});
-  if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
+  if (item.kind === 'book') { await deleteDoc(ref('completions', item.key)); await updateDoc(ref('books', item.id), { sessDone: increment(-1) }); }
+  else if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
   else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
 }
 export async function approve(item, date) {
@@ -150,9 +163,9 @@ export async function approve(item, date) {
       kind: 'earn', amount: item.points, status: 'confirmed', reason: item.title, date, confirmedAt: serverTimestamp(), createdAtMs: Date.now()
     }, { merge: true });
   }
-  if (item.kind === 'schedule') {
+  if (item.kind === 'schedule' || item.kind === 'book') {
     await setDoc(ref('completions', item.key), {
-      date, scheduleId: item.id, title: item.title, status: 'approved', approvedBy: state.user.uid, approvedAt: serverTimestamp()
+      date, title: item.title, status: 'approved', approvedBy: state.user.uid, approvedAt: serverTimestamp()
     }, { merge: true });
   } else {
     await updateDoc(ref('tasks', item.id), { status: 'approved', approvedBy: state.user.uid, approvedAt: serverTimestamp() });
@@ -163,10 +176,12 @@ export async function approve(item, date) {
 export async function saveBook(data, id) {
   const total = Math.max(1, Number(data.total) || 1);
   const done = Math.min(total, Math.max(0, Number(data.done) || 0));
-  const clean = { name: data.name.trim(), total, due: data.due, units: (data.units || []).filter((u) => u.name && u.start >= 1 && u.start <= total), updatedAt: serverTimestamp() };
+  const clean = { name: data.name.trim(), total, due: data.due, units: (data.units || []).filter((u) => u.name && u.start >= 1 && u.start <= total).map((u) => ({ name: u.name, start: u.start, lessons: u.lessons || [] })), updatedAt: serverTimestamp() };
+  if (data.plan) clean.plan = data.plan;
+  if (data.sessDone != null) clean.sessDone = data.sessDone;
   if (id) await updateDoc(ref('books', id), { ...clean, done });
   else await setDoc(ref('books', newId('books')), {
-    ...clean, done, startDone: done, startDate: ymd(), createdAt: serverTimestamp(), createdAtMs: Date.now(), log: []
+    sessDone: 0, over: {}, ...clean, done, startDone: done, startDate: ymd(), createdAt: serverTimestamp(), createdAtMs: Date.now(), log: []
   });
 }
 export async function logBook(book, page) {
@@ -332,7 +347,10 @@ export function unitPlan(b) {
     const left = pages - doneIn;
     const status = doneIn >= pages ? 'done' : doneIn > 0 ? 'doing' : 'todo';
     let from = null, to = null;
-    if (left > 0 && perDay > 0) {
+    if (b.plan && b.plan.on) {
+      const ds = Object.entries(assignments(b)).filter(([, a]) => a.session.unit === i).map(([d]) => d).sort();
+      if (ds.length) { from = ds[0]; to = ds[ds.length - 1]; }
+    } else if (left > 0 && perDay > 0) {
       const i0 = Math.floor(cum / perDay); cum += left;
       const i1 = Math.max(i0, Math.ceil(cum / perDay) - 1);
       from = days[Math.min(i0, days.length - 1)]; to = days[Math.min(i1, days.length - 1)];
@@ -368,4 +386,32 @@ export async function deleteEvent(ev) {
     if (b && b.due) await updateDoc(ref('books', bid), { due: addDays(b.due, -n) });
   }
   await deleteDoc(ref('events', ev.id));
+}
+
+// ---- 교재 계획 바꾸기 (메인 스케줄에서 고쳐도 여기로 와요) ----
+export async function setOverride(bookId, date, value) {
+  await updateDoc(ref('books', bookId), { ['over.' + date]: value ? value : deleteField() });
+}
+export async function moveSession(bookId, from, to, time) {
+  await updateDoc(ref('books', bookId), { ['over.' + from]: { skip: true }, ['over.' + to]: { extra: true, ...(time || {}) } });
+}
+export async function setWeekRule(bookId, wd, rule) {
+  await updateDoc(ref('books', bookId), { ['plan.week.' + wd]: rule });
+}
+
+// 알림 서버가 교재 시간도 알 수 있게 앞으로 14일 일정을 적어둬요 (바뀔 때만)
+let lastAlarmSig = '';
+let alarmTimer = 0;
+export function syncBookAlarms() {
+  clearTimeout(alarmTimer);
+  alarmTimer = setTimeout(async () => {
+    try {
+      if (!state.profile || !state.books.some((b) => b.plan && b.plan.on)) return;
+      const days = upcomingTimed(14);
+      const sig = JSON.stringify(days);
+      if (sig === lastAlarmSig) return;
+      lastAlarmSig = sig;
+      await setDoc(ref('meta', 'bookAlarms'), { days: sig, updatedAt: serverTimestamp() });
+    } catch (e) { console.warn('bookAlarms', e); }
+  }, 2000);
 }

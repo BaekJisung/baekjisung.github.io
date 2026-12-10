@@ -298,8 +298,8 @@ export function checkAlarms() {
   const today = ymd();
   const nowM = toMin(nowHM());
   for (const i of itemsFor(today)) {
-    if (i.kind !== 'schedule' || !i.start) continue;
-    const s = state.schedules.find((x) => x.id === i.id);
+    if ((i.kind !== 'schedule' && i.kind !== 'book') || !i.start) continue;
+    const s = i.kind === 'schedule' ? state.schedules.find((x) => x.id === i.id) : null;
     if (s && s.alarm === false) continue;
     let alarm = null;
     if (i.leisure) {

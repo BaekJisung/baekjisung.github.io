@@ -25,7 +25,9 @@ export function weekView(editable) {
           <div class="week-label ${wd === 0 ? 'sun' : ''}"><b>${DAYS[wd]}</b><span>${parseYmd(d).getDate()}</span></div>
           <div class="week-items">
             ${evs.map((e) => `<span class="wchip event">${esc(e.title)}${(e.skipDates || []).includes(d) ? ' · 쉼' : ''}</span>`).join('')}
-            ${items.map((i) => `<span class="wchip ${i.leisure ? 'leisure' : ''} ${i.status !== 'todo' && !i.leisure ? 'done' : ''}">${esc(i.start || '')} ${esc(i.title)}</span>`).join('')}
+            ${items.map((i) => editable && i.kind === 'book' && i.status === 'todo'
+              ? `<button class="wchip book" data-act="bookItem" data-arg="${esc(i.id)}|${d}">${esc(i.start || '')} 📘 ${esc(i.title)}</button>`
+              : `<span class="wchip ${i.leisure ? 'leisure' : ''} ${i.kind === 'book' ? 'book' : ''} ${i.status !== 'todo' && !i.leisure ? 'done' : ''}">${esc(i.start || '')} ${i.kind === 'book' ? '📘 ' : ''}${esc(i.title)}</span>`).join('')}
             ${!items.length && !evs.length ? '<span class="lbl">일정 없음</span>' : ''}
           </div></div>`;
       }).join('')}
@@ -75,7 +77,7 @@ export function calendarView(editable) {
       <div class="row between"><h2>${fmtMD(sel)} ${DAYS[parseYmd(sel).getDay()]}요일</h2>${editable ? '<button class="btn soft small" data-act="evNew">+ 가족 일정</button>' : ''}</div>
       ${selEvents.map((e) => `<div class="list-item"><span class="dot orange"></span><div class="grow"><p class="big">${esc(e.title)}</p><p class="lbl">${fmtMD(e.start)} ~ ${fmtMD(e.end)} · ${policyLabel(e)}</p></div>
         ${editable ? `<button class="btn ghost small" data-act="evDel" data-arg="${esc(e.id)}">지우기</button>` : ''}</div>`).join('')}
-      ${selItems.map((i) => `<div class="list-item"><div class="time">${esc(i.start || '언제든')}</div><p class="grow" style="margin:0">${esc(i.title)}</p>${i.leisure ? '<span class="chip purple">놀이</span>' : ''}</div>`).join('')}
+      ${selItems.map((i) => `<div class="list-item"><div class="time">${esc(i.start || '언제든')}</div><p class="grow" style="margin:0">${i.kind === 'book' ? '📘 ' : ''}${esc(i.title)}</p>${i.leisure ? '<span class="chip purple">놀이</span>' : ''}${editable && i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${sel}">변경</button>` : ''}</div>`).join('')}
       ${!selEvents.length && !selItems.length ? '<p class="lbl">이날은 일정이 없어요.</p>' : ''}
     </div>
     ${monthEvents.length ? `<div class="card"><h2>이번 달 가족 일정</h2>${monthEvents.map((e) => `<div class="list-item"><p class="time" style="width:90px">${fmtMD(e.start)}~${parseYmd(e.end).getDate()}일</p><div class="grow"><p class="big">${esc(e.title)}</p><p class="lbl">${policyLabel(e)}</p></div></div>`).join('')}</div>` : ''}

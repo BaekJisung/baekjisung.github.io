@@ -1,0 +1,178 @@
+// 부모 화면: 교재 계획 설정(교재 등록 화면 안)과, 메인 스케줄에서 교재 일정 바꾸기
+import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms } from './store.js';
+import { DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor } from './bookplan.js';
+import { esc, toast, DAYS, ymd, addDays, parseYmd, fmtMD } from './util.js';
+
+const MODES = [['off', '안 함'], ['any', '아무 때나'], ['time', '시간']];
+
+// ---------- 교재 등록 화면의 "단원·차시"와 "언제 할까요" ----------
+export function planFormSection(bf) {
+  const plan = bf.plan || (bf.plan = { on: false, week: DEFAULT_WEEK(), extras: [], points: 30, camCheck: true, alarm: true, startDate: ymd() });
+  const ex = plan.extras || [];
+  return `
+    <div class="field"><label for="b-units">단원과 차시 (목차)</label>
+      <textarea id="b-units" class="inp area" rows="8" placeholder="단원 이름과 시작 쪽, 차시는 '-'로 시작\n예)\n1. 곱셈 6\n- (세 자리 수)×(한 자리 수) (1)\n- (세 자리 수)×(한 자리 수) (2)\n2. 나눗셈 40\n- (몇십)÷(몇)">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
+      <p class="lbl">차시를 적으면 하루에 한 차시씩, 안 적으면 쪽수를 나눠서 배정해요. 차례 사진으로 자동 입력은 곧 추가돼요.</p></div>
+    <div class="field"><label>단원마다 추가로 하는 것</label>
+      <div class="row wrap">
+        ${['응용력 기르기', '단원평가'].map((x) => `<button class="chip-sel ${ex.includes(x) ? 'on' : ''}" data-act="bfExtra" data-arg="${x}" aria-pressed="${ex.includes(x)}">${x}</button>`).join('')}
+        ${ex.filter((x) => !['응용력 기르기', '단원평가'].includes(x)).map((x) => `<button class="chip-sel on" data-act="bfExtra" data-arg="${esc(x)}">${esc(x)} ✕</button>`).join('')}
+      </div>
+      <div class="row"><input id="bf-extra" class="inp grow" placeholder="다른 것 추가 (예: 서술형 연습)" maxlength="20"><button class="btn soft small" data-act="bfExtraAdd">추가</button></div>
+    </div>
+    <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 차시가 오늘 할 일로 떠요</span></span>
+      <button class="toggle ${plan.on ? 'on' : ''}" data-act="bfPlanOn" aria-pressed="${!!plan.on}">${plan.on ? '켜짐' : '꺼짐'}</button></div>
+    ${plan.on ? `
+      <div class="field"><label for="bf-startdate">언제부터 시작할까요?</label><input id="bf-startdate" class="inp" type="date" value="${esc(plan.startDate || ymd())}"></div>
+      <div class="field"><label>요일마다 언제 할까요?</label>
+        <div class="weekrules">
+          ${[1, 2, 3, 4, 5, 6, 0].map((wd) => { const r = plan.week[wd] || { mode: 'off' }; return `
+            <div class="wr">
+              <b class="${wd === 0 ? 'sun' : ''}">${DAYS[wd]}</b>
+              <div class="mini-seg">${MODES.map(([k, l]) => `<button class="${r.mode === k ? 'on' : ''}" data-act="bfMode" data-arg="${wd}|${k}" aria-pressed="${r.mode === k}">${l}</button>`).join('')}</div>
+              ${r.mode === 'time' ? `<div class="wr-times"><input id="bw-s-${wd}" class="inp t" type="time" value="${esc(r.start || '')}" aria-label="${DAYS[wd]}요일 시작"><span>~</span><input id="bw-e-${wd}" class="inp t" type="time" value="${esc(r.end || '')}" aria-label="${DAYS[wd]}요일 끝"></div>` : '<span class="lbl wr-note">' + (r.mode === 'any' ? '시간 없이 그날 할 일로' : '쉬어요') + '</span>'}
+            </div>`; }).join('')}
+        </div>
+        <button class="link-btn" data-act="bfCopyMon">월요일 설정을 화~금에 똑같이</button>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="bf-points">한 차시 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 30)}"></div>
+        <div class="field"><label>완료 확인</label><button class="toggle ${plan.camCheck ? 'on' : ''}" data-act="bfCam" style="min-height:50px">${plan.camCheck ? '📷 카메라 켜짐' : '카메라 꺼짐'}</button></div>
+      </div>` : ''}`;
+}
+
+export function readPlanForm(bf) {
+  const g = (id) => document.getElementById(id);
+  const plan = bf.plan;
+  if (!plan) return;
+  if (g('bf-startdate')) plan.startDate = g('bf-startdate').value || ymd();
+  if (g('bf-points')) plan.points = Math.max(0, Number(g('bf-points').value) || 0);
+  for (let wd = 0; wd < 7; wd++) {
+    const r = plan.week[wd];
+    if (r && r.mode === 'time' && g('bw-s-' + wd)) { r.start = g('bw-s-' + wd).value; r.end = g('bw-e-' + wd).value; }
+  }
+  if (g('b-units')) bf._unitText = g('b-units').value;
+}
+
+export function planFormHandlers(readAll) {
+  const bf = () => state.ui.bookForm;
+  return {
+    bfExtra: (el) => { readAll(); const p = bf().plan; const x = el.dataset.arg; p.extras = p.extras.includes(x) ? p.extras.filter((y) => y !== x) : [...p.extras, x]; rerender(); },
+    bfExtraAdd: () => { readAll(); const v = document.getElementById('bf-extra').value.trim(); if (v && !bf().plan.extras.includes(v)) bf().plan.extras.push(v); rerender(); },
+    bfPlanOn: () => { readAll(); bf().plan.on = !bf().plan.on; rerender(); },
+    bfMode: (el) => {
+      readAll();
+      const [wd, mode] = el.dataset.arg.split('|');
+      const r = bf().plan.week[wd] || {};
+      bf().plan.week[wd] = { mode, start: r.start || '19:30', end: r.end || '20:10' };
+      rerender();
+    },
+    bfCopyMon: () => { readAll(); const m = bf().plan.week[1]; [2, 3, 4, 5].forEach((d) => { bf().plan.week[d] = { ...m }; }); rerender(); },
+    bfCam: () => { readAll(); bf().plan.camCheck = !bf().plan.camCheck; rerender(); }
+  };
+}
+
+export function unitsFromForm(bf, total) {
+  const text = bf._unitText ?? unitText(bf.units);
+  return parseUnitText(text, total);
+}
+
+// ---------- 교재 카드에 계획 요약 ----------
+export function planSummaryHtml(b) {
+  if (!hasPlan(b)) return '';
+  const s = planSummary(b);
+  if (!s.total) return '';
+  return `<div class="plan-sum">
+    <p class="lbl">차시 ${s.done} / ${s.total} 완료${s.next ? ` · 다음: <b>${fmtMD(s.next.date)}${s.next.start ? ' ' + esc(s.next.start) : ''}</b> ${esc(s.next.session.title)}` : ''}</p>
+    ${s.last ? `<p class="lbl ${s.late ? 'warn-text' : ''}">${s.late ? `⚠️ 이대로면 ${fmtMD(s.last)}에 끝나요 (목표 ${fmtMD(b.due)}보다 늦어요)` : `이대로면 ${fmtMD(s.last)}에 끝나요`}</p>` : (s.done >= s.total ? '<p class="lbl">모든 차시를 끝냈어요! 🎉</p>' : '')}
+  </div>`;
+}
+
+// ---------- 메인 스케줄에서 교재 일정 바꾸기 ----------
+export function bookSheet() {
+  const f = state.ui.bookEdit;
+  if (!f) return '';
+  const b = state.books.find((x) => x.id === f.bookId);
+  if (!b) return '';
+  const d = f.date;
+  const wd = parseYmd(d).getDay();
+  const a = assignments(b)[d];
+  const t = timeFor(b, d);
+  const over = (b.over || {})[d];
+  const rule = (b.plan.week || {})[wd] || { mode: 'off' };
+  const opt = f.opt || 'time';
+  return `
+    <div class="sheet-back" data-act="beClose"></div>
+    <div class="sheet" role="dialog" aria-label="교재 일정 바꾸기">
+      <div class="row between"><h2 style="font-size:18px">${esc(b.name)}</h2><button class="icon-btn" data-act="beClose" aria-label="닫기">✕</button></div>
+      <p class="lbl">${fmtMD(d)} ${DAYS[wd]}요일${a ? ` · ${esc(a.session.title)}` : ''}${t.start ? ` · ${esc(t.start)}~${esc(t.end)}` : ' · 아무 때나'}${over ? ' · 이날만 바뀐 일정' : ''}</p>
+      <div class="seg col">
+        ${[['time', '이날만 시간 바꾸기'], ['skip', '이날 쉬기 (뒤 차시가 한 칸씩 밀려요)'], ['move', '다른 날로 옮기기'], ['week', `매주 ${DAYS[wd]}요일 바꾸기`]].map(([k, l]) => `<button class="${opt === k ? 'on' : ''}" data-act="beOpt" data-arg="${k}">${l}</button>`).join('')}
+      </div>
+      ${opt === 'time' ? `
+        <div class="row"><input id="be-s" class="inp" type="time" value="${esc(t.start)}" aria-label="시작"><span>~</span><input id="be-e" class="inp" type="time" value="${esc(t.end)}" aria-label="끝"></div>
+        <button class="link-btn" data-act="beAny" style="align-self:flex-start">시간 없이 '아무 때나'로 하기</button>` : ''}
+      ${opt === 'move' ? `
+        <div class="grid2"><div class="field"><label for="be-to">옮길 날짜</label><input id="be-to" class="inp" type="date" min="${ymd()}" value="${esc(addDays(d, 1))}"></div>
+        <div class="field"><label for="be-ts">시간 (비우면 아무 때나)</label><input id="be-ts" class="inp" type="time" value="${esc(t.start)}"></div></div>` : ''}
+      ${opt === 'week' ? `
+        <div class="mini-seg big">${MODES.map(([k, l]) => `<button class="${(f.wmode || rule.mode) === k ? 'on' : ''}" data-act="beWMode" data-arg="${k}">${l}</button>`).join('')}</div>
+        ${(f.wmode || rule.mode) === 'time' ? `<div class="row"><input id="bw-s" class="inp" type="time" value="${esc(rule.start || '19:30')}" aria-label="시작"><span>~</span><input id="bw-e" class="inp" type="time" value="${esc(rule.end || '20:10')}" aria-label="끝"></div>` : ''}
+        <p class="lbl">교재 계획의 요일 설정이 바뀌고, 앞으로의 ${DAYS[wd]}요일 일정이 모두 다시 짜여요.</p>` : ''}
+      ${opt === 'skip' ? '<p class="lbl">이날 할 차시는 다음 공부하는 날로 미뤄지고, 끝나는 날이 하루 늦어질 수 있어요.</p>' : ''}
+      <button class="btn primary full big-btn" data-act="beSave">저장하고 계획에 반영</button>
+      ${over ? '<button class="btn ghost full" data-act="beReset">이날을 원래 계획대로</button>' : ''}
+    </div>`;
+}
+
+export function bookSheetHandlers() {
+  const ui = state.ui;
+  const done = (msg) => { ui.bookEdit = null; toast(msg); rerender(); syncBookAlarms(); };
+  return {
+    bookItem: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'time' }; rerender(); },
+    bookWeek: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'week' }; rerender(); },
+    beClose: () => { ui.bookEdit = null; rerender(); },
+    beOpt: (el) => { ui.bookEdit.opt = el.dataset.arg; rerender(); },
+    beWMode: (el) => { ui.bookEdit.wmode = el.dataset.arg; rerender(); },
+    beAny: async () => { const f = ui.bookEdit; try { await setOverride(f.bookId, f.date, { any: true }); done('이날은 아무 때나 하기로 바꿨어요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
+    beReset: async () => { const f = ui.bookEdit; try { await setOverride(f.bookId, f.date, null); done('원래 계획대로 돌렸어요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
+    beSave: async (el) => {
+      const f = ui.bookEdit; const g = (id) => document.getElementById(id);
+      el.disabled = true;
+      try {
+        if (f.opt === 'time') {
+          const s = g('be-s').value, e = g('be-e').value;
+          if (!s) { el.disabled = false; toast('시작 시간을 넣거나 아무 때나를 눌러주세요'); return; }
+          await setOverride(f.bookId, f.date, { start: s, end: e || '' });
+          done('이날 시간을 바꿨어요');
+        } else if (f.opt === 'skip') {
+          await setOverride(f.bookId, f.date, { skip: true });
+          done('이날은 쉬어요. 뒤 차시를 한 칸씩 미뤘어요');
+        } else if (f.opt === 'move') {
+          const to = g('be-to').value; const ts = g('be-ts').value;
+          if (!to || to === f.date) { el.disabled = false; toast('옮길 날짜를 골라주세요'); return; }
+          await moveSession(f.bookId, f.date, to, ts ? { start: ts, end: '' } : { any: true });
+          done(`${fmtMD(to)}로 옮겼어요`);
+        } else {
+          const wd = parseYmd(f.date).getDay();
+          const b = state.books.find((x) => x.id === f.bookId);
+          const mode = f.wmode || (b.plan.week[wd] || {}).mode || 'off';
+          const rule = mode === 'time' ? { mode, start: g('bw-s').value || '19:30', end: g('bw-e').value || '' } : { mode };
+          await setWeekRule(f.bookId, wd, rule);
+          done(`매주 ${DAYS[wd]}요일 설정을 바꿨어요`);
+        }
+      } catch (e) { console.error(e); el.disabled = false; toast('저장하지 못했어요'); }
+    }
+  };
+}
+
+// 요일별 화면에 보여줄 "매주 교재" 줄
+export function weeklyBookRows(wd) {
+  const next = (() => { let d = ymd(); for (let i = 0; i < 7; i++) { if (parseYmd(d).getDay() === wd) return d; d = addDays(d, 1); } return ymd(); })();
+  return state.books.filter((b) => hasPlan(b) && b.plan.week && b.plan.week[wd] && b.plan.week[wd].mode !== 'off').map((b) => {
+    const r = b.plan.week[wd];
+    return `<button class="list-item clickable" data-act="bookWeek" data-arg="${esc(b.id)}|${next}">
+      <div class="time">${r.mode === 'time' ? esc(r.start) + `<span class="lbl">${esc(r.end || '')}</span>` : '언제든'}</div>
+      <div class="grow"><p class="big">📘 ${esc(b.name)}</p><p class="lbl">교재 계획 · 그날 차시가 자동으로 들어가요</p></div><span class="lbl">수정</span></button>`;
+  }).join('');
+}
