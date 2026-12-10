@@ -1,6 +1,7 @@
 // 부모 화면: 교재 계획 설정(교재 등록 화면 안)과, 메인 스케줄에서 교재 일정 바꾸기
 import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms } from './store.js';
 import { DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor } from './bookplan.js';
+import { warnOverlap } from './overlap.js';
 import { esc, toast, DAYS, ymd, addDays, parseYmd, fmtMD } from './util.js';
 
 const MODES = [['off', '안 함'], ['any', '아무 때나'], ['time', '시간']];
@@ -127,7 +128,7 @@ export function bookSheet() {
 
 export function bookSheetHandlers() {
   const ui = state.ui;
-  const done = (msg) => { ui.bookEdit = null; toast(msg); rerender(); syncBookAlarms(); };
+  const done = (msg) => { const id = ui.bookEdit.bookId; ui.bookEdit = null; toast(msg); rerender(); syncBookAlarms(); warnOverlap('bk_' + id); };
   return {
     bookItem: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'time' }; rerender(); },
     bookWeek: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'week' }; rerender(); },

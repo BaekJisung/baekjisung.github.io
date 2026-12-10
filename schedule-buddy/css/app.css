@@ -257,3 +257,10 @@ body {
 .warn-text { color: #A8380A; font-weight: 700; }
 .wchip.book { background: #E0F2FE; color: #075985; border: 0; font: inherit; font-size: 13px; cursor: pointer; }
 button.wchip.book { box-shadow: inset 0 0 0 1px #7DD3FC; }
+
+/* 겹치는 일정 */
+.overlap-card { border: 1.5px solid #F59E0B; background: #FFFBEB; }
+.overlap-card h2 { color: #92400E; }
+.overlap-card .ov { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid #FDE68A; }
+.overlap-card .ov:first-of-type { border-top: 0; padding-top: 0; }
+.overlap-card .ov p { margin: 0; line-height: 1.45; }

@@ -2,6 +2,7 @@
 import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
+import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
 import { autoPps, DEFAULT_WEEK, sessionsOf } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
@@ -66,6 +67,7 @@ export function parentView(ctx) {
     ...planHandlers(),
     ...unitHandlers(),
     ...bookSheetHandlers(),
+    ...overlapHandlers(),
     ...planFormHandlers(readBookForm),
     schedView: (el) => { ui.schedView = el.dataset.arg; rerender(); },
     alarmOk: () => { state.alarm = null; rerender(); },
@@ -102,6 +104,7 @@ function todayTab() {
   const waiting = work.filter((i) => i.status === 'done').length;
   const tomorrow = itemsFor(addDays(ymd(), 1));
   return `
+    ${overlapCard()}
     <div class="card stats">
       <div><p class="lbl">오늘 할 일</p><p class="num">${work.length}</p></div>
       <div><p class="lbl">완료</p><p class="num">${done}</p></div>
@@ -176,9 +179,9 @@ function micInto(sel, btn, onFinal) {
 function schedTab() {
   const v = state.ui.schedView || 'day';
   const seg = `<div class="seg">${[['day', '요일별'], ['week', '한 주'], ['cal', '달력']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="schedView" data-arg="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
-  if (v === 'week') return seg + weekView(true);
-  if (v === 'cal') return seg + calendarView(true);
-  return seg + dayView();
+  if (v === 'week') return seg + overlapCard() + weekView(true);
+  if (v === 'cal') return seg + overlapCard() + calendarView(true);
+  return seg + overlapCard() + dayView();
 }
 
 function dayView() {
@@ -296,7 +299,7 @@ function formHandlers() {
       if (!fm.start) return fail('시작 시간을 정해주세요.');
       if (fm.end && fm.end <= fm.start) return fail('끝나는 시간이 시작 시간보다 늦어야 해요.');
       if (fm.type === 'leisure' && !fm.end) return fail('여가 시간은 끝나는 시간을 꼭 정해주세요. 끝나기 10분 전에 알려줘요.');
-      try { await saveSchedule(fm, fm.id); toast('저장했어요'); state.ui.day = fm.days.includes(state.ui.day) ? state.ui.day : fm.days[0]; state.ui.form = null; state.ui.tab = 'sched'; rerender(); }
+      try { const sid = await saveSchedule(fm, fm.id); toast('저장했어요'); if (sid) warnOverlap('sc_' + sid); state.ui.day = fm.days.includes(state.ui.day) ? state.ui.day : fm.days[0]; state.ui.form = null; state.ui.tab = 'sched'; rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },
     formDelete: async () => {
@@ -342,6 +345,7 @@ export function bookCards(canEdit) {
 
 function progTab() {
   return `
+    ${overlapCard()}
     ${bookCards(true) || '<div class="card"><h2>교재를 등록해 보세요</h2><p class="lbl">교재 이름, 전체 쪽수, 끝낼 날짜를 넣으면 하루에 몇 쪽씩 하면 되는지 계산해 줘요.</p></div>'}
     <button class="btn primary full" data-act="newBook">+ 교재 등록</button>
     <p class="lbl center">교재를 수정해서 단원(목차)을 넣으면 단원별로 언제 하면 되는지 보여줘요.</p>`;
@@ -399,7 +403,7 @@ function bookHandlers() {
         const ss = sessionsOf({ ...bf, total: Number(data.total), units: data.units, startDone: Number(data.done) });
         data.sessDone = ss.filter((x) => x.page <= Number(data.done)).length;
       }
-      try { await saveBook(data, bf.id); state.ui.bookForm = null; toast(bf.plan && bf.plan.on ? '저장했어요. 메인 스케줄에 차시를 넣었어요' : '저장했어요'); rerender(); }
+      try { const bid = await saveBook(data, bf.id); state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? '저장했어요. 메인 스케줄에 차시를 넣었어요' : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },
     bookDelete: async () => {

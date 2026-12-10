@@ -40,6 +40,10 @@ export function subscribeData() {
     state.schedules = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     rerender();
   }, err));
+  state.unsub.push(onSnapshot(ref('meta', 'overlaps'), (snap) => {
+    state.overlapOk = (snap.exists() && snap.data().ok) || {};
+    rerender();
+  }, err));
   state.unsub.push(onSnapshot(col('books'), (qs) => {
     state.books = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
     rerender();
@@ -110,8 +114,10 @@ export async function saveSchedule(data, id) {
     type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
     updatedAt: serverTimestamp()
   };
-  if (id) await updateDoc(ref('schedules', id), clean);
-  else await setDoc(ref('schedules', newId('schedules')), { ...clean, startDate: ymd(), createdAt: serverTimestamp() });
+  if (id) { await updateDoc(ref('schedules', id), clean); return id; }
+  const nid = newId('schedules');
+  await setDoc(ref('schedules', nid), { ...clean, startDate: ymd(), createdAt: serverTimestamp() });
+  return nid;
 }
 export const deleteSchedule = (id) => deleteDoc(ref('schedules', id));
 
@@ -179,10 +185,12 @@ export async function saveBook(data, id) {
   const clean = { name: data.name.trim(), total, due: data.due, units: (data.units || []).filter((u) => u.name && u.start >= 1 && u.start <= total).map((u) => ({ name: u.name, start: u.start, lessons: u.lessons || [] })), updatedAt: serverTimestamp() };
   if (data.plan) clean.plan = data.plan;
   if (data.sessDone != null) clean.sessDone = data.sessDone;
-  if (id) await updateDoc(ref('books', id), { ...clean, done });
-  else await setDoc(ref('books', newId('books')), {
+  if (id) { await updateDoc(ref('books', id), { ...clean, done }); return id; }
+  const nid = newId('books');
+  await setDoc(ref('books', nid), {
     sessDone: 0, over: {}, ...clean, done, startDone: done, startDate: ymd(), createdAt: serverTimestamp(), createdAtMs: Date.now(), log: []
   });
+  return nid;
 }
 export async function logBook(book, page) {
   const done = Math.min(book.total, Math.max(0, Number(page) || 0));
@@ -414,4 +422,8 @@ export function syncBookAlarms() {
       await setDoc(ref('meta', 'bookAlarms'), { days: sig, updatedAt: serverTimestamp() });
     } catch (e) { console.warn('bookAlarms', e); }
   }, 2000);
+}
+
+export async function setOverlapOk(pair) {
+  await setDoc(ref('meta', 'overlaps'), { ok: { [pair]: true } }, { merge: true });
 }
