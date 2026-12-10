@@ -1,5 +1,6 @@
 // 부모 화면
-import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan } from './store.js';
+import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
+import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -59,6 +60,9 @@ export function parentView(ctx) {
       try { await logBook(b, v); ui.logBook = null; toast('진도를 기록했어요'); rerender(); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
     },
     ...rewardHandlers(),
+    ...planHandlers(),
+    ...unitHandlers(),
+    schedView: (el) => { ui.schedView = el.dataset.arg; rerender(); },
     alarmOk: () => { state.alarm = null; rerender(); },
     pushOn: async (el) => {
       el.disabled = true; el.textContent = '켜는 중…';
@@ -164,6 +168,14 @@ function micInto(sel, btn, onFinal) {
 
 // ---------- 스케줄 ----------
 function schedTab() {
+  const v = state.ui.schedView || 'day';
+  const seg = `<div class="seg">${[['day', '요일별'], ['week', '한 주'], ['cal', '달력']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="schedView" data-arg="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+  if (v === 'week') return seg + weekView(true);
+  if (v === 'cal') return seg + calendarView(true);
+  return seg + dayView();
+}
+
+function dayView() {
   const d = state.ui.day;
   const list = state.schedules.filter((s) => s.days && s.days.includes(d)).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
   return `
@@ -305,6 +317,7 @@ export function bookCards(canEdit) {
         <p class="lbl">${b.done || 0} / ${b.total}쪽 (${p.pct}%)</p>
         <p class="lbl">${p.status === 'finished' ? '완료!' : (b.due ? `하루 ${p.perDay}쪽 · ${fmtMD(b.due)}까지` : '')}</p>
       </div>
+      ${unitList(b)}
       ${state.ui.logBook === b.id ? `
         <div class="row">
           <label for="log-${esc(b.id)}" class="lbl">몇 쪽까지 했나요?</label>
@@ -323,7 +336,7 @@ function progTab() {
   return `
     ${bookCards(true) || '<div class="card"><h2>교재를 등록해 보세요</h2><p class="lbl">교재 이름, 전체 쪽수, 끝낼 날짜를 넣으면 하루에 몇 쪽씩 하면 되는지 계산해 줘요.</p></div>'}
     <button class="btn primary full" data-act="newBook">+ 교재 등록</button>
-    <p class="lbl center">목차 사진으로 단원별 계획을 짜는 기능은 다음 업데이트에서 추가돼요.</p>`;
+    <p class="lbl center">교재를 수정해서 단원(목차)을 넣으면 단원별로 언제 하면 되는지 보여줘요.</p>`;
 }
 
 function bookForm() {
@@ -338,6 +351,13 @@ function bookForm() {
         <div class="field"><label for="b-done">지금 한 쪽수</label><input id="b-done" class="inp" type="number" inputmode="numeric" min="0" value="${esc(bf.done || 0)}"></div>
       </div>
       <div class="field"><label for="b-due">언제까지 끝낼까요?</label><input id="b-due" class="inp" type="date" value="${esc(bf.due)}" min="${ymd()}"></div>
+      <div class="field"><label for="b-units">단원(목차) · 선택</label>
+        <textarea id="b-units" class="inp area" rows="6" placeholder="한 줄에 하나씩, 단원 이름과 시작 쪽
+예)
+1. 수와 연산 1
+2. 문자와 식 33
+3. 함수 65">${esc(unitsToText(bf.units))}</textarea>
+        <p class="lbl">목차를 보고 단원 이름과 시작 쪽만 적으면, 끝날 날짜까지 단원별로 언제 하면 되는지 계산해 줘요. 목차 사진으로 자동 입력은 다음 업데이트에서 추가돼요.</p></div>
       <p class="err" id="b-err" hidden></p>
     </div>
     <button class="btn primary full big-btn" data-act="bookSave">저장</button>
@@ -357,6 +377,8 @@ function bookHandlers() {
       if (!(Number(data.total) > 0)) return fail('전체 쪽수를 숫자로 넣어주세요.');
       if (Number(data.done) > Number(data.total)) return fail('지금 한 쪽수가 전체 쪽수보다 많아요.');
       if (!data.due) return fail('끝낼 날짜를 정해주세요.');
+      data.units = parseUnits(g('b-units'), Number(data.total));
+      if (g('b-units').trim() && !data.units.length) return fail('단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어주세요.');
       try { await saveBook(data, bf.id); state.ui.bookForm = null; toast('저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },

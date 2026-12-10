@@ -8,6 +8,7 @@ import { pushStatus, enablePush } from './push.js';
 import { esc, toast, DAYS, ymd, nowHM, toMin, icon, isStandalone } from './util.js';
 import { listen, voiceSupported } from './voice.js';
 import { bookCards } from './parent.js';
+import { weekView, planHandlers, unitHandlers } from './plan.js';
 import { confettiFrom, floatText, countUp, buzz, yay, chime } from './fx.js';
 
 let rec = null;
@@ -72,6 +73,9 @@ export function childView() {
           </div>`).join('') : '<p class="lbl">오늘은 정해진 일이 없어요. 부모님이 일정을 넣으면 여기에 나와요.</p>'}
         ${work.length ? '<p class="lbl">완료를 누르면 부모님이 확인해요. 잘못 눌렀으면 \'확인 대기\'를 한 번 더 누르면 취소돼요.</p>' : ''}
       </div>
+
+      <button class="btn soft full" data-act="kidWeek">${ui.kidWeek ? '이번 주 일정 접기' : '📅 이번 주 일정 보기'}</button>
+      ${ui.kidWeek ? weekView(false) : ''}
 
       ${goals.length ? `<h2 class="section-title">도전 중인 보상</h2>
       <div class="card">${goals.map((g) => { const pr = goalProgress(g); return `
@@ -199,6 +203,9 @@ export function childView() {
       try { await logBook(b, v); ui.logBook = null; toast('진도를 기록했어요'); rerender(); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
     },
     alarmOk: () => { state.alarm = null; rerender(); },
+    ...planHandlers(),
+    ...unitHandlers(),
+    kidWeek: () => { ui.kidWeek = !ui.kidWeek; rerender(); },
     arrive: async (el) => {
       const [sid, type] = el.dataset.arg.split('|');
       const it = itemsFor(ymd()).find((i) => i.id === sid); if (!it) return;

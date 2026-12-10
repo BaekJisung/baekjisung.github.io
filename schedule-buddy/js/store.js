@@ -74,10 +74,15 @@ export function subscribeData() {
 }
 
 // ---- 오늘 할 일 목록 만들기 ----
+export const skipSet = () => new Set(state.events.flatMap((e) => e.skipDates || []));
+export const eventsOn = (date) => state.events.filter((e) => e.start <= date && date <= e.end);
+
 export function itemsFor(date) {
   const wd = new Date(date + 'T00:00:00').getDay();
   const items = [];
+  const skipDay = state.events.some((e) => (e.skipDates || []).includes(date));
   state.schedules.forEach((s) => {
+    if (skipDay) return; // 가족 일정으로 쉬는 날
     if (!s.days || !s.days.includes(wd)) return;
     if (s.startDate && date < s.startDate) return;
     const key = `${date}_${s.id}`;
@@ -158,7 +163,7 @@ export async function approve(item, date) {
 export async function saveBook(data, id) {
   const total = Math.max(1, Number(data.total) || 1);
   const done = Math.min(total, Math.max(0, Number(data.done) || 0));
-  const clean = { name: data.name.trim(), total, due: data.due, updatedAt: serverTimestamp() };
+  const clean = { name: data.name.trim(), total, due: data.due, units: (data.units || []).filter((u) => u.name && u.start >= 1 && u.start <= total), updatedAt: serverTimestamp() };
   if (id) await updateDoc(ref('books', id), { ...clean, done });
   else await setDoc(ref('books', newId('books')), {
     ...clean, done, startDone: done, startDate: ymd(), createdAt: serverTimestamp(), createdAtMs: Date.now(), log: []
@@ -293,4 +298,74 @@ export async function arrive(item, date, type) {
   } else {
     notifyParent(`🏠 ${childName()} 출발`, `${item.title} 끝! 집으로 가요 (${new Date().toTimeString().slice(0, 5)})`, 'leave');
   }
+}
+
+// ---- 교재 단원별 계획 ----
+export function parseUnits(text, total) {
+  const out = [];
+  (text || '').split(/\n+/).forEach((line) => {
+    const t = line.trim(); if (!t) return;
+    const m = t.match(/^(.*?)[\s.·:~-]*(\d{1,4})\s*(쪽|p|페이지)?\s*$/i);
+    if (!m) return;
+    const name = m[1].replace(/[\s.·:~-]+$/, '').trim();
+    const start = Number(m[2]);
+    if (name && start >= 1 && (!total || start <= total)) out.push({ name, start });
+  });
+  return out.sort((a, b) => a.start - b.start);
+}
+export const unitsToText = (units) => (units || []).map((u) => `${u.name} ${u.start}`).join('\n');
+
+export function unitPlan(b) {
+  const units = (b.units || []).filter((u) => u.name).slice().sort((x, y) => x.start - y.start);
+  if (!units.length) return [];
+  const total = b.total, done = b.done || 0;
+  const skip = skipSet();
+  const days = [];
+  if (b.due) for (let d = ymd(); d <= b.due && days.length < 1000; d = addDays(d, 1)) if (!skip.has(d)) days.push(d);
+  const remaining = Math.max(0, total - done);
+  const perDay = days.length ? remaining / days.length : 0;
+  let cum = 0;
+  return units.map((u, i) => {
+    const end = i < units.length - 1 ? Math.max(u.start, units[i + 1].start - 1) : total;
+    const pages = end - u.start + 1;
+    const doneIn = Math.min(pages, Math.max(0, done - u.start + 1));
+    const left = pages - doneIn;
+    const status = doneIn >= pages ? 'done' : doneIn > 0 ? 'doing' : 'todo';
+    let from = null, to = null;
+    if (left > 0 && perDay > 0) {
+      const i0 = Math.floor(cum / perDay); cum += left;
+      const i1 = Math.max(i0, Math.ceil(cum / perDay) - 1);
+      from = days[Math.min(i0, days.length - 1)]; to = days[Math.min(i1, days.length - 1)];
+    }
+    return { name: u.name, start: u.start, end, pages, doneIn, left, pct: Math.round((doneIn / pages) * 100), status, from, to };
+  });
+}
+
+// ---- 가족 일정 (여행 등) ----
+export async function saveEvent(ev) {
+  const id = ev.id || newId('events');
+  const days = [];
+  for (let d = ev.start; d <= ev.end && days.length < 60; d = addDays(d, 1)) days.push(d);
+  const skipDates = ev.policy === 'all' ? days : ev.policy === 'one' ? [ev.offDay || ev.start] : [];
+  // 종료일 미루기: 쉬는 날 수만큼 교재 끝날 날짜를 뒤로
+  const shifts = {};
+  if (ev.how === 'delay' && skipDates.length) {
+    for (const b of state.books) {
+      if (!b.due || (b.done || 0) >= b.total) continue;
+      const n = skipDates.filter((d) => d >= ymd() && d <= b.due).length;
+      if (n) { shifts[b.id] = n; await updateDoc(ref('books', b.id), { due: addDays(b.due, n) }); }
+    }
+  }
+  await setDoc(ref('events', id), {
+    title: ev.title.trim(), start: ev.start, end: ev.end, policy: ev.policy, how: ev.how || 'delay', offDay: ev.offDay || '',
+    skipDates, shifts, createdAt: serverTimestamp(), createdAtMs: Date.now()
+  });
+  return { skipDates, shifts };
+}
+export async function deleteEvent(ev) {
+  for (const [bid, n] of Object.entries(ev.shifts || {})) {
+    const b = state.books.find((x) => x.id === bid);
+    if (b && b.due) await updateDoc(ref('books', bid), { due: addDays(b.due, -n) });
+  }
+  await deleteDoc(ref('events', ev.id));
 }

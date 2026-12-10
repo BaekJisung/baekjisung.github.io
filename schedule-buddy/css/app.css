@@ -198,3 +198,43 @@ body {
 .alarm-card.parent { background: var(--blue); }
 .dot { width: 10px; height: 10px; border-radius: 5px; flex-shrink: 0; }
 .dot.green { background: var(--green); } .dot.blue { background: var(--blue); } .dot.orange { background: var(--orange); }
+
+/* ---- 4-2: 달력·한 주·단원 ---- */
+.week-nav { padding: 0 4px; }
+.week-nav .icon-btn { font-size: 26px; color: var(--ink); }
+.week { gap: 0; padding: 4px 12px; }
+.week-day { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid #EEF0F4; }
+.week-day:first-child { border-top: 0; }
+.week-day.today { background: #F5F8FF; margin: 0 -12px; padding: 10px 12px; }
+.week-label { width: 34px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; font-size: 13px; color: var(--muted); }
+.week-label b { font-size: 15px; color: var(--ink); }
+.week-label.sun b { color: #B91C1C; }
+.week-items { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wchip { font-size: 13px; padding: 5px 9px; border-radius: 8px; background: var(--blue-soft); color: var(--blue-dark); }
+.wchip.leisure { background: #EFE7FD; color: #6D28D9; }
+.wchip.done { background: var(--green-soft); color: var(--green); text-decoration: line-through; }
+.wchip.event { background: var(--orange-soft); color: var(--orange-ink); font-weight: 700; }
+.cal { padding: 10px; gap: 6px; }
+.cal-head, .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.cal-head span { font-size: 12px; color: var(--muted); }
+.cal-head .sun, .cal-cell .sun { color: #B91C1C; }
+.cal-cell { height: 52px; border: 2px solid transparent; border-radius: 9px; background: var(--bg); font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; display: flex; flex-direction: column; align-items: center; padding-top: 4px; gap: 2px; }
+.cal-cell i { font-style: normal; font-size: 10px; font-weight: 700; color: var(--blue-dark); }
+.cal-cell.ev { background: var(--orange-soft); }
+.cal-cell.today { border-color: var(--blue); }
+.cal-cell.sel { background: var(--blue); color: #fff; }
+.cal-cell.sel i, .cal-cell.sel .sun { color: #fff; }
+.sheet-back { position: fixed; inset: 0; background: rgba(17,24,39,.45); z-index: 30; }
+.sheet { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; background: #fff; border-radius: 22px 22px 0 0; padding: 18px 16px calc(20px + var(--safe-bottom)); z-index: 31; display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; }
+.seg.col { grid-auto-flow: row; }
+.seg.col button { text-align: left; padding: 0 14px; }
+.chip-sel { border: 1px solid #C9CFDB; background: #fff; border-radius: 20px; min-height: 40px; padding: 0 14px; font: inherit; font-size: 13px; cursor: pointer; }
+.chip-sel.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.impact { background: var(--bg); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+.area { height: auto; padding: 10px 12px; line-height: 1.5; resize: vertical; font-size: 15px; }
+.units { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; border-top: 1px dashed var(--line); }
+.unit-now { margin: 0; font-size: 14px; color: var(--ink); }
+.unit { display: flex; flex-direction: column; gap: 6px; }
+.unit-name { margin: 0; font-size: 14px; font-weight: 700; }
+.unit.done .unit-name { color: var(--muted); }
+.bar.thin { height: 6px; }
