@@ -88,13 +88,18 @@ export function itemsFor(date) {
   const items = [];
   const skipDay = state.events.some((e) => (e.skipDates || []).includes(date));
   state.schedules.forEach((s) => {
-    if (skipDay) return; // 가족 일정으로 쉬는 날
-    if (!s.days || !s.days.includes(wd)) return;
-    if (s.startDate && date < s.startDate) return;
+    const o = (s.over || {})[date] || {};
+    if (o.skip) return; // 이날만 쉬기
+    if (!o.extra) {
+      if (skipDay) return; // 가족 일정으로 쉬는 날
+      if (!s.days || !s.days.includes(wd)) return;
+      if (s.startDate && date < s.startDate) return;
+    }
     const key = `${date}_${s.id}`;
     const c = state.comps[key];
     const leisure = s.type === 'leisure';
-    items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: s.start, end: s.end, note: s.note || '',
+    const changed = !!(o.extra || o.start || o.any);
+    items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end), note: s.note || '', changed,
       leisure, points: leisure ? 0 : (s.points ?? 30), cam: !leisure && !!s.camCheck, arrive: !leisure && !!s.askArrival, status: c ? c.status : 'todo', doneAt: c && c.doneAt });
   });
   state.tasks.forEach((t) => {
@@ -426,4 +431,12 @@ export function syncBookAlarms() {
 
 export async function setOverlapOk(pair) {
   await setDoc(ref('meta', 'overlaps'), { ok: { [pair]: true } }, { merge: true });
+}
+
+// 일반 일정도 "이날만" 바꾸기
+export async function setSchedOverride(id, date, value) {
+  await updateDoc(ref('schedules', id), { ['over.' + date]: value ? value : deleteField() });
+}
+export async function moveSched(id, from, to, time) {
+  await updateDoc(ref('schedules', id), { ['over.' + from]: { skip: true }, ['over.' + to]: { extra: true, ...(time || {}) } });
 }

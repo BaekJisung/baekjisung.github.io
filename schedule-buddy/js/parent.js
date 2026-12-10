@@ -2,6 +2,7 @@
 import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
+import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
 import { autoPps, DEFAULT_WEEK, sessionsOf } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
@@ -35,6 +36,7 @@ export function parentView(ctx) {
     ${showTabs ? `<div class="top"><div><p class="lbl">부모용 · ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p><h1>${esc(f.childName)}의 공부</h1></div></div>` : ''}
     <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
     ${bookSheet()}
+    ${schedSheet()}
     ${showTabs ? `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}</button>`).join('')}</nav>` : ''}`;
 
   const handlers = {
@@ -68,6 +70,7 @@ export function parentView(ctx) {
     ...unitHandlers(),
     ...bookSheetHandlers(),
     ...overlapHandlers(),
+    ...schedSheetHandlers(),
     ...planFormHandlers(readBookForm),
     schedView: (el) => { ui.schedView = el.dataset.arg; rerender(); },
     alarmOk: () => { state.alarm = null; rerender(); },
@@ -115,13 +118,14 @@ function todayTab() {
       ${items.length ? items.map((i) => `
         <div class="list-item">
           <div class="time">${esc(i.start || '언제든')}</div>
-          <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">📘 교재 계획</p>' : ''}
+          <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">📘 교재 계획</p>' : ''}${i.changed ? '<p class="lbl">🔁 이날만 바뀐 일정</p>' : ''}
             ${photoRow(i)}</div>
           ${i.leisure ? `<span class="chip purple">놀이 ~${esc(i.end)}</span>`
             : i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button>`
             : `<span class="chip ${STATUS[i.status].cls}">${STATUS[i.status].t}</span>`}
           ${i.kind === 'task' && i.status === 'todo' ? `<button class="icon-btn" data-act="delTask" data-arg="${esc(i.id)}" aria-label="할 일 지우기">${icon.trash}</button>` : ''}
           ${i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
+          ${i.kind === 'schedule' && i.status === 'todo' ? `<button class="btn ghost small" data-act="schedItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
         </div>`).join('') : '<p class="lbl">오늘은 정해진 일정이 없어요. 스케줄 탭에서 요일별 일정을 넣어보세요.</p>'}
     </div>
     ${arrivalLog()}

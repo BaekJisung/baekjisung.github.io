@@ -276,3 +276,5 @@ button.wchip.book { box-shadow: inset 0 0 0 1px #7DD3FC; }
 .ai-th button { position: absolute; top: 2px; right: 2px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(0,0,0,.6); color: #fff; font-size: 12px; cursor: pointer; }
 .ai-done { margin: 0; padding: 8px 10px; border-radius: 10px; background: #ECFDF3; color: #065F46; font-size: 14px; line-height: 1.5; }
 .spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255,255,255,.5); border-top-color: #fff; animation: spin .8s linear infinite; vertical-align: -2px; }
+button.wchip { border: 0; font: inherit; font-size: 13px; cursor: pointer; box-shadow: inset 0 0 0 1px #BFD3FF; }
+button.wchip.leisure { box-shadow: inset 0 0 0 1px #D8C6FA; }

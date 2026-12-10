@@ -75,8 +75,7 @@ export function overlapHandlers() {
       const [uid, date] = el.dataset.arg.split('|');
       const id = uid.slice(3);
       if (uid.startsWith('bk_')) { ui.bookEdit = { bookId: id, date, opt: 'time' }; rerender(); return; }
-      const s = state.schedules.find((x) => x.id === id);
-      if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days] }; rerender(); window.scrollTo(0, 0); }
+      ui.schedEdit = { id, date, opt: 'time' }; rerender();
     }
   };
 }

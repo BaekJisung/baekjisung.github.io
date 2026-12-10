@@ -161,6 +161,7 @@ export function bookSheet() {
       ${opt === 'skip' ? '<p class="lbl">이날 할 차시는 다음 공부하는 날로 미뤄지고, 끝나는 날이 하루 늦어질 수 있어요.</p>' : ''}
       <button class="btn primary full big-btn" data-act="beSave">저장하고 계획에 반영</button>
       ${over ? '<button class="btn ghost full" data-act="beReset">이날을 원래 계획대로</button>' : ''}
+      <button class="btn soft full" data-act="beAll">📘 교재 계획 전체 바꾸기 (진도 탭에서)</button>
     </div>`;
 }
 
@@ -171,6 +172,12 @@ export function bookSheetHandlers() {
     bookItem: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'time' }; rerender(); },
     bookWeek: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'week' }; rerender(); },
     beClose: () => { ui.bookEdit = null; rerender(); },
+    beAll: () => {
+      const b = state.books.find((x) => x.id === ui.bookEdit.bookId);
+      ui.bookEdit = null; ui.tab = 'prog';
+      if (b) { ui.bookForm = JSON.parse(JSON.stringify({ ...b, createdAt: null, updatedAt: null })); if (!ui.bookForm.plan.week) ui.bookForm.plan.week = DEFAULT_WEEK(); }
+      rerender(); window.scrollTo(0, 0);
+    },
     beOpt: (el) => { ui.bookEdit.opt = el.dataset.arg; rerender(); },
     beWMode: (el) => { ui.bookEdit.wmode = el.dataset.arg; rerender(); },
     beAny: async () => { const f = ui.bookEdit; try { await setOverride(f.bookId, f.date, { any: true }); done('이날은 아무 때나 하기로 바꿨어요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
