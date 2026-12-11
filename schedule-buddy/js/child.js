@@ -2,7 +2,7 @@
 import { childNews, markSeen, dot } from './badges.js';
 import { childGradeCards, childGradeDot, gradeHandlers } from './grade.js';
 import {
-  state, rerender, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck,
+  state, rerender, childName, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck,
   arrive, arrivalKey
 } from './store.js';
 import { openCamera } from './camera.js';
@@ -18,7 +18,7 @@ let rec = null;
 let shownTotal = null; // 화면에 마지막으로 보여준 포인트(애니메이션용)
 
 export function childView() {
-  const f = state.family || {};
+  const f = { childName: childName() };
   const now = new Date();
   const today = ymd();
   const items = itemsFor(today);

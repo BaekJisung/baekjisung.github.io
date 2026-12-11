@@ -1,5 +1,5 @@
 // 교재 계획: 단원·차시를 공부하는 날에 하나씩 배정하고, 메인 스케줄과 연동해요
-import { state } from './store.js';
+import { state, kidDoc } from './store.js';
 import { isPremium } from './member.js';
 import { ymd, addDays, parseYmd, toMin } from './util.js';
 
@@ -235,14 +235,14 @@ export function pastPace(b) {
 }
 // 학년과 공부 시간으로 본 하루 적당한 분량
 export function gradeCapacity(b) {
-  const g = Number(state.family && state.family.grade) || 0;
+  const g = Number(kidDoc().grade) || 0;
   const per = GRADE_MIN[g] || 30;
   return Math.max(1, Math.round(blockMinutes(b) / per));
 }
 export function capacity(b) {
   const pp = pastPace(b);
   const gc = gradeCapacity(b);
-  const said = Number(state.family && state.family.capOk) || 0; // 부모님이 "이 정도는 괜찮아요"라고 알려준 하루 분량
+  const said = Number(kidDoc().capOk) || 0; // 부모님이 "이 정도는 괜찮아요"라고 알려준 하루 분량
   const base = !pp ? { value: gc, from: 'grade' } : { value: Math.max(1, Math.round(Math.min(gc + 1, pp.perDay * 1.15) * 10) / 10), from: 'past', pp };
   if (said > base.value) return { ...base, value: said, from: 'parent', said };
   return base;

@@ -2,7 +2,8 @@ import {
   auth, db, GoogleAuthProvider, signInWithPopup, signInAnonymously, onAuthStateChanged, signOut,
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot, serverTimestamp, Timestamp
 } from './firebase.js';
-import { state, setRenderer, rerender, clearSubs, subscribeData, cleanupOldChecks } from './store.js';
+import { state, setRenderer, rerender, clearSubs, subscribeFamily, selectKid, addKid, cleanupOldChecks } from './store.js';
+import { familyHome, watchSummaries, stopSummaries, EMOJIS, KID_COLORS } from './family.js';
 import { esc, toast, deviceName, isIOS, isStandalone, icon } from './util.js';
 import { parentView } from './parent.js';
 import { childView, checkAlarms } from './child.js';
@@ -54,6 +55,7 @@ function draw() {
   if (screen === 'home') {
     if (!state.family) return;
     if (state.profile.role === 'parent') {
+      if (!state.kid) { const { html, handlers: h } = familyHome(); show(html, { ...h, ...moreHandlers }, false); return; }
       const { html, handlers: h } = parentView({ moreHandlers });
       show(html, h, false);
     } else {
@@ -97,20 +99,32 @@ async function parentSignIn() {
   }
 }
 
+let setupEmoji = EMOJIS[0];
 function viewParentSetup() {
   const name = state.user.displayName ? esc(state.user.displayName) + '님, ' : '';
   show(`
     <div class="top"><div><p class="lbl">처음 설정</p><h1>${name}반가워요</h1></div></div>
     <div class="content">
       <div class="card">
-        <h2>아이 이름을 알려주세요</h2>
+        <h2>첫 아이를 알려주세요</h2>
         <div class="field"><label for="cname">아이 이름 (앱에서 부를 이름)</label>
           <input id="cname" class="inp" maxlength="20" placeholder="예: 민준" autocomplete="off"></div>
+        <div class="field"><label>이모티콘</label><div class="emoji-pick">${EMOJIS.map((e) => `<button class="${setupEmoji === e ? 'on' : ''}" data-act="semoji" data-arg="${e}">${e}</button>`).join('')}</div></div>
+        <p class="lbl">아이가 여럿이면 시작한 뒤 첫 화면에서 더 추가할 수 있어요.</p>
         <p class="err" id="err" hidden></p>
         <button class="btn primary full" data-act="create">시작하기</button>
       </div>
+      <div class="card">
+        <h2>다른 보호자가 이미 시작했나요?</h2>
+        <p class="lbl">먼저 시작한 보호자의 '가족 설정 → 다른 보호자 초대'에서 받은 숫자를 넣어요.</p>
+        <div class="row"><input id="pcode" class="inp grow" inputmode="numeric" maxlength="6" placeholder="숫자 6자리"><button class="btn soft" data-act="pjoin">들어가기</button></div>
+        <p class="err" id="perr" hidden></p>
+      </div>
       <button class="link-btn" data-act="logout">다른 계정으로 로그인</button>
-    </div>`, { create: createFamily, logout: () => signOut(auth) });
+    </div>`, {
+    create: createFamily, logout: () => signOut(auth), pjoin: joinAsParent,
+    semoji: (el) => { const v = $app.querySelector('#cname').value; setupEmoji = el.dataset.arg; viewParentSetup(); $app.querySelector('#cname').value = v; }
+  });
 }
 
 async function createFamily() {
@@ -121,11 +135,13 @@ async function createFamily() {
   try {
     const uid = state.user.uid;
     const fref = doc(collection(db, 'families'));
-    await setDoc(fref, { ownerUid: uid, childName: name, createdAt: serverTimestamp() });
+    await setDoc(fref, { ownerUid: uid, driver: uid, createdAt: serverTimestamp() });
     await setDoc(doc(db, 'families', fref.id, 'members', uid), {
       role: 'parent', name: state.user.displayName || '부모', device: deviceName(), joinedAt: serverTimestamp()
     });
     await setDoc(doc(db, 'users', uid), { familyId: fref.id, role: 'parent', updatedAt: serverTimestamp() });
+    state.profile = { familyId: fref.id, role: 'parent' };
+    await addKid({ name, emoji: setupEmoji, color: KID_COLORS[0] });
     $app.querySelector('#cname').blur();
     await loadProfile();
   } catch (e) {
@@ -134,13 +150,33 @@ async function createFamily() {
   }
 }
 
+async function joinAsParent() {
+  const code = ($app.querySelector('#pcode').value || '').trim();
+  const err = $app.querySelector('#perr');
+  const fail = (m) => { err.textContent = m; err.hidden = false; };
+  if (!/^\d{6}$/.test(code)) return fail('숫자 6자리를 넣어주세요.');
+  try {
+    const inv = await getDoc(doc(db, 'invites', code));
+    if (!inv.exists()) return fail('맞지 않는 숫자예요.');
+    const d = inv.data();
+    if (d.role !== 'parent') return fail('아이 기기용 숫자예요. 보호자 초대 숫자를 받아 주세요.');
+    if (d.usedBy) return fail('이미 쓴 숫자예요.');
+    if (d.expiresAt.toMillis() < Date.now()) return fail('시간이 지난 숫자예요.');
+    const uid = state.user.uid;
+    await setDoc(doc(db, 'families', d.familyId, 'members', uid), { role: 'parent', code, name: state.user.displayName || '보호자', device: deviceName(), joinedAt: serverTimestamp() });
+    await updateDoc(doc(db, 'invites', code), { usedBy: uid, usedAt: serverTimestamp() });
+    await setDoc(doc(db, 'users', uid), { familyId: d.familyId, role: 'parent', updatedAt: serverTimestamp() });
+    await loadProfile();
+  } catch (e) { console.error(e); fail('들어가지 못했어요. 앱 업데이트가 덜 됐을 수 있어요. 잠시 뒤 다시 해 주세요.'); }
+}
+
 const moreHandlers = {
-  newCode: (el) => makeInvite(el),
+  newCode: (el) => makeInvite(el, el.dataset.arg === 'parent' ? 'parent' : 'child'),
   removeMember: (el) => removeMember(el.dataset.arg),
   logout: () => { clearSubs(); signOut(auth); }
 };
 
-async function makeInvite(btn) {
+async function makeInvite(btn, role = 'child') {
   if (btn) btn.disabled = true;
   for (let i = 0; i < 5; i++) {
     const n = crypto.getRandomValues(new Uint32Array(1))[0] % 1000000;
@@ -150,8 +186,8 @@ async function makeInvite(btn) {
       const snap = await getDoc(ref);
       if (snap.exists()) continue;
       const expires = new Date(Date.now() + 30 * 60 * 1000);
-      await setDoc(ref, { familyId: state.profile.familyId, createdBy: state.user.uid, createdAt: serverTimestamp(), expiresAt: Timestamp.fromDate(expires) });
-      state.invite = { code, expiresAt: expires.getTime() };
+      await setDoc(ref, { familyId: state.profile.familyId, role, kidId: role === 'child' ? state.kid : null, createdBy: state.user.uid, createdAt: serverTimestamp(), expiresAt: Timestamp.fromDate(expires) });
+      state.invite = { code, role, kidId: role === 'child' ? state.kid : null, expiresAt: expires.getTime() };
       draw();
       return;
     } catch (e) { console.error(e); }
@@ -200,7 +236,8 @@ async function joinFamily() {
     const d = inv.data();
     if (d.usedBy) return fail('이미 쓴 숫자예요. 부모님께 새 숫자를 받아주세요.');
     if (d.expiresAt.toMillis() < Date.now()) return fail('시간이 지난 숫자예요. 부모님께 새 숫자를 받아주세요.');
-    await setDoc(doc(db, 'families', d.familyId, 'members', uid), { role: 'child', code, device: deviceName(), joinedAt: serverTimestamp() });
+    if (d.role === 'parent') return fail('보호자용 숫자예요. 보호자는 "부모로 시작하기"에서 넣어 주세요.');
+    await setDoc(doc(db, 'families', d.familyId, 'members', uid), { role: 'child', code, kidId: d.kidId || null, device: deviceName(), joinedAt: serverTimestamp() });
     await updateDoc(doc(db, 'invites', code), { usedBy: uid, usedAt: serverTimestamp() });
     await setDoc(doc(db, 'users', uid), { familyId: d.familyId, role: 'child', updatedAt: serverTimestamp() });
     c.blur();
@@ -221,7 +258,7 @@ function viewDisconnected() {
 
 // ---------- 데이터 불러오기 ----------
 async function loadProfile() {
-  clearSubs();
+  clearSubs(); stopSummaries(); state.kid = null; state.kids = [];
   const uid = state.user.uid;
   const snap = await getDoc(doc(db, 'users', uid));
   state.profile = snap.exists() ? snap.data() : null;
@@ -234,17 +271,31 @@ async function loadProfile() {
     state.family = s.data() || {};
     draw();
   }, (e) => { console.error(e); if (isChild) go('disconnected'); }));
+  const pickKid = () => {
+    if (isChild) {
+      const me = state.members.find((m) => m.id === uid);
+      const kid = me && (me.kidId || (state.kids.length === 1 ? state.kids[0].id : null));
+      if (me && !kid && state.kids.length > 1) return go('disconnected');
+      if (kid && state.kids.some((k) => k.id === kid)) { const was = state.kid; selectKid(kid); if (was !== kid) refreshPush(); }
+      else if (state.kids.length === 0 && me) selectKid(null);
+      return;
+    }
+    watchSummaries();
+    if (state.kid && !state.kids.some((k) => k.id === state.kid)) selectKid(null);
+    if (!state.kid && !state.ui.wentHome && state.kids.length === 1) selectKid(state.kids[0].id);
+  };
   state.unsub.push(onSnapshot(collection(db, 'families', fid, 'members'), (qs) => {
     state.members = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
-    if (state.invite && state.members.some((m) => m.role === 'child' && m.code === state.invite.code)) {
-      state.invite = null;
-      if (!isChild && !first) toast('아이 기기가 연결됐어요!');
+    if (state.invite && state.members.some((m) => m.code === state.invite.code)) {
+      const r = state.invite.role; state.invite = null;
+      if (!isChild && !first) toast(r === 'parent' ? '보호자가 들어왔어요!' : '아이 기기가 연결됐어요!');
     }
     if (isChild && !first && !state.members.find((m) => m.id === uid)) return go('disconnected');
     first = false;
+    pickKid();
     draw();
   }, (e) => { console.error(e); if (isChild) go('disconnected'); }));
-  subscribeData();
+  subscribeFamily(pickKid);
   refreshPush();
   setTimeout(cleanupOldChecks, 5000);
 }
@@ -260,7 +311,8 @@ onAuthStateChanged(auth, async (user) => {
   state.user = user;
   if (!user) {
     clearSubs();
-    Object.assign(state, { profile: null, family: null, members: [], invite: null, schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [] });
+    stopSummaries();
+    Object.assign(state, { profile: null, family: null, members: [], invite: null, kids: [], kid: null, schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [] });
     state.ui.tab = 'today'; state.ui.form = null; state.ui.bookForm = null;
     if (screen !== 'join') go('landing');
     return;
@@ -277,6 +329,7 @@ if ('serviceWorker' in navigator) {
 
 // 알림을 눌러서 들어오면 그 알림 내용을 앱 맨 위에 보여줘요
 function showAlarmFromParams(p) {
+  if (p && p.ride) { state.ui.ride = p.ride; state.ui.wentHome = true; if (state.profile && state.profile.role === 'parent') selectKid(null); rerender(); return; }
   if (!p || !p.alarm) return;
   state.alarm = { sub: p.alarm, title: p.body || '', leisure: p.kind === 'leisure' };
   state.ui.kidTab = 'today';
@@ -287,7 +340,7 @@ function showAlarmFromParams(p) {
 }
 (() => {
   const q = new URLSearchParams(location.search);
-  if (q.get('alarm')) {
+  if (q.get('alarm') || q.get('ride')) {
     showAlarmFromParams(Object.fromEntries(q.entries()));
     history.replaceState(null, '', location.pathname);
   }

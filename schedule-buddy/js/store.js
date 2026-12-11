@@ -8,7 +8,7 @@ import { ymd, addDays, toMin, daysBetween } from './util.js';
 
 export const state = {
   user: null, profile: null, family: null, members: [], invite: null,
-  schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, grades: {}, keys: {}, arrivals: {}, events: [], unsub: [],
+  schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, grades: {}, keys: {}, arrivals: {}, events: [], unsub: [], kidUnsub: [], kids: [], kid: null, rides: {},
   ui: { tab: 'today', day: new Date().getDay(), form: null, bookForm: null, logBook: null, goalForm: null, menuForm: null }
 };
 
@@ -18,77 +18,104 @@ let raf = 0;
 export const rerender = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => renderFn()); };
 
 export const fid = () => state.profile.familyId;
-const col = (name) => collection(db, 'families', fid(), name);
-const ref = (name, id, ...rest) => doc(db, 'families', fid(), name, id, ...rest);
+// 가족이 같이 쓰는 것과 아이별로 따로 쓰는 것
+const FAMILY_COLS = new Set(['events', 'notify', 'meta', 'members', 'devices', 'rides', 'kids']);
+const base = (name) => (FAMILY_COLS.has(name) ? ['families', fid()] : ['families', fid(), 'kids', state.kid]);
+const col = (name) => collection(db, ...base(name), name);
+const ref = (name, id, ...rest) => doc(db, ...base(name), name, id, ...rest);
 const newId = (name) => doc(col(name)).id;
+export const kidDoc = () => state.kids.find((k) => k.id === state.kid) || {};
+export const kidById = (id) => state.kids.find((k) => k.id === id) || {};
 
 // 부모님께 알림 보내기: 알림함에 넣어두면 알림 서버가 1분 안에 부모 폰으로 보내요
 export async function notifyParent(title, body, kind = '') {
   if (!state.profile || state.profile.role !== 'child') return;
   try {
-    await setDoc(ref('notify', newId('notify')), { to: 'parent', title, body, kind, createdAt: serverTimestamp(), createdAtMs: Date.now() });
+    await setDoc(ref('notify', newId('notify')), { to: 'parent', kid: state.kid || '', title, body, kind, createdAt: serverTimestamp(), createdAtMs: Date.now() });
   } catch (e) { console.warn('notify', e); }
 }
 export async function notifyChild(title, body) {
-  try { await setDoc(ref('notify', newId('notify')), { to: 'child', title, body, createdAt: serverTimestamp(), createdAtMs: Date.now() }); } catch (e) { console.warn('notify', e); }
+  try { await setDoc(ref('notify', newId('notify')), { to: 'child', kid: state.kid || '', title, body, createdAt: serverTimestamp(), createdAtMs: Date.now() }); } catch (e) { console.warn('notify', e); }
 }
-const childName = () => (state.family && state.family.childName) || '아이';
+// 특정 부모님께만 (픽업 부탁 등)
+export async function notifyUid(toUid, title, body, extra = {}) {
+  try { await setDoc(ref('notify', newId('notify')), { to: 'uid', toUid, title, body, ...extra, createdAt: serverTimestamp(), createdAtMs: Date.now() }); } catch (e) { console.warn('notify', e); }
+}
+export const childName = () => kidDoc().name || '아이';
 
-export function clearSubs() { state.unsub.forEach((u) => u && u()); state.unsub = []; }
+export function clearSubs() { state.unsub.forEach((u) => u && u()); state.unsub = []; clearKidSubs(); }
+export function clearKidSubs() { state.kidUnsub.forEach((u) => u && u()); state.kidUnsub = []; }
 
-// 가족 데이터(일정·교재·할 일·완료 기록) 실시간 구독
-export function subscribeData() {
-  const since = addDays(ymd(), -14);
+// 가족이 같이 쓰는 데이터 (아이 목록, 가족 일정, 요금제, 픽업)
+export function subscribeFamily(onKids) {
   const err = (e) => console.error(e);
-  state.unsub.push(onSnapshot(col('schedules'), (qs) => {
-    state.schedules = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
+  state.unsub.push(onSnapshot(col('kids'), (qs) => {
+    state.kids = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? a.createdAtMs ?? 0) - (b.order ?? b.createdAtMs ?? 0));
+    onKids && onKids();
+    rerender();
+  }, err));
+  state.unsub.push(onSnapshot(col('events'), (qs) => {
+    state.events = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
     rerender();
   }, err));
   state.unsub.push(onSnapshot(ref('meta', 'plan'), (snap) => { state.plan = snap.exists() ? snap.data() : null; rerender(); }, () => {}));
-  state.unsub.push(onSnapshot(ref('meta', 'overlaps'), (snap) => {
-    state.overlapOk = (snap.exists() && snap.data().ok) || {};
-    rerender();
+  state.unsub.push(onSnapshot(query(col('rides'), where('date', '>=', addDays(ymd(), -1))), (qs) => {
+    const m = {}; qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; }); state.rides = m; rerender();
   }, err));
-  state.unsub.push(onSnapshot(col('books'), (qs) => {
+}
+
+// 아이 고르기: 아이마다 따로인 데이터를 새로 불러와요
+const KID_EMPTY = () => ({ schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, grades: {}, keys: {}, arrivals: {}, overlapOk: {} });
+export function selectKid(id) {
+  if (state.kid === id && state.kidUnsub.length) return;
+  clearKidSubs();
+  Object.assign(state, KID_EMPTY());
+  state.kid = id;
+  if (id) subscribeKid();
+  rerender();
+}
+
+// 아이 데이터(일정·교재·할 일·완료 기록) 실시간 구독
+function subscribeKid() {
+  const since = addDays(ymd(), -14);
+  const err = (e) => console.error(e);
+  const U = state.kidUnsub;
+  U.push(onSnapshot(col('schedules'), (qs) => { state.schedules = qs.docs.map((d) => ({ id: d.id, ...d.data() })); rerender(); }, err));
+  U.push(onSnapshot(ref('kmeta', 'overlaps'), (snap) => { state.overlapOk = (snap.exists() && snap.data().ok) || {}; rerender(); }, err));
+  U.push(onSnapshot(col('books'), (qs) => {
     state.books = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
-    rerender();
-    syncBookAlarms();
+    rerender(); syncBookAlarms();
   }, err));
-  state.unsub.push(onSnapshot(query(col('tasks'), where('date', '>=', since)), (qs) => {
-    state.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
-    rerender();
-  }, err));
-  for (const name of ['ledger', 'menu', 'wishes', 'goals', 'events']) {
-    state.unsub.push(onSnapshot(col(name), (qs) => {
+  U.push(onSnapshot(query(col('tasks'), where('date', '>=', since)), (qs) => { state.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() })); rerender(); }, err));
+  for (const name of ['ledger', 'menu', 'wishes', 'goals']) {
+    U.push(onSnapshot(col(name), (qs) => {
       state[name] = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
       rerender();
     }, err));
   }
-  state.unsub.push(onSnapshot(query(col('arrivals'), where('date', '>=', since)), (qs) => {
-    const m = {};
-    qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
-    state.arrivals = m;
-    rerender();
-  }, err));
-  state.unsub.push(onSnapshot(query(col('checks'), where('date', '>=', since)), (qs) => {
-    const m = {};
-    qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
-    state.checks = m;
-    rerender();
-  }, err));
-  state.unsub.push(onSnapshot(query(col('grades'), where('date', '>=', since)), (qs) => {
-    const m = {}; qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; }); state.grades = m; rerender();
-  }, err));
-  state.unsub.push(onSnapshot(col('keys'), (qs) => {
-    const m = {}; qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; }); state.keys = m; rerender();
-  }, err));
-  state.unsub.push(onSnapshot(query(col('completions'), where('date', '>=', since)), (qs) => {
-    const m = {};
-    qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
-    state.comps = m;
-    rerender();
-  }, err));
+  const mapInto = (key) => (qs) => { const m = {}; qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; }); state[key] = m; rerender(); };
+  U.push(onSnapshot(query(col('arrivals'), where('date', '>=', since)), mapInto('arrivals'), err));
+  U.push(onSnapshot(query(col('checks'), where('date', '>=', since)), mapInto('checks'), err));
+  U.push(onSnapshot(query(col('grades'), where('date', '>=', since)), mapInto('grades'), err));
+  U.push(onSnapshot(col('keys'), mapInto('keys'), err));
+  U.push(onSnapshot(query(col('completions'), where('date', '>=', since)), mapInto('comps'), err));
 }
+export const subscribeData = () => subscribeFamily();
+
+// ---- 아이 관리 ----
+export async function addKid({ name, emoji, color }) {
+  const id = newId('kids');
+  await setDoc(ref('kids', id), { name: name.trim(), emoji: emoji || '🙂', color: color || '#2563EB', order: Date.now(), createdAtMs: Date.now(), createdAt: serverTimestamp() });
+  return id;
+}
+export const saveKidFields = (id, fields) => updateDoc(ref('kids', id || state.kid), fields);
+// 다른 아이의 데이터 한 번 읽기 (형제 정답지 불러오기 등)
+export function readKidCol(kidId, name) {
+  return new Promise((resolve) => {
+    const un = onSnapshot(collection(db, 'families', fid(), 'kids', kidId, name), (qs) => { un(); resolve(qs.docs.map((d) => ({ id: d.id, ...d.data() }))); }, () => resolve([]));
+  });
+}
+export const setKidDoc = (kidId, name, id, data) => setDoc(doc(db, 'families', fid(), 'kids', kidId, name, id), data);
 
 // ---- 오늘 할 일 목록 만들기 ----
 export const skipSet = () => new Set(state.events.flatMap((e) => e.skipDates || []));
@@ -128,6 +155,7 @@ export async function saveSchedule(data, id) {
     title: data.title.trim(), days: data.days, start: data.start, end: data.end || '',
     alarm: data.alarm !== false, askArrival: !!data.askArrival, note: (data.note || '').trim(),
     kind: data.kind || (data.type === 'leisure' ? 'leisure' : (data.kind === undefined && /학교/.test(data.title || '') ? 'school' : 'study')),
+    ride: data.ride && (data.ride.drop || data.ride.pick) ? { drop: !!data.ride.drop, pick: !!data.ride.pick, who: data.ride.who || '', lead: Number(data.ride.lead) || 10 } : null,
     type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
     updatedAt: serverTimestamp()
   };
@@ -339,10 +367,17 @@ export async function deleteCheck(key, pages) {
 export function cleanupOldChecks() {
   if (!state.profile || state.profile.role !== 'parent') return;
   const cutoff = addDays(ymd(), -7);
-  const un = onSnapshot(query(col('checks'), where('date', '<', cutoff)), (qs) => {
-    un();
-    qs.docs.forEach((d) => deleteCheck(d.id, d.data().pages || 0));
-  }, () => {});
+  state.kids.forEach((k) => {
+    const base = ['families', fid(), 'kids', k.id, 'checks'];
+    const un = onSnapshot(query(collection(db, ...base), where('date', '<', cutoff)), async (qs) => {
+      un();
+      for (const d of qs.docs) {
+        const n = d.data().pages || 0;
+        for (let i = 0; i < n; i++) await deleteDoc(doc(db, ...base, d.id, 'pages', 'p' + i)).catch(() => {});
+        await deleteDoc(d.ref).catch(() => {});
+      }
+    }, () => {});
+  });
 }
 export async function loadCheckPages(key) {
   const c = state.checks[key]; if (!c) return [];
@@ -474,13 +509,13 @@ export function syncBookAlarms() {
       const sig = JSON.stringify(days);
       if (sig === lastAlarmSig) return;
       lastAlarmSig = sig;
-      await setDoc(ref('meta', 'bookAlarms'), { days: sig, updatedAt: serverTimestamp() });
+      await setDoc(ref('kmeta', 'bookAlarms'), { days: sig, updatedAt: serverTimestamp() });
     } catch (e) { console.warn('bookAlarms', e); }
   }, 2000);
 }
 
 export async function setOverlapOk(pair) {
-  await setDoc(ref('meta', 'overlaps'), { ok: { [pair]: true } }, { merge: true });
+  await setDoc(ref('kmeta', 'overlaps'), { ok: { [pair]: true } }, { merge: true });
 }
 
 // 일반 일정도 "이날만" 바꾸기

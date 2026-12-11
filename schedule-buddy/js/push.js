@@ -22,7 +22,7 @@ export async function enablePush() {
   const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
   if (!token) throw new Error('no-token');
   await setDoc(doc(db, 'families', fid(), 'devices', state.user.uid), {
-    token, role: state.profile.role, device: deviceName(), updatedAt: serverTimestamp()
+    token, role: state.profile.role, kid: state.profile.role === 'child' ? (state.kid || '') : '', device: deviceName(), updatedAt: serverTimestamp()
   });
   try { localStorage.setItem('sb-push', fid()); } catch (e) { /* 저장 불가 */ }
   return token;
@@ -34,6 +34,6 @@ export async function refreshPush() {
     if (pushStatus() !== 'on') return;
     const reg = await navigator.serviceWorker.ready;
     const token = await getToken(getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
-    if (token) await setDoc(doc(db, 'families', fid(), 'devices', state.user.uid), { token, role: state.profile.role, device: deviceName(), updatedAt: serverTimestamp() }, { merge: true });
+    if (token) await setDoc(doc(db, 'families', fid(), 'devices', state.user.uid), { token, role: state.profile.role, kid: state.profile.role === 'child' ? (state.kid || '') : '', device: deviceName(), updatedAt: serverTimestamp() }, { merge: true });
   } catch (e) { console.warn('push refresh', e); }
 }

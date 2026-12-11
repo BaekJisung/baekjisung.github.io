@@ -64,7 +64,7 @@ export function gradeView() {
         ${g.items.map((x, n) => x.page !== pg ? '' : `<div class="grade-item ${x.mark}">
           <button class="grade-mark" data-act="gradeFlip" data-arg="${n}" aria-label="${x.no}번 ${MARK[x.mark][1]}, 눌러서 바꾸기">${MARK[x.mark][0]}</button>
           <div class="grow"><p><b>${esc(x.no)}번</b> ${x.question ? `<span class="lbl">${esc(x.question)}</span>` : ''}</p>
-            <p class="grade-ans">아이 답 <b>${esc(x.child || '—')}</b>${x.mark !== 'ok' ? ` · 정답 <b>${esc(x.answer || '?')}</b> <span class="src ${x.src}">${x.src === 'key' ? '정답지' : 'AI 풀이'}</span>` : ''}</p>
+            <p class="grade-ans">아이 답 <b>${esc(x.child || '—')}</b>${x.mark !== 'ok' ? ` · 정답 <b>${esc(x.answer || '?')}</b> <span class="src ${x.src}">${x.src === 'key' ? (state.keys[g.bookId] && state.keys[g.bookId].from ? '형제 정답지' : '정답지') : 'AI 풀이'}</span>` : ''}</p>
             ${x.explain ? `<p class="lbl">${esc(x.explain)}</p>` : ''}</div></div>`).join('')}`).join('')}
       <div class="card grade-share">
         <h2>아이에게 보내기</h2>
@@ -108,6 +108,7 @@ export function keySheet() {
     <div class="sheet" role="dialog" aria-label="정답지 등록">
       <div class="row between"><h2 style="font-size:18px">🔑 ${esc(b.name)} 정답지</h2><button class="icon-btn" data-act="keyClose" aria-label="닫기">✕</button></div>
       <p class="lbl">교재 뒤 '정답과 풀이'를 찍어 올리면 AI가 쪽별 정답을 읽어 저장해요. 사진은 저장하지 않고 정답 글자만 남아요. 처음 한 번만 하면 돼요.</p>
+      ${k && k.from ? `<p class="lbl">📚 ${esc(k.from)}가 쓰던 정답지를 불러왔어요. 개정판이면 새로 올려 주세요.</p>` : ''}
       ${k ? `<div class="ok-box">정답 <b>${cnt}개</b> 저장됨${pages.length ? ` · ${pages[0]}~${pages[pages.length - 1]}쪽` : ''}</div>` : ''}
       ${state.ui.keyBusy ? `<p class="grade-row"><span class="spin dark"></span> 정답을 읽는 중… ${esc(state.ui.keyBusy)}</p>` : `
       <label class="btn primary full">📷 정답지 사진 ${k ? '더 ' : ''}올리기 (여러 장 가능)<input id="key-file" type="file" accept="image/*" multiple hidden></label>`}

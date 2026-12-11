@@ -1,0 +1,295 @@
+// 가족 첫 화면: 아이 고르기 + 오늘 이동(픽업·드랍) 일정 + 가족 설정
+import {
+  db, doc, collection, onSnapshot, setDoc, deleteDoc, serverTimestamp, query, where
+} from './firebase.js';
+import { state, rerender, selectKid, addKid, saveFamilyFields, notifyUid, fid, kidById } from './store.js';
+import { esc, toast, ymd, addDays, parseYmd, fmtMD, toMin, DAYS } from './util.js';
+
+export const EMOJIS = ['🐰', '🦁', '🐻', '🐼', '🦊', '🐯', '🐶', '🐱', '🐥', '🐬', '🦄', '🌟'];
+export const KID_COLORS = ['#2563EB', '#E8590C', '#16A34A', '#9333EA', '#DB2777', '#0891B2'];
+const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+// ---------- 아이별 요약 (첫 화면 카드·이동 일정용) ----------
+let sumSubs = [];
+let sumKids = '';
+export function watchSummaries() {
+  const ids = state.kids.map((k) => k.id).join(',');
+  if (ids === sumKids) return;
+  sumKids = ids;
+  sumSubs.forEach((u) => u && u()); sumSubs = [];
+  state.sum = {};
+  const today = ymd(), since = addDays(today, -1);
+  state.kids.forEach((k) => {
+    const S = state.sum[k.id] = { schedules: [], tasks: [], comps: [], requested: 0, wishes: 0 };
+    const c = (name) => collection(db, 'families', fid(), 'kids', k.id, name);
+    sumSubs.push(onSnapshot(c('schedules'), (qs) => { S.schedules = qs.docs.map((d) => ({ id: d.id, ...d.data() })); rerender(); }, () => {}));
+    sumSubs.push(onSnapshot(query(c('tasks'), where('date', '>=', since)), (qs) => { S.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() })); rerender(); }, () => {}));
+    sumSubs.push(onSnapshot(query(c('completions'), where('date', '>=', since)), (qs) => { S.comps = qs.docs.map((d) => ({ id: d.id, ...d.data() })); rerender(); }, () => {}));
+    sumSubs.push(onSnapshot(c('ledger'), (qs) => { S.requested = qs.docs.filter((d) => d.data().kind === 'spend' && d.data().status === 'requested').length; rerender(); }, () => {}));
+    sumSubs.push(onSnapshot(c('wishes'), (qs) => { S.wishes = qs.docs.filter((d) => d.data().status === 'pending').length; rerender(); }, () => {}));
+  });
+}
+export function stopSummaries() { sumSubs.forEach((u) => u && u()); sumSubs = []; sumKids = ''; }
+
+const skipOn = (d) => state.events.some((e) => (e.skipDates || []).includes(d));
+// 그날 실제로 있는 일정 (이날만 바꾼 것 반영)
+function schedOn(s, d) {
+  const o = (s.over || {})[d] || {};
+  if (o.skip) return null;
+  const wd = parseYmd(d).getDay();
+  if (!o.extra) {
+    if (skipOn(d) || !(s.days || []).includes(wd)) return null;
+    if (s.startDate && d < s.startDate) return null;
+  }
+  return { ...s, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end) };
+}
+function kidSummary(k) {
+  const S = (state.sum || {})[k.id] || { schedules: [], tasks: [], comps: [] };
+  const today = ymd();
+  const sch = S.schedules.map((s) => schedOn(s, today)).filter((s) => s && s.type !== 'leisure' && s.kind !== 'school');
+  const tasks = S.tasks.filter((t) => t.date === today);
+  const comps = S.comps.filter((c) => c.date === today);
+  const done = comps.filter((c) => !String(c.id).includes('_bk_')).length + tasks.filter((t) => t.status !== 'todo').length + comps.filter((c) => String(c.id).includes('_bk_')).length;
+  const waiting = comps.filter((c) => c.status === 'done').length + tasks.filter((t) => t.status === 'done').length;
+  return { total: sch.length + tasks.length, done, waiting, alerts: waiting + (S.requested || 0) + (S.wishes || 0) };
+}
+
+// ---------- 이동(픽업·드랍) 일정 ----------
+export const parentsList = () => state.members.filter((m) => m.role === 'parent');
+export const parentName = (uid) => { const m = state.members.find((x) => x.id === uid); return m ? (m.nick || m.name || '부모') : '부모'; };
+export const rideKey = (d, kid, sid, type) => `${d}_${kid}_${sid}_${type}`;
+export function ridesOn(d) {
+  const out = [];
+  state.kids.forEach((k) => {
+    const S = (state.sum || {})[k.id]; if (!S) return;
+    S.schedules.forEach((s0) => {
+      const r = s0.ride; if (!r || (!r.drop && !r.pick)) return;
+      const s = schedOn(s0, d); if (!s || !s.start) return;
+      const add = (type, at) => {
+        const key = rideKey(d, k.id, s.id, type);
+        const doc0 = state.rides[key] || {};
+        const who = doc0.status === 'me' ? doc0.by : doc0.status === 'asked' ? doc0.askedTo : (r.who || state.family.driver || '');
+        out.push({ key, date: d, kid: k, s, type, at, lead: r.lead ?? 10, who, status: doc0.status || '', doc: doc0 });
+      };
+      if (r.drop) add('drop', s.start);
+      if (r.pick && s.end) add('pick', s.end);
+    });
+  });
+  out.sort((a, b) => toMin(a.at) - toMin(b.at));
+  // 같은 사람이 30분 안에 두 곳
+  out.forEach((x, i) => { x.clash = out.some((y, j) => j !== i && y.who && y.who === x.who && Math.abs(toMin(y.at) - toMin(x.at)) < 30 && y.s.id !== x.s.id); });
+  return out;
+}
+function rideRow(x) {
+  const st = x.status === 'me' ? `<span class="chip green">${esc(parentName(x.who))} ✓</span>`
+    : x.status === 'asked' ? `<span class="chip orange">${esc(parentName(x.who))}에게 부탁함</span>`
+    : x.status === 'declined' ? '<span class="chip orange">다시 정해야 해요</span>'
+    : `<span class="chip">${x.who ? esc(parentName(x.who)) : '부모님 모두'}</span>`;
+  return `<button class="ride-row ${x.clash ? 'clash' : ''}" data-act="rideOpen" data-arg="${esc(x.key)}">
+    <span class="ride-time">${esc(x.at)}</span>
+    <span class="grow"><b>${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'}</b> ${esc(x.kid.emoji || '')} ${esc(x.kid.name)} ${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}
+      <span class="lbl">${x.lead}분 전 알림${x.clash ? ' · ⚠️ 같은 사람이 비슷한 시간에 두 곳' : ''}</span></span>
+    ${st}</button>`;
+}
+
+// ---------- 첫 화면 ----------
+export function familyHome() {
+  const ui = state.ui;
+  const now = new Date();
+  const day = ui.rideDay === 'tomorrow' ? addDays(ymd(), 1) : ymd();
+  const rides = ridesOn(day);
+  const html = `
+    <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p><h1>우리 가족</h1></div>
+      <button class="icon-btn" data-act="famSettings" aria-label="가족 설정">⚙️</button></div>
+    <div class="content">
+      ${state.kids.length ? `<div class="kid-grid">${state.kids.map((k) => { const s = kidSummary(k); return `
+        <button class="kid-card" data-act="pickKid" data-arg="${esc(k.id)}" style="--k:${esc(k.color || '#2563EB')}">
+          <span class="kid-emoji">${esc(k.emoji || '🙂')}</span>
+          <span class="kid-name">${esc(k.name)}${s.alerts ? '<span class="rdot"></span>' : ''}</span>
+          <span class="lbl">오늘 ${s.done} / ${s.total} 완료</span>
+          ${s.waiting ? `<span class="kid-alert">확인 ${s.waiting}개</span>` : ''}
+        </button>`; }).join('')}</div>` : '<div class="card"><h2>아이를 추가해 주세요</h2><p class="lbl">아이마다 일정·교재·보상을 따로 관리해요.</p></div>'}
+      <button class="btn soft full" data-act="kidAddOpen">+ 아이 추가</button>
+
+      <div class="card">
+        <div class="row between"><h2>${ui.rideDay === 'tomorrow' ? '내일' : '오늘'} 이동 일정</h2>
+          <div class="mini-seg">${[['today', '오늘'], ['tomorrow', '내일']].map(([k, l]) => `<button class="${(ui.rideDay || 'today') === k ? 'on' : ''}" data-act="rideDay" data-arg="${k}">${l}</button>`).join('')}</div></div>
+        ${rides.length ? rides.map(rideRow).join('') : '<p class="lbl">데려다주거나 데리러 갈 일정이 없어요. 아이 일정에서 "부모님 이동"을 켜면 여기에 나와요.</p>'}
+        ${rides.length ? '<p class="lbl">누르면 내가 갈지, 다른 보호자에게 부탁할지 정할 수 있어요.</p>' : ''}
+      </div>
+    </div>
+    ${kidAddSheet()}
+    ${rideSheet()}
+    ${famSettingsSheet()}`;
+  return { html, handlers: familyHandlers() };
+}
+
+// 아이 추가
+function kidAddSheet() {
+  const f = state.ui.kidAdd;
+  if (!f) return '';
+  return `<div class="sheet-back" data-act="kidAddClose"></div>
+    <div class="sheet" role="dialog" aria-label="아이 추가">
+      <h2 style="font-size:18px">아이 추가</h2>
+      <div class="field"><label for="kid-name">이름 (앱에서 부를 이름)</label><input id="kid-name" class="inp" maxlength="20" value="${esc(f.name || '')}" placeholder="예: 정연"></div>
+      <div class="field"><label>이모티콘</label><div class="emoji-pick">${EMOJIS.map((e) => `<button class="${f.emoji === e ? 'on' : ''}" data-act="kidEmoji" data-arg="${e}">${e}</button>`).join('')}</div></div>
+      <div class="field"><label>색</label><div class="color-pick">${KID_COLORS.map((c) => `<button class="${f.color === c ? 'on' : ''}" style="background:${c}" data-act="kidColor" data-arg="${c}" aria-label="색 ${c}"></button>`).join('')}</div></div>
+      <button class="btn primary full" data-act="kidAddSave">추가하기</button>
+    </div>`;
+}
+
+// 이동 정하기 (알림을 누르거나 목록을 누르면)
+function rideSheet() {
+  const key = state.ui.ride;
+  if (!key) return '';
+  const [d, kidId, sid, type] = key.split('_');
+  const x = ridesOn(d).find((r) => r.key === key);
+  const kid = kidById(kidId);
+  if (!x) return `<div class="sheet-back" data-act="rideClose"></div><div class="sheet"><p>이 이동 일정을 찾지 못했어요. 일정이 바뀌었을 수 있어요.</p><button class="btn primary full" data-act="rideClose">닫기</button></div>`;
+  const me = state.user.uid;
+  const others = parentsList().filter((m) => m.id !== me);
+  const askedMe = x.status === 'asked' && x.doc.askedTo === me;
+  return `<div class="sheet-back" data-act="rideClose"></div>
+    <div class="sheet" role="dialog" aria-label="이동 정하기">
+      <div class="ride-head" style="--k:${esc(kid.color || '#2563EB')}">
+        <p class="lbl">${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}요일</p>
+        <p class="ride-big">${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'} · ${esc(x.at)}</p>
+        <p>${esc(kid.emoji || '')} ${esc(kid.name)} ${x.type === 'drop' ? '→' : '←'} <b>${esc(x.s.title)}</b></p>
+        ${askedMe ? `<p class="ride-ask">🙏 ${esc(parentName(x.doc.askedBy))}님이 부탁했어요</p>` : ''}
+        ${x.status === 'me' ? `<p class="ride-ask">✓ ${esc(parentName(x.doc.by))}님이 가기로 했어요</p>` : ''}
+        ${x.status === 'declined' ? `<p class="ride-ask">${esc(parentName(x.doc.declinedBy))}님이 못 간대요</p>` : ''}
+      </div>
+      <button class="btn primary full big-btn" data-act="rideMe">내가 갈게</button>
+      ${askedMe ? '<button class="btn soft full" data-act="rideNo">못 가요</button>' : ''}
+      ${!askedMe ? others.map((m) => `<button class="btn soft full" data-act="rideAsk" data-arg="${esc(m.id)}">${esc(m.nick || m.name || '보호자')}에게 부탁할게</button>`).join('') : ''}
+      ${!others.length && !askedMe ? '<p class="lbl">다른 보호자가 아직 연결되지 않았어요. 가족 설정에서 보호자를 초대할 수 있어요.</p>' : ''}
+      <button class="btn ghost full" data-act="rideClose">닫기</button>
+    </div>`;
+}
+
+async function setRide(key, data) {
+  const [d, kid, sid, type] = key.split('_');
+  await setDoc(doc(db, 'families', fid(), 'rides', key), { date: d, kid, sid, type, ...data, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+// 가족 설정: 보호자 별명·기본 담당자·보호자 초대·처음부터 다시
+function famSettingsSheet() {
+  if (!state.ui.famSettings) return '';
+  const me = state.members.find((m) => m.id === state.user.uid) || {};
+  const ps = parentsList();
+  const inv = state.invite && state.invite.role === 'parent' ? state.invite : null;
+  const left = inv ? Math.max(0, Math.ceil((inv.expiresAt - Date.now()) / 60000)) : 0;
+  return `<div class="sheet-back" data-act="famClose"></div>
+    <div class="sheet" role="dialog" aria-label="가족 설정">
+      <div class="row between"><h2 style="font-size:18px">⚙️ 가족 설정</h2><button class="icon-btn" data-act="famClose" aria-label="닫기">✕</button></div>
+      <div class="field"><label for="my-nick">내 호칭 (알림에 보여요)</label>
+        <div class="row"><input id="my-nick" class="inp grow" maxlength="10" value="${esc(me.nick || '')}" placeholder="예: 엄마, 아빠"><button class="btn soft small" data-act="nickSave">저장</button></div></div>
+      <div class="field"><label>픽업·드랍 기본 담당자</label>
+        <div class="mini-seg big">${ps.map((m) => `<button class="${state.family.driver === m.id ? 'on' : ''}" data-act="driverSet" data-arg="${esc(m.id)}">${esc(m.nick || m.name || '보호자')}</button>`).join('')}<button class="${!state.family.driver ? 'on' : ''}" data-act="driverSet" data-arg="">모두</button></div>
+        <p class="lbl">알림은 기본 담당자에게 먼저 가요. 받은 사람이 다른 보호자에게 부탁할 수 있어요.</p></div>
+      <div class="field"><label>보호자 (${ps.length}명)</label>
+        ${ps.map((m) => `<p class="lbl">• ${esc(m.nick || m.name || '보호자')}${m.id === state.user.uid ? ' (나)' : ''}</p>`).join('')}
+        ${inv && left > 0 ? `<div class="code-box"><p class="lbl">다른 보호자가 앱에서 구글 로그인 후 이 숫자를 넣어요</p><div class="code">${esc(inv.code)}</div><p class="lbl">${left}분 동안 쓸 수 있어요</p></div>`
+          : '<button class="btn soft full" data-act="newCode" data-arg="parent">다른 보호자 초대 코드 만들기</button>'}</div>
+      <hr>
+      <button class="btn ghost full danger" data-act="resetOpen">처음부터 다시 시작하기</button>
+      ${state.ui.resetAsk ? `<div class="warn-box">⚠️ 모든 아이, 일정, 교재, 포인트, 보상, 숙제·채점, 정답지, 가족 일정, <b>아이 폰 연결과 알림 기기</b>까지 모두 지워요. <b>되돌릴 수 없어요.</b> 다른 보호자 계정 연결은 남아요.
+        <button class="btn primary full" style="background:#DC2626;margin-top:8px" data-act="resetGo">네, 모두 지울게요</button>
+        <button class="btn ghost full" data-act="resetCancel">취소</button></div>` : ''}
+      ${state.ui.resetBusy ? `<p class="grade-row"><span class="spin dark"></span> 지우는 중… ${esc(state.ui.resetBusy)}</p>` : ''}
+    </div>`;
+}
+
+// 모든 데이터 지우기 (부모님이 직접 눌러야만)
+const KID_COLS = ['schedules', 'tasks', 'completions', 'books', 'ledger', 'menu', 'wishes', 'goals', 'checks', 'grades', 'keys', 'arrivals', 'kmeta'];
+const OLD_COLS = ['schedules', 'tasks', 'completions', 'books', 'ledger', 'menu', 'wishes', 'goals', 'checks', 'grades', 'keys', 'arrivals', 'meta', 'events', 'notify', 'devices', 'rides'];
+function docsOf(path) {
+  return new Promise((resolve) => { const un = onSnapshot(collection(db, ...path), (qs) => { un(); resolve(qs.docs); }, () => resolve([])); });
+}
+async function wipeCol(path) {
+  const ds = await docsOf(path);
+  for (const d of ds) {
+    if (path[path.length - 1] === 'checks') for (let i = 0; i < 10; i++) await deleteDoc(doc(db, ...path, d.id, 'pages', 'p' + i)).catch(() => {});
+    await deleteDoc(d.ref).catch(() => {});
+  }
+}
+async function resetAll() {
+  const f = fid(); const me = state.user.uid;
+  const step = (t) => { state.ui.resetBusy = t; rerender(); };
+  const kids = await docsOf(['families', f, 'kids']);
+  for (const k of kids) {
+    step(`${k.data().name || '아이'} 기록`);
+    for (const c of KID_COLS) await wipeCol(['families', f, 'kids', k.id, c]);
+    await deleteDoc(k.ref).catch(() => {});
+  }
+  step('예전 기록');
+  for (const c of OLD_COLS) await wipeCol(['families', f, c]);
+  step('아이 폰 연결');
+  const mem = await docsOf(['families', f, 'members']);
+  for (const m of mem) if (m.data().role === 'child') await deleteDoc(m.ref).catch(() => {});
+  await saveFamilyFields({ childName: null, grade: null, capOk: null }).catch(() => {});
+  state.ui.resetBusy = null; state.ui.resetAsk = false; state.ui.famSettings = false;
+  selectKid(null);
+  toast('모두 지웠어요. 처음부터 시작해요!');
+  state.ui.kidAdd = { name: '', emoji: EMOJIS[0], color: KID_COLORS[0] };
+  rerender();
+}
+
+export function familyHandlers() {
+  const ui = state.ui;
+  return {
+    pickKid: (el) => { ui.tab = 'today'; selectKid(el.dataset.arg); window.scrollTo(0, 0); },
+    kidAddOpen: () => { ui.kidAdd = { name: '', emoji: EMOJIS[state.kids.length % EMOJIS.length], color: KID_COLORS[state.kids.length % KID_COLORS.length] }; rerender(); },
+    kidAddClose: () => { ui.kidAdd = null; rerender(); },
+    kidEmoji: (el) => { ui.kidAdd.name = document.getElementById('kid-name').value; ui.kidAdd.emoji = el.dataset.arg; rerender(); },
+    kidColor: (el) => { ui.kidAdd.name = document.getElementById('kid-name').value; ui.kidAdd.color = el.dataset.arg; rerender(); },
+    kidAddSave: async (el) => {
+      const name = document.getElementById('kid-name').value.trim();
+      if (!name) { toast('이름을 적어 주세요'); return; }
+      el.disabled = true;
+      try { await addKid({ name, emoji: ui.kidAdd.emoji, color: ui.kidAdd.color }); ui.kidAdd = null; toast(`${name}를 추가했어요`); }
+      catch (e) { console.error(e); el.disabled = false; toast('추가하지 못했어요'); }
+      rerender();
+    },
+    rideDay: (el) => { ui.rideDay = el.dataset.arg; rerender(); },
+    rideOpen: (el) => { ui.ride = el.dataset.arg; rerender(); },
+    rideClose: () => { ui.ride = null; rerender(); },
+    rideMe: async () => {
+      const key = ui.ride; const x = ridesOn(key.split('_')[0]).find((r) => r.key === key);
+      try {
+        await setRide(key, { status: 'me', by: state.user.uid });
+        if (x && x.doc.askedBy && x.doc.askedBy !== state.user.uid) await notifyUid(x.doc.askedBy, `✓ ${parentName(state.user.uid)}가 가요`, `${x.kid.name} ${x.s.title} ${x.type === 'drop' ? '데려다주기' : '데리러 가기'} (${x.at})`, { ride: key });
+        ui.ride = null; toast('내가 가기로 했어요');
+      } catch (e) { console.error(e); toast('저장하지 못했어요'); }
+      rerender();
+    },
+    rideAsk: async (el) => {
+      const key = ui.ride; const to = el.dataset.arg; const x = ridesOn(key.split('_')[0]).find((r) => r.key === key);
+      try {
+        await setRide(key, { status: 'asked', askedBy: state.user.uid, askedTo: to, by: null });
+        await notifyUid(to, `🙏 ${parentName(state.user.uid)}가 부탁했어요`, `${x.kid.emoji || ''} ${x.kid.name} ${x.s.title} ${x.type === 'drop' ? '데려다주기' : '데리러 가기'} (${x.at})`, { ride: key });
+        ui.ride = null; toast(`${parentName(to)}에게 부탁했어요`);
+      } catch (e) { console.error(e); toast('보내지 못했어요'); }
+      rerender();
+    },
+    rideNo: async () => {
+      const key = ui.ride; const x = ridesOn(key.split('_')[0]).find((r) => r.key === key);
+      try {
+        await setRide(key, { status: 'declined', declinedBy: state.user.uid });
+        if (x && x.doc.askedBy) await notifyUid(x.doc.askedBy, `😥 ${parentName(state.user.uid)}가 못 간대요`, `${x.kid.name} ${x.s.title} ${x.type === 'drop' ? '데려다주기' : '데리러 가기'} (${x.at})`, { ride: key });
+        ui.ride = null; toast('못 간다고 알렸어요');
+      } catch (e) { console.error(e); toast('저장하지 못했어요'); }
+      rerender();
+    },
+    famSettings: () => { ui.famSettings = true; rerender(); },
+    famClose: () => { if (!ui.resetBusy) { ui.famSettings = false; ui.resetAsk = false; rerender(); } },
+    nickSave: async () => {
+      const v = document.getElementById('my-nick').value.trim();
+      try { await setDoc(doc(db, 'families', fid(), 'members', state.user.uid), { nick: v }, { merge: true }); toast('저장했어요'); } catch (e) { toast('저장하지 못했어요'); }
+    },
+    driverSet: async (el) => { try { await saveFamilyFields({ driver: el.dataset.arg || null }); } catch (e) { toast('저장하지 못했어요'); } },
+    resetOpen: () => { ui.resetAsk = true; rerender(); },
+    resetCancel: () => { ui.resetAsk = false; rerender(); },
+    resetGo: async (el) => { el.disabled = true; try { await resetAll(); } catch (e) { console.error(e); toast('지우다가 멈췄어요. 다시 눌러 주세요'); state.ui.resetBusy = null; rerender(); } }
+  };
+}

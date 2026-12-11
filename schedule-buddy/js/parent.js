@@ -1,5 +1,5 @@
 // 부모 화면
-import { state, rerender, saveFamilyFields, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
+import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable, colorOf, strongOf } from './timetable.js';
@@ -25,7 +25,6 @@ const STATUS = {
 
 export function parentView(ctx) {
   const ui = state.ui;
-  const f = state.family || {};
   let body = '';
   if (ui.form) body = scheduleForm(ctx);
   else if (ui.bookForm) body = bookForm(ctx);
@@ -39,7 +38,8 @@ export function parentView(ctx) {
   const showTabs = !ui.form && !ui.bookForm;
   const now = new Date();
   const html = `
-    ${showTabs ? `<div class="top"><div><p class="lbl">부모용 · ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p><h1>${esc(f.childName)}의 공부</h1></div></div>` : ''}
+    ${showTabs ? `<div class="top kid-top" style="--k:${esc(kidDoc().color || '#2563EB')}"><div><p class="lbl">부모용 · ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
+      <button class="kid-chip" data-act="goHome" aria-label="아이 고르는 첫 화면으로">${esc(kidDoc().emoji || '🙂')} <b>${esc(childName())}</b>의 공부 <span class="kid-chip-arrow">⌄</span>${otherKidAlert() ? '<span class="rdot"></span>' : ''}</button></div></div>` : ''}
     <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
     ${bookSheet()}
     ${schedSheet()}
@@ -84,6 +84,8 @@ export function parentView(ctx) {
     ...schedSheetHandlers(),
     ...gradeHandlers(),
     ...memberHandlers(),
+    goHome: () => { state.ui.wentHome = true; state.ui.form = null; state.ui.bookForm = null; selectKid(null); window.scrollTo(0, 0); },
+    goHomeSettings: () => { state.ui.wentHome = true; state.ui.famSettings = true; selectKid(null); },
     ...ttImportHandlers(),
     ...catchupHandlers(),
     ...planFormHandlers(readBookForm),
@@ -256,6 +258,18 @@ function scheduleForm() {
         <button class="toggle ${fm.askArrival ? 'on' : ''}" data-act="formArrive" aria-pressed="${!!fm.askArrival}">${fm.askArrival ? '켜짐' : '꺼짐'}</button></div>` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>완료할 때 카메라로 숙제 확인 ${premiumBadge}<br><span class="lbl">숙제처럼 확인이 필요한 일정에 켜주세요</span></span>
         ${isPremium() ? `<button class="toggle ${fm.camCheck ? 'on' : ''}" data-act="formCam" aria-pressed="${!!fm.camCheck}">${fm.camCheck ? '켜짐' : '꺼짐'}</button>` : '<button class="toggle locked" data-act="upsellOpen">🔒</button>'}</div>` : ''}
+      ${(() => { const r = fm.ride || {}; const mode = r.drop && r.pick ? 'both' : r.drop ? 'drop' : r.pick ? 'pick' : 'none'; const ps = state.members.filter((m) => m.role === 'parent'); return `
+      <div class="field ride-field"><label>부모님 이동 (픽업·드랍)</label>
+        <div class="mini-seg big">${[['none', '없음'], ['drop', '데려다주기'], ['pick', '데리러 가기'], ['both', '둘 다']].map(([k, l]) => `<button class="${mode === k ? 'on' : ''}" data-act="formRide" data-arg="${k}">${l}</button>`).join('')}</div>
+        ${mode !== 'none' ? `
+          <div class="row wrap ride-opts">
+            <span class="lbl">담당</span>
+            <div class="mini-seg">${[['', '기본 담당자'], ...ps.map((m) => [m.id, m.nick || m.name || '보호자'])].map(([k, l]) => `<button class="${(r.who || '') === k ? 'on' : ''}" data-act="formRideWho" data-arg="${esc(k)}">${esc(l)}</button>`).join('')}</div>
+          </div>
+          <div class="row wrap ride-opts"><span class="lbl">알림</span>
+            <div class="mini-seg">${[5, 10, 15, 20, 30].map((m) => `<button class="${Number(r.lead ?? 10) === m ? 'on' : ''}" data-act="formRideLead" data-arg="${m}">${m}분 전</button>`).join('')}</div></div>
+          <p class="lbl">데려다주기는 시작 시간, 데리러 가기는 끝나는 시간 기준으로 담당자 폰에 알림이 가요. 받은 사람이 다른 보호자에게 부탁할 수 있어요.</p>` : ''}
+      </div>`; })()}
       <div class="row between"><span>${fm.type === 'leisure' ? '끝나기 10분 전·끝날 때 아이 폰 알림 (소리)' : '시작 10분 전·시작할 때 아이 폰 알림'}</span>
         <button class="toggle ${fm.alarm !== false ? 'on' : ''}" data-act="formAlarm" aria-pressed="${fm.alarm !== false}">${fm.alarm !== false ? '켜짐' : '꺼짐'}</button></div>
       <p class="err" id="f-err" hidden></p>
@@ -283,6 +297,9 @@ function formHandlers() {
     formType: (el) => { const fm = readForm(); fm.type = el.dataset.arg; rerender(); },
     formCam: () => { const fm = readForm(); fm.camCheck = !fm.camCheck; rerender(); },
     formArrive: () => { const fm = readForm(); fm.askArrival = !fm.askArrival; rerender(); },
+    formRide: (el) => { const fm = readForm(); const k = el.dataset.arg; const r = fm.ride || { who: '', lead: 10 }; fm.ride = { ...r, drop: k === 'drop' || k === 'both', pick: k === 'pick' || k === 'both' }; rerender(); },
+    formRideWho: (el) => { const fm = readForm(); fm.ride = { ...(fm.ride || {}), who: el.dataset.arg }; rerender(); },
+    formRideLead: (el) => { const fm = readForm(); fm.ride = { ...(fm.ride || {}), lead: Number(el.dataset.arg) }; rerender(); },
     formMic: (el) => {
       const fm = readForm();
       if (rec) { rec.stop(); return; }
@@ -401,15 +418,22 @@ function bookForm() {
     ${bf._tight ? `<div class="card fit-ask" role="alert">
       <h2>이 목표는 조금 빠듯할 수 있어요</h2>
       <p>${bf._tight.cap.from === 'past'
-        ? `${esc(state.family?.childName || '아이')}는 지난 4주 동안 공부하는 날 하루 평균 <b>${Math.round(bf._tight.cap.pp.perDay * 10) / 10}차시</b>를 했어요.`
+        ? `${esc(childName())}는 지난 4주 동안 공부하는 날 하루 평균 <b>${Math.round(bf._tight.cap.pp.perDay * 10) / 10}차시</b>를 했어요.`
         : bf._tight.cap.from === 'parent' ? `전에 하루 <b>${bf._tight.cap.value}차시</b>까지는 적당하다고 알려주셨어요.`
-        : `${state.family?.grade ? `${Number(state.family.grade) > 6 ? '중학 ' + (state.family.grade - 6) : '초등 ' + state.family.grade}학년 아이가` : '아이가'} 한 번 공부 시간에 하기 좋은 분량은 하루 <b>${bf._tight.cap.value}차시</b> 정도예요.`}
+        : `${kidDoc().grade ? `${Number(kidDoc().grade) > 6 ? '중학 ' + (kidDoc().grade - 6) : '초등 ' + kidDoc().grade}학년 아이가` : '아이가'} 한 번 공부 시간에 하기 좋은 분량은 하루 <b>${bf._tight.cap.value}차시</b> 정도예요.`}
         ${fmtMD(bf.due)}까지 끝내려면 하루 평균 <b>${bf._tight.need}차시</b>가 필요해요.</p>
       <p class="lbl">우리 아이에게는 어떤가요?</p>
       <button class="share-opt" data-act="tightFix" data-arg="fine"><b>😊 우리 아이에겐 적당해요</b><span>이대로 저장하고, 앞으로 이 정도 분량은 적당하다고 기억해요</span></button>
       <button class="share-opt" data-act="tightFix" data-arg="easy"><b>😎 오히려 여유 있어요</b><span>이대로 저장하고, 앞으로 이보다 조금 더 해도 된다고 기억해요</span></button>
       <button class="share-opt" data-act="tightFix" data-arg="keep"><b>💪 빠듯하지만 목표를 지켜볼래요</b><span>이대로 저장해요. 진행하면서 늦어지면 다시 알려줘요</span></button>
       ${bf._tight.suggest ? `<button class="share-opt" data-act="tightFix" data-arg="due"><b>🐢 여유 있게 바꿀래요</b><span>끝나는 날을 ${fmtMD(bf._tight.suggest)}로 바꿔서 저장해요</span></button>` : ''}
+    </div>` : ''}
+    ${bf._sib ? `<div class="card fit-ask" role="alert">
+      <h2>📚 예전에 ${esc(bf._sib.kidName)}가 했던 ${esc(bf._sib.bookName)}이네요</h2>
+      <p>그때 등록한 정답지(정답 ${bf._sib.count}개)를 불러올까요?</p>
+      <p class="lbl">⚠️ 개정판이면 문제 번호나 형식이 바뀌었을 수 있어요. 불러오면 채점 결과에 "형제 정답지"라고 표시돼요.</p>
+      <button class="btn primary full" data-act="sibKey" data-arg="yes">불러오기</button>
+      <button class="btn soft full" data-act="sibKey" data-arg="no">새로 올릴게요</button>
     </div>` : ''}
     <button class="btn primary full big-btn" data-act="bookSave">저장</button>
     ${editing ? '<button class="btn ghost full" data-act="bookDelete">이 교재 지우기</button>' : ''}`;
@@ -425,6 +449,7 @@ function readBookForm() {
 function bookHandlers() {
   const handlers = {
     bookCancel: () => { state.ui.bookForm = null; rerender(); },
+    sibKey: (el) => { const bf = readBookForm(); bf._sibUse = el.dataset.arg === 'yes'; if (!bf._sibUse) bf._sib = null; else bf._sib = { ...bf._sib }; handlers.bookSave(); },
     tightFix: (el) => {
       const bf = readBookForm(); const t = bf._tight; if (!t) return;
       if (el.dataset.arg === 'due' && t.suggest) { bf.due = t.suggest; const di = document.getElementById('b-due'); if (di) di.value = t.suggest; }
@@ -432,12 +457,12 @@ function bookHandlers() {
       if (k !== 'due') bf.plan.pace = 'tight'; // 목표일에 맞추기
       if (k === 'fine' || k === 'easy') {
         const ok = Math.round(t.need * (k === 'easy' ? 1.25 : 1) * 10) / 10;
-        if (ok > (Number(state.family?.capOk) || 0)) saveFamilyFields({ capOk: ok }).catch(() => {});
+        if (ok > (Number(kidDoc().capOk) || 0)) saveKidFields(state.kid, { capOk: ok }).catch(() => {});
       }
       bf._tightOk = true; bf._tight = null;
       handlers.bookSave();
     },
-    kidGrade: async (el) => { try { await saveFamilyFields({ grade: Number(el.value) || null }); toast('학년을 저장했어요'); } catch (e) { toast('저장하지 못했어요'); } },
+    kidGrade: async (el) => { try { await saveKidFields(state.kid, { grade: Number(el.value) || null }); toast('학년을 저장했어요'); } catch (e) { toast('저장하지 못했어요'); } },
     bookSave: async () => {
       const bf = readBookForm();
       const data = { name: bf.name || '', total: bf.total, done: bf.done, due: bf.due };
@@ -474,7 +499,22 @@ function bookHandlers() {
         }
         bf._tight = null;
       }
-      try { const bid = await saveBook(data, bf.id); state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? (packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}차시)` : '저장했어요. 메인 스케줄에 차시를 넣었어요') : '저장했어요'); rerender(); }
+      // 새 교재면 형제가 예전에 쓴 같은 교재의 정답지가 있는지 먼저 물어봐요
+      if (!bf.id && !bf._sibAsked && state.kids.length > 1) {
+        const norm = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
+        for (const k of state.kids.filter((x) => x.id !== state.kid)) {
+          const [books, keys] = await Promise.all([readKidCol(k.id, 'books'), readKidCol(k.id, 'keys')]);
+          const hit = books.find((x) => norm(x.name) === norm(data.name) && keys.some((y) => y.id === x.id));
+          if (hit) {
+            const key = keys.find((y) => y.id === hit.id);
+            bf._sib = { kidId: k.id, kidName: k.name, bookName: hit.name, bookId: hit.id, key, count: Object.values(key.answers || {}).reduce((n, m) => n + Object.keys(m).length, 0) };
+            bf._sibAsked = true; rerender(); setTimeout(() => document.querySelector('.fit-ask')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80); return;
+          }
+        }
+        bf._sibAsked = true;
+      }
+      try { const bid = await saveBook(data, bf.id);
+        if (bid && bf._sib && bf._sibUse) { const { id: _x, ...kd } = bf._sib.key; await setKidDoc(state.kid, 'keys', bid, { ...kd, from: bf._sib.kidName }); toast(`${bf._sib.kidName}의 정답지를 불러왔어요`); } state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? (packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}차시)` : '저장했어요. 메인 스케줄에 차시를 넣었어요') : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },
     bookDelete: async () => {
@@ -500,40 +540,51 @@ function parentPushCard() {
 }
 
 function moreTab(ctx) {
-  const kids = state.members.filter((m) => m.role === 'child');
+  const kids = state.members.filter((m) => m.role === 'child' && (m.kidId === state.kid || (!m.kidId && state.kids.length === 1)));
   const parents = state.members.filter((m) => m.role === 'parent');
-  const inv = state.invite;
+  const inv = state.invite && state.invite.role !== 'parent' && state.invite.kidId === state.kid ? state.invite : null;
   const invLeft = inv ? Math.max(0, Math.ceil((inv.expiresAt - Date.now()) / 60000)) : 0;
   return `
     ${parentPushCard()}
     <div class="card">
-      <div class="row between"><h2>${esc(state.family?.childName || '아이')} 학년</h2>
+      <div class="row between"><h2>${esc(childName())} 학년</h2>
         <select id="kid-grade" class="inp" style="width:auto;height:42px" aria-label="학년" data-change="kidGrade">
-          <option value="">선택</option>${[1, 2, 3, 4, 5, 6].map((g) => `<option value="${g}" ${Number(state.family?.grade) === g ? 'selected' : ''}>초등 ${g}학년</option>`).join('')}${[7, 8, 9].map((g) => `<option value="${g}" ${Number(state.family?.grade) === g ? 'selected' : ''}>중학 ${g - 6}학년</option>`).join('')}
+          <option value="">선택</option>${[1, 2, 3, 4, 5, 6].map((g) => `<option value="${g}" ${Number(kidDoc().grade) === g ? 'selected' : ''}>초등 ${g}학년</option>`).join('')}${[7, 8, 9].map((g) => `<option value="${g}" ${Number(kidDoc().grade) === g ? 'selected' : ''}>중학 ${g - 6}학년</option>`).join('')}
         </select></div>
       <p class="lbl">교재 계획을 짤 때, 아이 학년과 지금까지 한 속도를 보고 목표가 빠듯한지 알려줘요.</p>
     </div>
     ${planCard()}
     <div class="card">
-      <div class="row between"><h2>아이 기기 연결</h2><span class="chip ${kids.length ? '' : 'gray'}">${kids.length ? kids.length + '대 연결됨' : '아직 없음'}</span></div>
+      <div class="row between"><h2>${esc(childName())} 폰 연결</h2><span class="chip ${kids.length ? '' : 'gray'}">${kids.length ? kids.length + '대 연결됨' : '아직 없음'}</span></div>
       ${inv && invLeft > 0 ? `
         <div class="code-box"><p class="lbl">아이 기기에서 이 숫자를 넣어주세요</p>
           <div class="code" aria-label="연결 코드">${esc(inv.code)}</div>
           <p class="lbl">${invLeft}분 동안 쓸 수 있어요 · 한 번만 쓸 수 있어요</p></div>
-        <button class="btn ghost full small" data-act="newCode">새 코드 만들기</button>`
+        <button class="btn ghost full small" data-act="newCode" data-arg="child">새 코드 만들기</button>`
       : `<p class="lbl">아이 기기에서 먼저 이 앱을 <b>홈 화면에 추가</b>한 다음, 그 아이콘으로 열어 '아이 기기 연결하기'를 누르고 여기서 만든 숫자를 넣어주세요.</p>
-        <button class="btn primary full" data-act="newCode">연결 코드 만들기</button>`}
+        <button class="btn primary full" data-act="newCode" data-arg="child">${esc(childName())} 폰 연결 코드 만들기</button>`}
       ${kids.map((m) => `
         <div class="list-item"><div class="grow"><p class="big">${esc(m.device || '아이 기기')}</p>
           <p class="lbl">${m.joinedAt && m.joinedAt.toDate ? '연결: ' + fmtMD(m.joinedAt.toDate()) + ' ' + m.joinedAt.toDate().toTimeString().slice(0, 5) : '방금 연결됨'}</p></div>
           <button class="btn ghost small" data-act="removeMember" data-arg="${esc(m.id)}">연결 끊기</button></div>`).join('')}
     </div>
     <div class="card">
-      <h2>함께 보는 부모</h2>
-      ${parents.map((m) => `<div class="list-item"><div class="grow"><p class="big">${esc(m.name || '부모')}</p><p class="lbl">${esc(m.device || '')}</p></div>
+      <h2>함께 보는 보호자</h2>
+      ${parents.map((m) => `<div class="list-item"><div class="grow"><p class="big">${esc(m.nick || m.name || '보호자')}</p><p class="lbl">${esc(m.device || '')}</p></div>
         ${m.id === state.user.uid ? '<span class="chip gray">나</span>' : ''}</div>`).join('')}
-      <p class="lbl">엄마·아빠가 함께 쓰는 기능은 곧 추가돼요.</p>
+      <button class="btn soft full" data-act="goHomeSettings">가족 설정 (보호자 초대·픽업 담당·처음부터 다시)</button>
     </div>
     ${!isStandalone() ? '<div class="card"><h2>홈 화면에 추가하기</h2><p class="lbl">아이폰: Safari 아래쪽 공유 버튼 → "홈 화면에 추가". 안드로이드: 크롬 메뉴(⋮) → "홈 화면에 추가".</p></div>' : ''}
     <button class="link-btn" data-act="logout">로그아웃</button>`;
+}
+
+// 다른 아이에게 확인할 것이 있으면 이름 옆에 작은 점
+function otherKidAlert() {
+  const sum = state.sum || {};
+  return state.kids.some((k) => {
+    if (k.id === state.kid) return false;
+    const S = sum[k.id]; if (!S) return false;
+    const today = ymd();
+    return (S.requested || 0) + (S.wishes || 0) + S.comps.filter((c) => c.date === today && c.status === 'done').length + S.tasks.filter((t) => t.date === today && t.status === 'done').length > 0;
+  });
 }

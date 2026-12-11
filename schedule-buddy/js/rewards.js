@@ -1,8 +1,7 @@
 // 부모용 보상 탭: 포인트, 지급할 보상, 위시리스트, 메뉴판, 조건 보상
 import {
   state, rerender, points, saveMenu, deleteMenu, markPaid, cancelRedeem, decideWish, deleteWish,
-  saveGoal, setGoalStatus, deleteGoal, goalProgress, goalCond, bonusPoints
-} from './store.js';
+  saveGoal, setGoalStatus, deleteGoal, goalProgress, goalCond, bonusPoints, childName } from './store.js';
 import { esc, toast, fmtMD } from './util.js';
 
 const TEMPLATES = [['게임 30분', 50], ['좋아하는 간식', 100], ['용돈 5,000원', 500], ['보드게임 카페', 800], ['놀이공원 가기', 2000]];
@@ -19,7 +18,7 @@ export function rewardsTab() {
 
   return `
     <div class="card row between" style="flex-direction:row">
-      <div><p class="lbl">${esc(state.family?.childName || '아이')} 포인트</p><p class="num">${p.balance.toLocaleString()}점</p></div>
+      <div><p class="lbl">${esc(childName())} 포인트</p><p class="num">${p.balance.toLocaleString()}점</p></div>
       <div style="text-align:right"><p class="lbl">확인 대기 +${p.pending}점</p>
         <button class="btn soft small" data-act="bonusOpen" style="margin-top:6px">칭찬 포인트 주기</button></div>
     </div>
