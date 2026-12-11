@@ -22,17 +22,19 @@ export function sessionsOf(b) {
     const n = Math.max(1, Math.ceil(pages / pps));
     for (let k = 0; k < n; k++) {
       const a = from + Math.floor((pages * k) / n), z = from + Math.floor((pages * (k + 1)) / n) - 1;
-      out.push({ unit: unitIdx, title: `${label}${label ? ' ' : ''}${a}~${z}쪽`, page: z });
+      const pg = a === z ? `${a}쪽` : `${a}~${z}쪽`;
+      out.push({ unit: unitIdx, title: `${label}${label ? ' ' : ''}${pg}`, short: pg, cell: pg, pa: a, pz: z, page: z });
     }
   };
   if (!units.length) { chunk('', Math.max(1, (b.startDone || 0) + 1), b.total, -1); return out; }
   units.forEach((u, ui) => {
     const end = ui < units.length - 1 ? Math.max(u.start, units[ui + 1].start - 1) : b.total;
+    const un = (String(u.name).match(/^\s*(\d+)/) || [])[1] || String(ui + 1); // 단원 번호
     const lessons = (u.lessons || []).filter(Boolean);
     if (lessons.length) {
-      lessons.forEach((l, li) => out.push({ unit: ui, title: `${ui + 1}-${li + 1} ${l}`, page: Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 }));
+      lessons.forEach((l, li) => out.push({ unit: ui, un, li: li + 1, title: `${un}-${li + 1} ${l}`, short: `${un}-${li + 1}`, cell: `${un}-${li + 1}`, page: Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 }));
     } else chunk(u.name, u.start, end, ui);
-    extras.forEach((x) => out.push({ unit: ui, title: `${u.name} · ${x}`, page: end, extra: true }));
+    extras.forEach((x) => out.push({ unit: ui, un, title: `${u.name} · ${x}`, short: `${un}단원 ${x}`, cell: x, page: end, extra: true }));
   });
   return out;
 }
@@ -87,7 +89,18 @@ export function computeAssign(b, fit) {
   }
   return map;
 }
-const joinS = (list) => (list.length === 1 ? list[0] : { unit: list[0].unit, page: list[list.length - 1].page, title: list.map((x) => x.title).join(' + '), multi: list.length });
+// 여러 차시를 하루에 할 때 짧게: "1-3~1-4", "40~51쪽", 아니면 "1-7, 1단원 복습"
+function joinShort(list, key) {
+  const parts = [];
+  list.forEach((x) => {
+    const last = parts[parts.length - 1];
+    if (last && x.li && last.li && last.un === x.un && last.liEnd + 1 === x.li) { last.liEnd = x.li; return; }
+    if (last && x.pa && last.pa && last.pzEnd + 1 === x.pa) { last.pzEnd = x.pz; return; }
+    parts.push({ ...x, liEnd: x.li, pzEnd: x.pz });
+  });
+  return parts.map((p) => (p.li && p.liEnd !== p.li ? `${p.un}-${p.li}~${p.un}-${p.liEnd}` : p.pa && p.pzEnd !== p.pz ? `${p.pa}~${p.pzEnd}쪽` : p[key])).join(', ');
+}
+export const joinS = (list) => (list.length === 1 ? list[0] : { unit: list[0].unit, page: list[list.length - 1].page, title: list.map((x) => x.title).join(' + '), short: joinShort(list, 'short'), cell: joinShort(list, new Set(list.map((x) => x.unit)).size > 1 ? 'short' : 'cell'), multi: list.length });
 
 export function assignments(b) {
   const today = ymd();
@@ -130,14 +143,14 @@ export function bookItems(date) {
     const comp = state.comps[key];
     const pts = b.plan.points ?? 30;
     if (comp) {
-      out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${comp.sessionTitle || ''}`, start: comp.start || '', end: comp.end || '', note: '',
+      out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${comp.sessionTitle || ''}`, full: comp.sessionFull || '', start: comp.start || '', end: comp.end || '', note: '',
         leisure: false, points: pts, cam: !!b.plan.camCheck && isPremium(), status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n || 1, page: comp.page, any: !comp.start });
       continue;
     }
     if (date < today) continue;
     const a = assignments(b)[date];
     if (!a) continue;
-    out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${a.session.title}`, sessionTitle: a.session.title, start: a.start, end: a.end, note: a.n > 1 ? `오늘 분량 ${a.n}차시` : '',
+    out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${a.session.short || a.session.title}`, sessionTitle: a.session.short || a.session.title, full: a.session.title, start: a.start, end: a.end, note: a.n > 1 ? `오늘 분량 ${a.n}차시` : '',
       leisure: false, points: pts, cam: !!b.plan.camCheck && isPremium(), status: 'todo', sessionIdx: a.idx, n: a.n || 1, page: a.session.page, any: !a.start });
   }
   return out;

@@ -406,3 +406,4 @@ button.tt-b { cursor: pointer; }
 .tt-info-time { margin: 6px 0 0; font-size: 20px; font-weight: 700; color: #374151; }
 .tt-info-days { margin: 6px 0 0; font-size: 15px; color: #4B5563; }
 .tt-info-note { margin: 0; font-size: 16px; line-height: 1.5; }
+.tt-info-full { margin: 6px 0 0; font-size: 14px; color: #4B5563; white-space: pre-line; line-height: 1.5; }

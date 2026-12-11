@@ -1,6 +1,6 @@
 // 주간 계획표(시간표 모양)와 교재 일일 스케줄표
 import { state, itemsFor, rerender } from './store.js';
-import { hasPlan, sessionsOf, assignments } from './bookplan.js';
+import { hasPlan, sessionsOf, assignments, joinS } from './bookplan.js';
 import { esc, DAYS, ymd, addDays, parseYmd, fmtMD, toMin } from './util.js';
 
 const PAL = ['#FCE4D6', '#E2D3F2', '#DDEBF7', '#FFF2CC', '#E2EFDA', '#F8CBAD', '#D9E1F2', '#FBE5D6', '#EADCF8', '#DEEAF6'];
@@ -54,7 +54,7 @@ export function timetableGrid(editable, big = false) {
     x.used = true;
     blocks.push({ x, k, span, dates });
   }));
-  const info = blocks.map((b) => ({ title: b.x.i.title, start: b.x.i.start, end: b.x.i.end || '', note: b.x.i.note || '', leisure: !!b.x.i.leisure,
+  const info = blocks.map((b) => ({ title: b.x.i.title, full: b.x.i.full || '', start: b.x.i.start, end: b.x.i.end || '', note: b.x.i.note || '', leisure: !!b.x.i.leisure,
     color: colorOf(b.x.i), dates: b.dates.map((o) => ({ d: o.d, id: o.i.id, kind: o.i.kind, status: o.i.status })) }));
   state.ui._tt = info;
   const blockHtml = blocks.map((b, bi) => {
@@ -113,6 +113,7 @@ export function ttInfoSheet(editable) {
     <div class="sheet tt-info" role="dialog" aria-label="일정 자세히">
       <div class="tt-info-top" style="background:${x.color}">
         <p class="tt-info-title">${esc(x.title)}</p>
+        ${x.full && !x.title.endsWith(x.full) ? `<p class="tt-info-full">${esc(x.full.replace(/ \+ /g, '\n'))}</p>` : ''}
         <p class="tt-info-time">${esc(x.start)}${x.end ? ' ~ ' + esc(x.end) : ''}</p>
         <p class="tt-info-days">${x.dates.map((o) => `${DAYNAME[parseYmd(o.d).getDay()]}(${parseYmd(o.d).getDate()}일)`).join(' · ')}</p>
       </div>
@@ -139,11 +140,12 @@ export function bookTableRows(b) {
   const rows = [];
   Object.entries(state.comps).forEach(([k, c]) => {
     if (!k.endsWith('_bk_' + b.id)) return;
-    const s = sessions[c.sessionIdx] || {};
-    rows.push({ date: c.date || k.slice(0, 10), unit: s.unit ?? -1, todo: shortTitle({ ...s, title: c.sessionTitle || s.title || '' }, { ...b, units }), done: c.status });
+    const list = sessions.slice(c.sessionIdx, c.sessionIdx + (c.n || 1));
+    const s = list.length ? joinS(list) : {};
+    rows.push({ date: c.date || k.slice(0, 10), unit: s.unit ?? -1, todo: s.cell || c.sessionTitle || '', full: s.title || '', done: c.status, n: c.n });
   });
   const a = assignments(b);
-  Object.entries(a).forEach(([d, x]) => { if (!rows.some((r) => r.date === d)) rows.push({ date: d, unit: x.session.unit, todo: shortTitle(x.session, { ...b, units }), done: null, n: x.n }); });
+  Object.entries(a).forEach(([d, x]) => { if (!rows.some((r) => r.date === d)) rows.push({ date: d, unit: x.session.unit, todo: x.session.cell || shortTitle(x.session, { ...b, units }), full: x.session.title, done: null, n: x.n }); });
   rows.sort((x, y) => (x.date < y.date ? -1 : 1));
   if (!rows.length) return { rows, units };
   // 쉬는 기간 줄
@@ -185,7 +187,7 @@ export function bookTable() {
           return `<tr class="${isLastOfUnit(i) ? 'unit-end' : ''} ${r.date === ymd() ? 'today' : ''}">
             <td>${md(r.date)}</td><td class="${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''}">${DAYS[wd]}</td>
             ${span[i] > 0 ? `<td class="bt-unit" rowspan="${span[i]}">${esc(u ? u.name : '')}</td>` : ''}
-            <td>${esc(r.todo)}${r.n > 1 ? ` <span class="lbl">(${r.n}차시)</span>` : ''}${end ? ` <b class="bt-end">→ 끝</b>` : ''}</td>
+            <td>${esc(r.todo)}${end ? ` <b class="bt-end">→ 끝</b>` : ''}</td>
             <td class="bt-chk">${r.done === 'approved' ? '✅' : r.done === 'done' ? '☑️' : '☐'}</td></tr>`;
         }).join('')}</tbody></table>
       <p class="lbl">☑️ 완료(부모님 확인 전) · ✅ 확인 완료</p>` : ''}
