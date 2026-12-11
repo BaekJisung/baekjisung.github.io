@@ -288,3 +288,6 @@ h2 .rdot { margin-left: 6px; vertical-align: super; }
 .news p { margin: 0; font-size: 15px; }
 .news .rdot, .news-item .rdot { margin: 0 6px 0 0; vertical-align: middle; }
 .news .btn { align-self: flex-start; }
+.fit-ask { border: 1.5px solid #F59E0B; background: #FFFBEB; gap: 10px; }
+.fit-ask h2 { color: #92400E; font-size: 17px; }
+.fit-ask p { margin: 0; line-height: 1.5; }

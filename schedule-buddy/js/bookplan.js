@@ -57,25 +57,57 @@ export function timeFor(b, d) {
 
 // 오늘부터 앞으로 날짜별로 어떤 차시를 할지 (완료한 수만큼 앞에서부터 빼고)
 const memo = new Map();
-export function assignments(b) {
+// 계산만 하는 버전 (저장 전에 "언제 끝나는지" 미리 볼 때도 써요)
+export function computeAssign(b, fit) {
   const sessions = sessionsOf(b);
   const today = ymd();
-  const sig = JSON.stringify([b.plan, b.over, b.units, b.total, b.sessDone, state.events.map((e) => e.skipDates), today, Object.keys(state.comps).filter((k) => k.includes('_bk_' + b.id)).length]);
-  const c = memo.get(b.id);
-  if (c && c.sig === sig) return c.map;
   const map = {};
   let idx = b.sessDone || 0;
   const evSkip = skipEvents();
-  const todayComp = state.comps[`${today}_bk_${b.id}`];
-  let d = today;
-  if (todayComp) d = addDays(today, 1); // 오늘 것은 이미 했어요
-  for (let guard = 0; idx < sessions.length && guard < 400; guard++, d = addDays(d, 1)) {
+  let d = state.comps[`${today}_bk_${b.id}`] ? addDays(today, 1) : today; // 오늘 것을 이미 했으면 내일부터
+  if (b.plan.startDate && d < b.plan.startDate) d = b.plan.startDate;
+  // 끝날 날짜 안에 다 못 하면, 하루에 2차시 이상 하는 날을 고르게 섞어요
+  if (fit === 'pack' && b.due) {
+    const days = [];
+    for (let x = d, g = 0; x <= b.due && g < 800; x = addDays(x, 1), g++) if (isStudyDay(b, x, evSkip)) days.push(x);
+    const left = sessions.length - idx;
+    if (days.length && left > days.length) {
+      days.forEach((x, i) => {
+        const n = Math.floor(((i + 1) * left) / days.length) - Math.floor((i * left) / days.length);
+        if (n > 0) { map[x] = { idx, n, session: joinS(sessions.slice(idx, idx + n)), ...timeFor(b, x) }; idx += n; }
+      });
+      return map;
+    }
+  }
+  for (let guard = 0; idx < sessions.length && guard < 600; guard++, d = addDays(d, 1)) {
     if (!isStudyDay(b, d, evSkip)) continue;
-    map[d] = { idx, session: sessions[idx], ...timeFor(b, d) };
+    map[d] = { idx, n: 1, session: sessions[idx], ...timeFor(b, d) };
     idx++;
   }
+  return map;
+}
+const joinS = (list) => (list.length === 1 ? list[0] : { unit: list[0].unit, page: list[list.length - 1].page, title: list.map((x) => x.title).join(' + '), multi: list.length });
+
+export function assignments(b) {
+  const today = ymd();
+  const sig = JSON.stringify([b.plan, b.over, b.units, b.total, b.due, b.sessDone, state.events.map((e) => e.skipDates), today, Object.keys(state.comps).filter((k) => k.includes('_bk_' + b.id)).length]);
+  const c = memo.get(b.id);
+  if (c && c.sig === sig) return c.map;
+  const map = computeAssign(b, b.plan.fit);
   memo.set(b.id, { sig, map });
   return map;
+}
+
+// 저장 전에: 하루 1차시씩이면 언제 끝나는지, 공부하는 날이 며칠인지
+export function fitCheck(b) {
+  const one = computeAssign(b, 'none');
+  const dates = Object.keys(one).sort();
+  const end = dates[dates.length - 1] || '';
+  const left = sessionsOf(b).length - (b.sessDone || 0);
+  let days = 0;
+  const evSkip = skipEvents();
+  for (let x = b.plan.startDate && b.plan.startDate > ymd() ? b.plan.startDate : ymd(), g = 0; b.due && x <= b.due && g < 800; x = addDays(x, 1), g++) if (isStudyDay(b, x, evSkip)) days++;
+  return { end, left, days, over: !!(b.due && end && end > b.due) };
 }
 
 export function planSummary(b) {
@@ -97,14 +129,14 @@ export function bookItems(date) {
     const pts = b.plan.points ?? 30;
     if (comp) {
       out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${comp.sessionTitle || ''}`, start: comp.start || '', end: comp.end || '', note: '',
-        leisure: false, points: pts, cam: !!b.plan.camCheck, status: comp.status, sessionIdx: comp.sessionIdx, page: comp.page, any: !comp.start });
+        leisure: false, points: pts * (comp.n || 1), cam: !!b.plan.camCheck, status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n || 1, page: comp.page, any: !comp.start });
       continue;
     }
     if (date < today) continue;
     const a = assignments(b)[date];
     if (!a) continue;
-    out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${a.session.title}`, sessionTitle: a.session.title, start: a.start, end: a.end, note: '',
-      leisure: false, points: pts, cam: !!b.plan.camCheck, status: 'todo', sessionIdx: a.idx, page: a.session.page, any: !a.start });
+    out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${a.session.title}`, sessionTitle: a.session.title, start: a.start, end: a.end, note: a.n > 1 ? `오늘은 ${a.n}차시` : '',
+      leisure: false, points: pts * (a.n || 1), cam: !!b.plan.camCheck, status: 'todo', sessionIdx: a.idx, n: a.n || 1, page: a.session.page, any: !a.start });
   }
   return out;
 }

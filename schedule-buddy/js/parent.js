@@ -5,7 +5,7 @@ import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSum
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { autoPps, DEFAULT_WEEK, sessionsOf } from './bookplan.js';
+import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -370,6 +370,13 @@ function bookForm() {
       ${planFormSection(bf)}
       <p class="err" id="b-err" hidden></p>
     </div>
+    ${bf._fitAsk ? `<div class="card fit-ask" role="alert">
+      <h2>목표일까지 하루 1차시로는 부족해요</h2>
+      <p>할 일이 <b>${bf._fitAsk.left}번</b>인데 ${fmtMD(bf.due)}까지 공부하는 날은 <b>${bf._fitAsk.days}일</b>이에요. 하루 1차시씩 하면 <b>${fmtMD(bf._fitAsk.end)}</b>에 끝나요.</p>
+      <button class="btn primary full" data-act="bfFit" data-arg="pack">하루 2차시 하는 날을 섞어서 ${fmtMD(bf.due)}까지 끝내기</button>
+      <button class="btn soft full" data-act="bfFit" data-arg="extend">하루 1차시씩, ${fmtMD(bf._fitAsk.end)}에 끝내기</button>
+      <p class="lbl">요일을 늘리거나 단원마다 추가 활동을 줄여도 돼요. 고친 다음 다시 저장을 누르세요.</p>
+    </div>` : ''}
     <button class="btn primary full big-btn" data-act="bookSave">저장</button>
     ${editing ? '<button class="btn ghost full" data-act="bookDelete">이 교재 지우기</button>' : ''}`;
 }
@@ -382,8 +389,16 @@ function readBookForm() {
 }
 
 function bookHandlers() {
-  return {
+  const handlers = {
     bookCancel: () => { state.ui.bookForm = null; rerender(); },
+    bfFit: (el) => {
+      const bf = readBookForm(); const ask = bf._fitAsk; if (!ask) return;
+      if (el.dataset.arg === 'pack') bf.plan.fit = 'pack';
+      else { bf.plan.fit = 'none'; bf.due = ask.end; }
+      bf._fitSig = el.dataset.arg === 'pack' ? ask.sig : JSON.stringify([ask.left, ask.days, ask.end]);
+      bf._fitAsk = null;
+      handlers.bookSave();
+    },
     bookSave: async () => {
       const bf = readBookForm();
       const data = { name: bf.name || '', total: bf.total, done: bf.done, due: bf.due };
@@ -407,6 +422,14 @@ function bookHandlers() {
         const ss = sessionsOf({ ...bf, total: Number(data.total), units: data.units, startDone: Number(data.done) });
         data.sessDone = ss.filter((x) => x.page <= Number(data.done)).length;
       }
+      if (bf.plan && bf.plan.on) {
+        const probe = { ...bf, id: bf.id || '_new', total: Number(data.total), done: Number(data.done), units: data.units, due: data.due, plan: { ...bf.plan, fit: 'none' }, sessDone: data.sessDone ?? (orig ? orig.sessDone || 0 : 0), over: orig ? orig.over || {} : {} };
+        const fc = fitCheck(probe);
+        const sig = JSON.stringify([fc.left, fc.days, data.due]);
+        if (fc.over && bf._fitSig !== sig) { bf._fitAsk = { ...fc, sig }; rerender(); setTimeout(() => document.querySelector('.fit-ask')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80); return; }
+        if (!fc.over) bf.plan.fit = 'none';
+        data.plan = bf.plan; data.due = bf.due;
+      }
       try { const bid = await saveBook(data, bf.id); state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? '저장했어요. 메인 스케줄에 차시를 넣었어요' : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },
@@ -416,6 +439,7 @@ function bookHandlers() {
       try { await deleteBook(bf.id); state.ui.bookForm = null; toast('지웠어요'); rerender(); } catch (e) { toast('지우지 못했어요'); }
     }
   };
+  return handlers;
 }
 
 // ---------- 연결·설정 ----------

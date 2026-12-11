@@ -145,10 +145,10 @@ export async function markDone(item, date) {
   if (item.kind === 'book') {
     await setDoc(ref('completions', item.key), {
       date, bookId: item.id, title: item.title, sessionIdx: item.sessionIdx, sessionTitle: item.sessionTitle || item.title.split(' · ').slice(1).join(' · '),
-      start: item.start || '', end: item.end || '', page: item.page || 0, status: 'done', by: state.user.uid, doneAt: serverTimestamp()
+      start: item.start || '', end: item.end || '', page: item.page || 0, n: item.n || 1, status: 'done', by: state.user.uid, doneAt: serverTimestamp()
     });
     const b = state.books.find((x) => x.id === item.id);
-    const upd = { sessDone: increment(1) };
+    const upd = { sessDone: increment(item.n || 1) };
     if (b && item.page && item.page > (b.done || 0)) upd.done = Math.min(b.total, item.page);
     await updateDoc(ref('books', item.id), upd);
   } else if (item.kind === 'schedule') {
@@ -163,7 +163,7 @@ export async function markDone(item, date) {
 export async function undoDone(item) {
   await deleteDoc(ref('checks', item.key)).catch(() => {});
   if (item.points > 0) await deleteDoc(ref('ledger', 'pt_' + item.key)).catch(() => {});
-  if (item.kind === 'book') { await deleteDoc(ref('completions', item.key)); await updateDoc(ref('books', item.id), { sessDone: increment(-1) }); }
+  if (item.kind === 'book') { await deleteDoc(ref('completions', item.key)); await updateDoc(ref('books', item.id), { sessDone: increment(-(item.n || 1)) }); }
   else if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
   else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
 }
