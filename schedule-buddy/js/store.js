@@ -45,7 +45,7 @@ export async function notifyUid(toUid, title, body, extra = {}) {
 export function kidPushOff(kidId) {
   const k = kidId || state.kid; const since = Date.now() - 14 * 86400000;
   const childIds = new Set(state.members.filter((m) => m.role === 'child').map((m) => m.id));
-  return (state.devices || []).filter((d) => d.role === 'child' && childIds.has(d.id) && (d.kid === k || (!d.kid && state.kids.length === 1)) && d.pushState && d.pushState !== 'on' && (d.seenMs || 0) > since);
+  return (state.devices || []).filter((d) => d.role === 'child' && childIds.has(d.id) && (d.kid === k || (!d.kid && state.kids.length === 1)) && d.pushState && d.pushState !== 'on' && d.pushState !== 'need-home' && (d.seenMs || 0) > since);
 }
 export const childName = () => kidDoc().name || '아이';
 

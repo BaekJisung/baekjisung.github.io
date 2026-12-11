@@ -42,6 +42,7 @@ export async function refreshPush() {
 export async function reportPush() {
   try {
     if (!state.profile || state.profile.role !== 'child' || !state.kid) return;
+    if (isIOS() && !isStandalone()) return; // 사파리 창은 앱이 아니라서 남기지 않아요 (홈 화면 앱이 따로 알려요)
     await setDoc(doc(db, 'families', fid(), 'devices', state.user.uid), { role: 'child', kid: state.kid, pushState: pushStatus(), seenMs: Date.now(), device: deviceName() }, { merge: true });
   } catch (e) { console.warn('push report', e); }
 }
