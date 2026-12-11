@@ -1,5 +1,5 @@
 // 숙제 AI 채점: 부모님이 확인할 때 채점하고, 아이에게 무엇을 보낼지 고르기
-import { state, rerender, loadCheckPages, saveGrade, saveKeyPages, clearKey, notifyChild, notifyParent } from './store.js';
+import { state, rerender, loadCheckPages, deleteSharp, saveGrade, saveKeyPages, clearKey, notifyChild, notifyParent } from './store.js';
 import { aiReadHomework, aiReadKey, gradeHomework, fileToB64 } from './ai.js';
 import { esc, toast, fmtMD } from './util.js';
 import { dot } from './badges.js';
@@ -31,6 +31,7 @@ async function runGrade(key, bookId) {
     const items = gradeHomework(hw, state.keys[bid]);
     if (!items.length) throw new Error('사진에서 문제를 찾지 못했어요');
     await saveGrade(key, { date: c.date, title: c.title, bookId: bid, hw, items, share: 'none', redone: false, lowRes: !c.pages });
+    deleteSharp(key); // 채점이 끝났으니 선명한 사진은 지워요
     state.ui.gradeKey = key;
   } catch (e) { console.error(e); toast('채점하지 못했어요: ' + (e.message || e)); }
   busy[key] = false; rerender();
@@ -70,7 +71,7 @@ export function gradeView() {
         ${[['nums', '틀린 번호만 보내기', '정답은 안 보여요. 스스로 다시 풀어요'], ['full', '정답과 풀이까지 보내기', '정답을 보고 고쳐요'], ['none', '보내지 않기', '부모님만 봐요']].map(([k, l, d]) => `
           <button class="share-opt ${g.share === k ? 'on' : ''}" data-act="gradeShare" data-arg="${k}"><b>${l}</b><span>${d}</span></button>`).join('')}
       </div>
-      ${state.checks[key] ? `<button class="btn ghost full" data-act="gradeRun" data-arg="${esc(key)}">사진부터 다시 채점하기</button>` : '<p class="lbl center">확인을 눌러서 숙제 사진은 지워졌고, 채점 결과만 남아 있어요.</p>'}
+      ${state.checks[key] ? `<button class="btn ghost full" data-act="gradeRun" data-arg="${esc(key)}">사진부터 다시 채점하기${state.checks[key].pages ? '' : ' (작은 사진이라 정확도가 낮아요)'}</button>` : '<p class="lbl center">숙제 사진은 7일이 지나 지워졌고, 채점 결과만 남아 있어요.</p>'}
     </div></div>`;
 }
 
