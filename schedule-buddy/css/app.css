@@ -311,7 +311,9 @@ h2 .rdot { margin-left: 6px; vertical-align: super; }
 .tt-times { background: #F3F4F6; border-top: 1px solid #C9CED8; }
 .tt-times div { font-size: 10px; color: #4B5563; text-align: center; border-bottom: 1px solid #E5E7EB; box-sizing: border-box; line-height: 1; padding-top: 2px; }
 .tt.big .tt-times div { font-size: 12px; padding-top: 4px; }
-.tt-col { position: relative; border-left: 1px solid #DDE1E8; border-top: 1px solid #C9CED8; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--h) - 1px), #EEF0F3 calc(var(--h) - 1px), #EEF0F3 var(--h)); }
+.tt-days { grid-column: 2 / span 7; position: relative; display: flex; border-top: 1px solid #C9CED8; }
+.tt-layer { position: absolute; inset: 0; }
+.tt-col { flex: 1; position: relative; border-left: 1px solid #DDE1E8; background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--h) - 1px), #EEF0F3 calc(var(--h) - 1px), #EEF0F3 var(--h)); }
 .tt-col.today { background-color: #F5F8FF; }
 .tt-col.off { background-color: #F3F4F6; }
 .tt-b { position: absolute; border: 0; border-radius: 4px; padding: 2px 3px; overflow: hidden; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; font: inherit; color: #1F2937; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); cursor: default; }
@@ -394,3 +396,13 @@ button.tt-b { cursor: pointer; }
 .ti-replace.on { border-style: solid; }
 .fit-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .fit-btns .btn { flex: 1; min-width: 140px; }
+
+.tt-b.wide .tt-t { font-size: 12px; }
+.tt.big .tt-b.wide .tt-t { font-size: 15px; }
+.tt-info-back { z-index: 69; } .tt-info { z-index: 70; }
+.tt-info { gap: 10px; }
+.tt-info-top { border-radius: 14px; padding: 16px; text-align: center; }
+.tt-info-title { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.3; color: #1F2937; word-break: keep-all; }
+.tt-info-time { margin: 6px 0 0; font-size: 20px; font-weight: 700; color: #374151; }
+.tt-info-days { margin: 6px 0 0; font-size: 15px; color: #4B5563; }
+.tt-info-note { margin: 0; font-size: 16px; line-height: 1.5; }

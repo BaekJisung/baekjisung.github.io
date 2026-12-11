@@ -29,22 +29,44 @@ export function timetableGrid(editable, big = false) {
   const skip = new Set(state.events.flatMap((e) => e.skipDates || []));
   const anyRow = per.some((l) => l.some((i) => !i.start));
 
-  const col = (d, list) => {
+  // 하루씩 칸 배치(겹치면 옆으로 나란히)
+  const lay = per.map((list) => {
     const xs = list.filter((i) => i.start).map((i) => ({ i, s: toMin(i.start), e: i.end ? toMin(i.end) : toMin(i.start) + 30 })).sort((a, b) => a.s - b.s || b.e - a.e);
-    // 겹치면 옆으로 나란히
     const lanesEnd = [];
     xs.forEach((x) => { let l = lanesEnd.findIndex((e) => e <= x.s); if (l < 0) { l = lanesEnd.length; lanesEnd.push(0); } lanesEnd[l] = x.e; x.lane = l; });
     xs.forEach((x) => { x.n = Math.max(...xs.filter((y) => y.s < x.e && x.s < y.e).map((y) => y.lane)) + 1; });
-    return xs.map((x) => {
-      const i = x.i;
-      const top = ((Math.max(x.s, lo) - lo) / 30) * H, h = Math.max(H * 0.9, ((Math.min(x.e, hi) - Math.max(x.s, lo)) / 30) * H - 2);
-      const act = editable && i.status === 'todo' && (i.kind === 'schedule' || i.kind === 'book') ? `data-act="${i.kind === 'book' ? 'bookItem' : 'schedItem'}" data-arg="${esc(i.id)}|${d}"` : '';
-      const done = !i.leisure && i.status !== 'todo';
-      const name = i.kind === 'book' ? i.title.replace(' · ', '\n') : i.title;
-      return `<${act ? 'button' : 'div'} class="tt-b ${done ? 'done' : ''}" ${act} style="top:${top}px;height:${h}px;left:calc(${(x.lane / x.n) * 100}% + 1px);width:calc(${100 / x.n}% - 2px);background:${colorOf(i)}" title="${esc(i.title)} ${esc(i.start)}~${esc(i.end || '')}">
-        <span class="tt-t">${done ? '✓ ' : ''}${esc(name)}</span>${h > H * 1.6 ? `<span class="tt-h">${esc(i.start)}~${esc(i.end || '')}</span>` : ''}</${act ? 'button' : 'div'}>`;
-    }).join('');
-  };
+    return xs;
+  });
+  // 이웃한 날에 같은 이름·같은 시간 칸이 혼자 있으면 하나로 합쳐요
+  const sameKey = (x) => `${keyOf(x.i)}|${x.i.start}|${x.i.end || ''}`;
+  const blocks = [];
+  lay.forEach((xs, k) => xs.forEach((x) => {
+    if (x.used) return;
+    let span = 1;
+    const dates = [{ d: days[k], i: x.i }];
+    if (x.n === 1) {
+      while (k + span < 7) {
+        const y = lay[k + span].find((z) => !z.used && z.n === 1 && sameKey(z) === sameKey(x) && (z.i.status !== 'todo') === (x.i.status !== 'todo'));
+        if (!y) break;
+        y.used = true; dates.push({ d: days[k + span], i: y.i }); span++;
+      }
+    }
+    x.used = true;
+    blocks.push({ x, k, span, dates });
+  }));
+  const info = blocks.map((b) => ({ title: b.x.i.title, start: b.x.i.start, end: b.x.i.end || '', note: b.x.i.note || '', leisure: !!b.x.i.leisure,
+    color: colorOf(b.x.i), dates: b.dates.map((o) => ({ d: o.d, id: o.i.id, kind: o.i.kind, status: o.i.status })) }));
+  state.ui._tt = info;
+  const blockHtml = blocks.map((b, bi) => {
+    const { x, k, span } = b; const i = x.i;
+    const top = ((Math.max(x.s, lo) - lo) / 30) * H, h = Math.max(H * 0.9, ((Math.min(x.e, hi) - Math.max(x.s, lo)) / 30) * H - 2);
+    const done = !i.leisure && i.status !== 'todo';
+    const name = i.kind === 'book' ? i.title.replace(' · ', '\n') : i.title;
+    const left = span > 1 ? (k / 7) * 100 : ((k + x.lane / x.n) / 7) * 100;
+    const width = span > 1 ? (span / 7) * 100 : (1 / x.n / 7) * 100;
+    return `<button class="tt-b ${done ? 'done' : ''} ${span > 1 ? 'wide' : ''}" data-act="ttInfo" data-arg="${bi}" style="top:${top}px;height:${h}px;left:calc(${left}% + 1px);width:calc(${width}% - 2px);background:${colorOf(i)}" aria-label="${esc(i.title)} ${esc(i.start)}부터 ${esc(i.end || '')}까지">
+      <span class="tt-t">${done ? '✓ ' : ''}${esc(name)}</span>${h > H * 1.6 ? `<span class="tt-h">${esc(i.start)}~${esc(i.end || '')}</span>` : ''}</button>`;
+  }).join('');
 
   return `<div class="tt ${big ? 'big' : ''}" style="--h:${H}px">
     <div class="tt-grid">
@@ -52,7 +74,10 @@ export function timetableGrid(editable, big = false) {
       ${days.map((d) => { const wd = parseYmd(d).getDay(); return `<div class="tt-hd ${d === today ? 'today' : ''} ${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''}">${DAYS[wd]}<span>${parseYmd(d).getDate()}</span>${skip.has(d) ? '<em>쉼</em>' : ''}</div>`; }).join('')}
       ${anyRow ? `<div class="tt-time any">시간<br>미정</div>${days.map((d, k) => `<div class="tt-any">${per[k].filter((i) => !i.start).map((i) => `<span class="tt-chip ${i.status !== 'todo' ? 'done' : ''}" style="background:${colorOf(i)}">${i.status !== 'todo' ? '✓ ' : ''}${esc(keyOf(i))}</span>`).join('')}</div>`).join('')}` : ''}
       <div class="tt-times" style="height:${slots * H}px">${[...Array(slots)].map((_, k) => `<div style="height:${H}px">${(lo + k * 30) % 60 === 0 || big ? hm(lo + k * 30) : ''}</div>`).join('')}</div>
-      ${days.map((d, k) => `<div class="tt-col ${d === today ? 'today' : ''} ${skip.has(d) ? 'off' : ''}" style="height:${slots * H}px">${col(d, per[k])}</div>`).join('')}
+      <div class="tt-days" style="height:${slots * H}px">
+        ${days.map((d) => `<div class="tt-col ${d === today ? 'today' : ''} ${skip.has(d) ? 'off' : ''}"></div>`).join('')}
+        <div class="tt-layer">${blockHtml}</div>
+      </div>
     </div>
   </div>`;
 }
@@ -67,7 +92,8 @@ export function weekTimetable(editable) {
     </div>
     <div class="card tt-card">${timetableGrid(editable)}
       <button class="btn soft full" data-act="ttBig">⤢ 크게 보기</button></div>
-    ${editable ? '<p class="lbl center">칸을 누르면 그날만 바꿀 수 있어요. 매주 바꾸려면 요일별 화면에서 고쳐요.</p>' : ''}
+    <p class="lbl center">칸을 누르면 크게 볼 수 있어요.${editable ? ' 거기서 그날만 바꿀 수도 있어요.' : ''}</p>
+    ${ttInfoSheet(editable)}
     ${state.ui.ttBig ? `<div class="ovl" role="dialog" aria-label="주간 계획표">
       <div class="ovl-top"><button class="icon-btn" data-act="weekPrev" aria-label="지난주">‹</button>
         <h2>주간 계획표 · ${fmtMD(ws)} ~ ${fmtMD(addDays(ws, 6))}</h2>
@@ -75,6 +101,26 @@ export function weekTimetable(editable) {
         <button class="btn ghost small" data-act="ttClose">닫기</button></div>
       <div class="ovl-body">${timetableGrid(editable, true)}<p class="lbl center">폰을 가로로 돌리면 더 넓게 보여요.</p></div>
     </div>` : ''}`;
+}
+
+// 칸을 누르면 크게 보기
+export function ttInfoSheet(editable) {
+  const n = state.ui.ttSel;
+  const x = n != null && (state.ui._tt || [])[n];
+  if (!x) return '';
+  const DAYNAME = ['일', '월', '화', '수', '목', '금', '토'];
+  return `<div class="sheet-back tt-info-back" data-act="ttInfoClose"></div>
+    <div class="sheet tt-info" role="dialog" aria-label="일정 자세히">
+      <div class="tt-info-top" style="background:${x.color}">
+        <p class="tt-info-title">${esc(x.title)}</p>
+        <p class="tt-info-time">${esc(x.start)}${x.end ? ' ~ ' + esc(x.end) : ''}</p>
+        <p class="tt-info-days">${x.dates.map((o) => `${DAYNAME[parseYmd(o.d).getDay()]}(${parseYmd(o.d).getDate()}일)`).join(' · ')}</p>
+      </div>
+      ${x.note ? `<p class="tt-info-note">📝 ${esc(x.note)}</p>` : ''}
+      ${x.dates.some((o) => o.status && o.status !== 'todo' && !x.leisure) ? `<p class="lbl">${x.dates.filter((o) => o.status !== 'todo').map((o) => `${DAYNAME[parseYmd(o.d).getDay()]} ${o.status === 'approved' ? '확인 완료 ✓' : '완료 (확인 대기)'}`).join(' · ')}</p>` : ''}
+      ${editable ? x.dates.filter((o) => o.status === 'todo' && (o.kind === 'schedule' || o.kind === 'book')).map((o) => `<button class="btn soft full" data-act="ttEdit" data-arg="${o.kind}|${esc(o.id)}|${o.d}">${DAYNAME[parseYmd(o.d).getDay()]}요일(${parseYmd(o.d).getDate()}일)만 바꾸기</button>`).join('') : ''}
+      <button class="btn primary full" data-act="ttInfoClose">닫기</button>
+    </div>`;
 }
 
 // ---------- 교재 일일 스케줄표 ----------
@@ -150,6 +196,14 @@ export function ttHandlers() {
   const ui = state.ui;
   return {
     ttBig: () => { ui.ttBig = true; rerender(); },
+    ttInfo: (el) => { ui.ttSel = Number(el.dataset.arg); rerender(); },
+    ttInfoClose: () => { ui.ttSel = null; rerender(); },
+    ttEdit: (el) => {
+      const [kind, id, date] = el.dataset.arg.split('|');
+      ui.ttSel = null; ui.ttBig = false;
+      if (kind === 'book') ui.bookEdit = { bookId: id, date, opt: 'time' }; else ui.schedEdit = { id, date, opt: 'time' };
+      rerender();
+    },
     ttClose: () => { ui.ttBig = false; rerender(); },
     bookTableOpen: (el) => { ui.bookTable = el.dataset.arg; rerender(); },
     btClose: () => { ui.bookTable = null; rerender(); }
