@@ -7,6 +7,7 @@ import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
 import { catchupSheet, catchupHandlers } from './catchup.js';
 import { loadCard, studyMins } from './timer.js';
+import { wrongCard, wrongView, reviewSheet, reportView, reviewHandlers } from './review.js';
 import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
@@ -49,6 +50,9 @@ export function parentView(ctx) {
     ${upsellSheet()}
     ${ttImportView()}
     ${catchupSheet()}
+    ${wrongView()}
+    ${reviewSheet()}
+    ${reportView()}
     ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
@@ -89,6 +93,7 @@ export function parentView(ctx) {
     goHomeSettings: () => { state.ui.wentHome = true; state.ui.famSettings = true; selectKid(null); },
     ...ttImportHandlers(),
     ...catchupHandlers(),
+    ...reviewHandlers(),
     loadOk: async (el) => { try { await saveKidFields(state.kid, { loadOk: Number(el.dataset.arg) }); toast('이 정도 집공부는 괜찮다고 기억할게요'); } catch (e) { toast('저장하지 못했어요'); } },
     loadAck: async (el) => { try { await saveKidFields(state.kid, { loadAck: el.dataset.arg }); } catch (e) { toast('저장하지 못했어요'); } },
     ...planFormHandlers(readBookForm),
@@ -129,6 +134,7 @@ function todayTab() {
   return `
     ${overlapCard()}
     ${loadCard()}
+    <button class="btn soft full" data-act="reportOpen">📊 이번 주 리포트 보기</button>
     <div class="card stats">
       <div><p class="lbl">오늘 할 일</p><p class="num">${work.length}</p></div>
       <div><p class="lbl">완료</p><p class="num">${done}</p></div>
@@ -399,6 +405,7 @@ export function bookCards(canEdit) {
 
 function progTab() {
   return `
+    ${wrongCard()}
     ${bookCards(true) || '<div class="card"><h2>교재를 등록해 보세요</h2><p class="lbl">교재 이름, 전체 쪽수, 끝낼 날짜를 넣으면 하루에 몇 쪽씩 하면 되는지 계산해 줘요.</p></div>'}
     <button class="btn primary full" data-act="newBook">+ 교재 등록</button>
     <p class="lbl center">교재를 수정해서 단원(목차)을 넣으면 단원별로 언제 하면 되는지 보여줘요.</p>`;

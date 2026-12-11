@@ -282,6 +282,7 @@ async function loadProfile() {
     }
     watchSummaries();
     if (state.kid && !state.kids.some((k) => k.id === state.kid)) selectKid(null);
+    if (state.pendingKid && state.kids.some((k) => k.id === state.pendingKid)) { selectKid(state.pendingKid); state.pendingKid = null; }
     if (!state.kid && !state.ui.wentHome && state.kids.length === 1) selectKid(state.kids[0].id);
   };
   state.unsub.push(onSnapshot(collection(db, 'families', fid, 'members'), (qs) => {
@@ -329,6 +330,7 @@ if ('serviceWorker' in navigator) {
 
 // 알림을 눌러서 들어오면 그 알림 내용을 앱 맨 위에 보여줘요
 function showAlarmFromParams(p) {
+  if (p && p.report) { state.ui.report = true; state.ui.reportShift = 0; state.ui.tab = 'today'; state.ui.wentHome = true; state.pendingKid = p.report; if (state.kids.some((k) => k.id === p.report)) selectKid(p.report); rerender(); return; }
   if (p && p.ride) { state.ui.ride = p.ride; state.ui.wentHome = true; if (state.profile && state.profile.role === 'parent') selectKid(null); rerender(); return; }
   if (!p || !p.alarm) return;
   state.alarm = { sub: p.alarm, title: p.body || '', leisure: p.kind === 'leisure' };
@@ -340,7 +342,7 @@ function showAlarmFromParams(p) {
 }
 (() => {
   const q = new URLSearchParams(location.search);
-  if (q.get('alarm') || q.get('ride')) {
+  if (q.get('alarm') || q.get('ride') || q.get('report')) {
     showAlarmFromParams(Object.fromEntries(q.entries()));
     history.replaceState(null, '', location.pathname);
   }

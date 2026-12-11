@@ -65,7 +65,7 @@ export function subscribeFamily(onKids) {
 }
 
 // 아이 고르기: 아이마다 따로인 데이터를 새로 불러와요
-const KID_EMPTY = () => ({ studylog: {}, schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, grades: {}, keys: {}, arrivals: {}, overlapOk: {} });
+const KID_EMPTY = () => ({ wrongs: [], studylog: {}, schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, grades: {}, keys: {}, arrivals: {}, overlapOk: {} });
 export function selectKid(id) {
   if (state.kid === id && state.kidUnsub.length) return;
   clearKidSubs();
@@ -100,6 +100,7 @@ function subscribeKid() {
   U.push(onSnapshot(col('keys'), mapInto('keys'), err));
   U.push(onSnapshot(query(col('completions'), where('date', '>=', since)), mapInto('comps'), err));
   U.push(onSnapshot(query(col('studylog'), where('date', '>=', since)), mapInto('studylog'), err));
+  U.push(onSnapshot(col('wrongs'), (qs) => { state.wrongs = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.date < b.date ? -1 : 1)); rerender(); }, err));
 }
 export const subscribeData = () => subscribeFamily();
 
@@ -168,9 +169,9 @@ export async function saveSchedule(data, id) {
 export const deleteSchedule = (id) => deleteDoc(ref('schedules', id));
 
 // ---- 단발성 할 일 (학원 숙제 등) ----
-export async function addTask({ title, date, time, note, bookId }) {
+export async function addTask({ title, date, time, note, bookId, wrongIds, camCheck }) {
   await setDoc(ref('tasks', newId('tasks')), {
-    title: title.trim(), date: date || ymd(), time: time || '', note: note || '', bookId: bookId || '',
+    title: title.trim(), date: date || ymd(), time: time || '', note: note || '', bookId: bookId || '', ...(wrongIds ? { wrongIds } : {}), ...(camCheck === false ? { camCheck: false } : {}),
     status: 'todo', createdBy: state.user.uid, createdAt: serverTimestamp()
   });
 }
@@ -221,6 +222,8 @@ export async function approve(item, date) {
     }, { merge: true });
   } else {
     await updateDoc(ref('tasks', item.id), { status: 'approved', approvedBy: state.user.uid, approvedAt: serverTimestamp() });
+    const t = state.tasks.find((x) => x.id === item.id);
+    if (t && t.wrongIds) await setWrongs(t.wrongIds, { status: 'done', doneAt: ymd() });
   }
 }
 
@@ -388,7 +391,23 @@ export async function loadCheckPages(key) {
   return out;
 }
 // ---- 숙제 AI 채점 ----
-export const saveGrade = (key, data) => setDoc(ref('grades', key), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+export async function saveGrade(key, data) {
+  await setDoc(ref('grades', key), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+  if (data.items) await syncWrongs(key, data.items, { ...(state.grades[key] || {}), ...data });
+}
+// 오답 노트: 틀리거나 안 푼 문제를 모아 둬요 (맞음으로 바꾸면 빠져요)
+async function syncWrongs(key, items, g) {
+  const keep = new Set();
+  for (const x of items) {
+    if (x.mark !== 'wrong' && x.mark !== 'blank') continue;
+    const id = `${key}_${x.page || 0}_${String(x.no).replace(/[^0-9A-Za-z가-힣-]/g, '')}`;
+    keep.add(id);
+    const cur = state.wrongs.find((w) => w.id === id);
+    await setDoc(ref('wrongs', id), { gradeKey: key, date: g.date || ymd(), title: g.title || '', bookId: g.bookId || '', page: x.page || 0, no: String(x.no), child: x.child || '', answer: x.answer || '', explain: x.explain || '', status: cur ? cur.status : 'open', updatedAt: serverTimestamp() }, { merge: true });
+  }
+  for (const w of state.wrongs.filter((x) => x.gradeKey === key && !keep.has(x.id))) await deleteDoc(ref('wrongs', w.id)).catch(() => {});
+}
+export const setWrongs = async (ids, fields) => { for (const id of ids) await updateDoc(ref('wrongs', id), fields).catch(() => {}); };
 // ---- 정답지 (교재별, 읽은 글자만 저장) ----
 export async function saveKeyPages(bookId, pages, photos) {
   const cur = state.keys[bookId] || { answers: {} };
