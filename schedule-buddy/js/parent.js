@@ -410,7 +410,7 @@ function bookHandlers() {
     bfFit: (el) => {
       const bf = readBookForm(); const ask = bf._fitAsk; if (!ask) return;
       if (el.dataset.arg === 'pack') bf.plan.fit = 'pack';
-      else { bf.plan.fit = 'none'; bf.due = ask.end; }
+      else { bf.plan.fit = 'none'; bf.due = ask.end; const di = document.getElementById('b-due'); if (di) di.value = ask.end; }
       bf._fitSig = el.dataset.arg === 'pack' ? ask.sig : JSON.stringify([ask.left, ask.days, ask.end]);
       bf._fitAsk = null;
       handlers.bookSave();

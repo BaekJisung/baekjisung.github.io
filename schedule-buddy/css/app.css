@@ -392,3 +392,5 @@ button.tt-b { cursor: pointer; }
 .ti-days button.sun:not(.on) { color: #DC2626; }
 .ti-replace { border: 1px dashed #F59E0B; background: #FFFBEB; border-radius: 10px; padding: 10px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .ti-replace.on { border-style: solid; }
+.fit-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fit-btns .btn { flex: 1; min-width: 140px; }
