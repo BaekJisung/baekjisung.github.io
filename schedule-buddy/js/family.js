@@ -176,6 +176,16 @@ async function setRide(key, data) {
 }
 
 // 가족 설정: 보호자 별명·기본 담당자·보호자 초대·처음부터 다시
+// 부모 알림 묶음 (Apps Script의 분류와 같아요)
+const NOTI_CATS = [
+  ['book', '📘 교재 완료', ''],
+  ['done', '✅ 할 일·학원 완료', '숙제, 오늘 할 일, 다시 푼 문제'],
+  ['arrive', '📍 도착·출발', '도착 알림이 늦을 때 알림 포함'],
+  ['reward', '🎁 보상 요청·위시리스트', ''],
+  ['ride', '🚗 픽업·드랍', '끄면 다른 보호자의 부탁도 못 받아요'],
+  ['pev', '📅 내 일정', ''],
+  ['report', '📊 일요일 주간 리포트', '']
+];
 function famSettingsSheet() {
   if (!state.ui.famSettings) return '';
   const me = state.members.find((m) => m.id === state.user.uid) || {};
@@ -187,6 +197,9 @@ function famSettingsSheet() {
       <div class="row between"><h2 style="font-size:18px">⚙️ 가족 설정</h2><button class="icon-btn" data-act="famClose" aria-label="닫기">✕</button></div>
       <div class="field"><label for="my-nick">내 호칭 (알림에 보여요)</label>
         <div class="row"><input id="my-nick" class="inp grow" maxlength="10" value="${esc(me.nick || '')}" placeholder="예: 엄마, 아빠"><button class="btn soft small" data-act="nickSave">저장</button></div></div>
+      <div class="field"><label>내 알림 받기</label>
+        ${NOTI_CATS.map(([k, l, d]) => { const on = !(me.mute || {})[k]; return `<div class="row between noti-row"><span>${l}${d ? `<br><span class="lbl">${d}</span>` : ''}</span><button class="toggle ${on ? 'on' : ''}" data-act="muteSet" data-arg="${k}" aria-pressed="${on}">${on ? '켜짐' : '꺼짐'}</button></div>`; }).join('')}
+        <p class="lbl">나한테만 적용돼요. 다른 보호자는 각자 정해요. 바꾸면 5분 안에 반영돼요.</p></div>
       <div class="field"><label>픽업·드랍 기본 담당자</label>
         <div class="mini-seg big">${ps.map((m) => `<button class="${state.family.driver === m.id ? 'on' : ''}" data-act="driverSet" data-arg="${esc(m.id)}">${esc(m.nick || m.name || '보호자')}</button>`).join('')}<button class="${!state.family.driver ? 'on' : ''}" data-act="driverSet" data-arg="">모두</button></div>
         <p class="lbl">알림은 기본 담당자에게 먼저 가요. 받은 사람이 다른 보호자에게 부탁할 수 있어요.</p></div>
@@ -289,6 +302,12 @@ export function familyHandlers() {
     nickSave: async () => {
       const v = document.getElementById('my-nick').value.trim();
       try { await setDoc(doc(db, 'families', fid(), 'members', state.user.uid), { nick: v }, { merge: true }); toast('저장했어요'); } catch (e) { toast('저장하지 못했어요'); }
+    },
+    muteSet: async (el) => {
+      const me = state.members.find((m) => m.id === state.user.uid) || {};
+      const k = el.dataset.arg; const mute = { ...(me.mute || {}) };
+      if (mute[k]) delete mute[k]; else mute[k] = true;
+      try { await setDoc(doc(db, 'families', fid(), 'members', state.user.uid), { mute }, { merge: true }); } catch (e) { toast('저장하지 못했어요'); }
     },
     driverSet: async (el) => { try { await saveFamilyFields({ driver: el.dataset.arg || null }); } catch (e) { toast('저장하지 못했어요'); } },
     resetOpen: () => { ui.resetAsk = true; rerender(); },

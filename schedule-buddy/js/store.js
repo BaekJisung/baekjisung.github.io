@@ -200,7 +200,7 @@ export async function markDone(item, date) {
   } else {
     await updateDoc(ref('tasks', item.id), { status: 'done', doneAt: serverTimestamp(), doneBy: state.user.uid });
   }
-  notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, 'done');
+  notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, item.kind === 'book' ? 'done_book' : 'done');
 }
 export async function undoDone(item) {
   await deleteCheck(item.key);

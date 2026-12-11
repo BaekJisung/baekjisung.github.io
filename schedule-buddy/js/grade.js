@@ -164,7 +164,7 @@ export function gradeHandlers() {
     },
     redoDone: async (el) => {
       const g = state.grades[el.dataset.arg];
-      try { await saveGrade(el.dataset.arg, { redone: true }); await notifyParent('📝 다시 풀었어요', `${g.title} 틀린 문제를 다시 풀었어요`); toast('잘했어! 부모님께 알렸어요'); } catch (e) { toast('저장하지 못했어요'); }
+      try { await saveGrade(el.dataset.arg, { redone: true }); await notifyParent('📝 다시 풀었어요', `${g.title} 틀린 문제를 다시 풀었어요`, 'redo'); toast('잘했어! 부모님께 알렸어요'); } catch (e) { toast('저장하지 못했어요'); }
     },
     keyOpen: (el) => { ui.keyBook = el.dataset.arg; rerender(); },
     keyClose: () => { if (!ui.keyBusy) { ui.keyBook = null; rerender(); } },
