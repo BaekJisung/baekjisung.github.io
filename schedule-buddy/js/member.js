@@ -3,14 +3,17 @@
 import { state, rerender } from './store.js';
 
 const PREMIUM_FAMILIES = ['5qTPieIdumLikcAm6EnA']; // 운영자 가족 (지성네)
+// 테스트 기간: 모든 가족이 유료 기능을 써요. 정식 출시할 때 false로 바꾸면 제한이 걸려요.
+export const TEST_PERIOD = true;
 
 export function isPremium() {
   const f = state.profile && state.profile.familyId;
   if (!f) return false;
+  if (TEST_PERIOD) return true;
   return PREMIUM_FAMILIES.includes(f) || (state.plan && state.plan.plan === 'premium' && (!state.plan.until || state.plan.until >= new Date().toISOString().slice(0, 10)));
 }
 
-export const premiumBadge = '<span class="crown">👑 유료</span>';
+export const premiumBadge = TEST_PERIOD ? '' : '<span class="crown">👑 유료</span>';
 
 export function upsellSheet() {
   if (!state.ui.upsell) return '';
@@ -30,8 +33,8 @@ export function upsellSheet() {
 export function planCard() {
   const p = isPremium();
   return `<div class="card plan-card ${p ? 'on' : ''}">
-    <div class="row between"><h2>요금제</h2><span class="chip ${p ? 'orange' : ''}">${p ? '👑 유료 회원' : '무료'}</span></div>
-    <p class="lbl">${p ? '숙제 사진 확인, AI 채점, 정답지 등록을 쓸 수 있어요.' : '스케줄·알림·보상·교재 계획은 무료예요. 숙제 사진 확인과 AI 채점은 유료 회원 기능이에요.'}</p>
+    <div class="row between"><h2>요금제</h2><span class="chip ${p ? 'orange' : ''}">${TEST_PERIOD ? '🎁 테스트 기간' : p ? '👑 유료 회원' : '무료'}</span></div>
+    <p class="lbl">${TEST_PERIOD ? '지금은 테스트 기간이라 유료 기능(숙제 사진 확인, AI 채점, 정답지 등록)도 모두 무료로 쓸 수 있어요.' : p ? '숙제 사진 확인, AI 채점, 정답지 등록을 쓸 수 있어요.' : '스케줄·알림·보상·교재 계획은 무료예요. 숙제 사진 확인과 AI 채점은 유료 회원 기능이에요.'}</p>
     ${p ? '' : '<button class="btn soft full" data-act="upsellOpen">유료 회원 기능 보기</button>'}
   </div>`;
 }
