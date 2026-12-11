@@ -28,7 +28,7 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
     hi = Math.max(...timed.map((i) => (i.end ? toMin(i.end) : toMin(i.start) + 30)));
     lo = Math.floor(lo / 30) * 30; hi = Math.ceil((hi + 30) / 60) * 60; // 마지막 일정 뒤로 다음 정시까지 여유 칸
   }
-  const H = big ? 34 : 24;
+  const H = big ? 40 : 32; // 30분 칸 높이: 네 글자 이름이 두 줄로 보이게
   const slots = Math.max(1, (hi - lo) / 30);
   const skip = new Set(state.events.flatMap((e) => e.skipDates || []));
   const anyRow = per.some((l) => l.some((i) => !i.start));
@@ -41,45 +41,51 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
     xs.forEach((x) => { x.n = Math.max(...xs.filter((y) => y.s < x.e && x.s < y.e).map((y) => y.lane)) + 1; });
     return xs;
   });
-  // 이웃한 날에 같은 이름·같은 시간 칸이 혼자 있으면 하나로 합쳐요
-  // 이웃한 날에 같은 이름 칸이 혼자 있고 시간이 30분 넘게 겹치면, 시간이 조금 달라도 하나로 이어요(계단 모양)
+  // 이웃한 날의 같은 이름 칸은 시간이 30분 이상 겹치고 칸끼리 맞닿으면 하나로 이어요(계단 모양)
+  // 맞닿는다 = 앞날 칸이 그날 맨 오른쪽 줄, 다음날 칸이 그날 맨 왼쪽 줄
   const blocks = [];
   lay.forEach((xs, k) => xs.forEach((x) => {
     if (x.used) return;
-    let span = 1; let cs = x.s, ce = x.e;
-    const dates = [{ d: days[k], i: x.i, s: x.s, e: x.e }];
-    if (x.n === 1) {
-      while (k + span < N) {
-        const y = lay[k + span].find((z) => !z.used && z.n === 1 && keyOf(z.i) === keyOf(x.i) && (z.i.status !== 'todo') === (x.i.status !== 'todo')
-          && Math.min(ce, z.e) - Math.max(cs, z.s) >= 30);
-        if (!y) break;
-        y.used = true; cs = Math.max(cs, y.s); ce = Math.min(ce, y.e);
-        dates.push({ d: days[k + span], i: y.i, s: y.s, e: y.e }); span++;
-      }
+    x.used = true; x.k = k;
+    const segs = [x];
+    let cur = x;
+    while (cur.k + 1 < N && cur.lane === cur.n - 1) {
+      const y = lay[cur.k + 1].find((z) => !z.used && z.lane === 0 && keyOf(z.i) === keyOf(x.i) && (z.i.status !== 'todo') === (x.i.status !== 'todo')
+        && Math.min(cur.e, z.e) - Math.max(cur.s, z.s) >= 30);
+      if (!y) break;
+      y.used = true; y.k = cur.k + 1; segs.push(y); cur = y;
     }
-    x.used = true;
-    blocks.push({ x, k, span, dates, cs, ce });
+    blocks.push({ x, segs, dates: segs.map((g) => ({ d: days[g.k], i: g.i, s: g.s, e: g.e })) });
   }));
   const info = blocks.map((b) => ({ title: b.x.i.title, full: b.x.i.full || '', start: b.x.i.start, end: b.x.i.end || '', note: b.x.i.note || '', leisure: !!b.x.i.leisure,
     color: colorOf(b.x.i), dates: b.dates.map((o) => ({ d: o.d, id: o.i.id, kind: o.i.kind, status: o.i.status, start: o.i.start, end: o.i.end || '' })) }));
   state.ui._tt = info;
   const showTime = N < 7 || big; // 한 주 전체(작게)에서는 시간 글씨를 빼요
   const yOf = (m) => ((Math.max(m, lo) - lo) / 30) * H;
+  const hOf = (s0, e0) => ((Math.min(e0, hi) - Math.max(s0, lo)) / 30) * H;
   const blockHtml = blocks.map((b, bi) => {
-    const { x, k, span } = b; const i = x.i;
-    const s0 = span > 1 ? b.cs : x.s, e0 = span > 1 ? b.ce : x.e;
-    const top = yOf(s0), h = Math.max(H * 0.9, ((Math.min(e0, hi) - Math.max(s0, lo)) / 30) * H - 2);
+    const { x, segs } = b; const i = x.i;
     const done = !i.leisure && i.status !== 'todo';
     const name = i.kind === 'book' ? i.title.replace(' · ', '\n') : i.title;
-    const left = span > 1 ? (k / N) * 100 : ((k + x.lane / x.n) / N) * 100;
-    const width = span > 1 ? (span / N) * 100 : (1 / x.n / N) * 100;
-    const same = b.dates.every((o) => o.s === b.dates[0].s && o.e === b.dates[0].e);
+    const same = segs.every((g) => g.s === x.s && g.e === x.e);
     const tm = same ? `${esc(i.start)}~${esc(i.end || '')}` : '';
-    // 합친 칸에서 날마다 더 긴 부분은 그 요일 칸에 붙여서 그려요
-    const ext = span > 1 ? b.dates.map((o, j) => [[o.s, b.cs, 'up'], [b.ce, o.e, 'down']].filter(([a, z]) => z - a > 0).map(([a, z, dir]) =>
-      `<button class="tt-b tt-ext ${dir} ${done ? 'done' : ''}" data-act="ttInfo" data-arg="${bi}" tabindex="-1" aria-hidden="true" style="top:${yOf(a) - (dir === 'down' ? 4 : 0)}px;height:${((Math.min(z, hi) - Math.max(a, lo)) / 30) * H + 2}px;left:calc(${((k + j) / N) * 100}% + 1px);width:calc(${100 / N}% - 2px);background:${colorOf(i)}"></button>`).join('')).join('') : '';
-    return ext + `<button class="tt-b ${done ? 'done' : ''} ${span > 1 ? 'wide' : ''}" data-act="ttInfo" data-arg="${bi}" style="top:${top}px;height:${h}px;left:calc(${left}% + 1px);width:calc(${width}% - 2px);background:${colorOf(i)}" aria-label="${esc(i.title)}">
+    const label = (top, h, left, width, cls, bg) => `<button class="tt-b ${cls} ${done ? 'done' : ''}" data-act="ttInfo" data-arg="${bi}" style="top:${top}px;height:${h}px;left:calc(${left}% + 1px);width:calc(${width}% - 2px);background:${bg}" aria-label="${esc(i.title)}">
       <span class="tt-t">${done ? '✓ ' : ''}${esc(name)}</span>${showTime && tm && h > H * 1.6 ? `<span class="tt-h">${tm}</span>` : ''}</button>`;
+    if (segs.length === 1) {
+      return label(yOf(x.s), Math.max(H * 0.9, hOf(x.s, x.e) - 2), ((x.k + x.lane / x.n) / N) * 100, (1 / x.n / N) * 100, '', colorOf(i));
+    }
+    // 이어진 칸: 날마다 조각을 그리고, 이름은 가장 넓게 혼자 있는 구간에 한 번만 써요
+    const pieces = segs.map((g, j) => {
+      const first = j === 0, last = j === segs.length - 1;
+      const left = ((g.k + g.lane / g.n) / N) * 100, width = (1 / g.n / N) * 100;
+      return `<button class="tt-b tt-seg ${first ? 'f' : ''} ${last ? 'l' : ''} ${done ? 'done' : ''}" data-act="ttInfo" data-arg="${bi}" tabindex="-1" aria-hidden="true" style="top:${yOf(g.s)}px;height:${hOf(g.s, g.e) - 2}px;left:calc(${left}% + ${first ? 1 : -1}px);width:calc(${width}% + ${first || last ? 0 : 2}px);background:${colorOf(i)}"></button>`;
+    }).join('');
+    let run = [], best = [];
+    segs.forEach((g) => { if (g.n === 1) { run.push(g); if (run.length > best.length) best = [...run]; } else run = []; });
+    if (!best.length) best = [segs[0]];
+    const ls = Math.max(...best.map((g) => g.s)), le = Math.min(...best.map((g) => g.e));
+    const lk = best[0];
+    return pieces + label(yOf(ls), Math.max(H * 0.9, hOf(ls, le) - 2), ((lk.k + (best.length === 1 ? lk.lane / lk.n : 0)) / N) * 100, (best.length === 1 ? 1 / lk.n : best.length) / N * 100, 'tt-lbl wide', 'transparent');
   }).join('');
 
   return `<div class="tt ${big ? 'big' : ''} ${N < 7 ? 'few' : ''}" style="--h:${H}px">
