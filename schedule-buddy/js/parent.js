@@ -390,10 +390,14 @@ function bookForm() {
       <h2>이 목표는 조금 빠듯할 수 있어요</h2>
       <p>${bf._tight.cap.from === 'past'
         ? `${esc(state.family?.childName || '아이')}는 지난 4주 동안 공부하는 날 하루 평균 <b>${Math.round(bf._tight.cap.pp.perDay * 10) / 10}차시</b>를 했어요.`
+        : bf._tight.cap.from === 'parent' ? `전에 하루 <b>${bf._tight.cap.value}차시</b>까지는 적당하다고 알려주셨어요.`
         : `${state.family?.grade ? `${Number(state.family.grade) > 6 ? '중학 ' + (state.family.grade - 6) : '초등 ' + state.family.grade}학년 아이가` : '아이가'} 한 번 공부 시간에 하기 좋은 분량은 하루 <b>${bf._tight.cap.value}차시</b> 정도예요.`}
         ${fmtMD(bf.due)}까지 끝내려면 하루 평균 <b>${bf._tight.need}차시</b>가 필요해요.</p>
-      ${bf._tight.suggest ? `<button class="btn primary full" data-act="tightFix" data-arg="due">조금 여유 있게: ${fmtMD(bf._tight.suggest)}까지로 바꾸기</button>` : ''}
-      <button class="btn soft full" data-act="tightFix" data-arg="keep">이대로 저장 (목표일에 맞춰 하루 분량을 늘려요)</button>
+      <p class="lbl">우리 아이에게는 어떤가요?</p>
+      <button class="share-opt" data-act="tightFix" data-arg="fine"><b>😊 우리 아이에겐 적당해요</b><span>이대로 저장하고, 앞으로 이 정도 분량은 적당하다고 기억해요</span></button>
+      <button class="share-opt" data-act="tightFix" data-arg="easy"><b>😎 오히려 여유 있어요</b><span>이대로 저장하고, 앞으로 이보다 조금 더 해도 된다고 기억해요</span></button>
+      <button class="share-opt" data-act="tightFix" data-arg="keep"><b>💪 빠듯하지만 목표를 지켜볼래요</b><span>이대로 저장해요. 진행하면서 늦어지면 다시 알려줘요</span></button>
+      ${bf._tight.suggest ? `<button class="share-opt" data-act="tightFix" data-arg="due"><b>🐢 여유 있게 바꿀래요</b><span>끝나는 날을 ${fmtMD(bf._tight.suggest)}로 바꿔서 저장해요</span></button>` : ''}
     </div>` : ''}
     <button class="btn primary full big-btn" data-act="bookSave">저장</button>
     ${editing ? '<button class="btn ghost full" data-act="bookDelete">이 교재 지우기</button>' : ''}`;
@@ -412,7 +416,12 @@ function bookHandlers() {
     tightFix: (el) => {
       const bf = readBookForm(); const t = bf._tight; if (!t) return;
       if (el.dataset.arg === 'due' && t.suggest) { bf.due = t.suggest; const di = document.getElementById('b-due'); if (di) di.value = t.suggest; }
-      if (el.dataset.arg === 'keep') bf.plan.pace = 'tight'; // 목표일에 무조건 맞추기
+      const k = el.dataset.arg;
+      if (k !== 'due') bf.plan.pace = 'tight'; // 목표일에 맞추기
+      if (k === 'fine' || k === 'easy') {
+        const ok = Math.round(t.need * (k === 'easy' ? 1.25 : 1) * 10) / 10;
+        if (ok > (Number(state.family?.capOk) || 0)) saveFamilyFields({ capOk: ok }).catch(() => {});
+      }
       bf._tightOk = true; bf._tight = null;
       handlers.bookSave();
     },

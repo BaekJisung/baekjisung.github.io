@@ -131,7 +131,7 @@ export function planSummaryHtml(b) {
   return `<div class="plan-sum">
     <p class="lbl">차시 ${s.done} / ${s.total} 완료${s.next ? ` · 다음: <b>${fmtMD(s.next.date)}${s.next.start ? ' ' + esc(s.next.start) : ''}</b> ${esc(s.next.session.title)}` : ''}</p>
     ${s.last ? `<p class="lbl ${s.late ? 'warn-text' : ''}">${s.late ? `⚠️ 이대로면 ${fmtMD(s.last)}에 끝나요 (목표 ${fmtMD(b.due)}보다 늦어요 · 공부하는 요일을 늘려 주세요)` : `이대로면 ${fmtMD(s.last)}에 끝나요`}</p>` : (s.done >= s.total ? '<p class="lbl">모든 차시를 끝냈어요! 🎉</p>' : '')}
-    ${(() => { if (!(state.profile && state.profile.role === 'parent') || b.plan.pace === 'tight') return ''; const tc = targetCheck(b); return tc.tight && tc.cap.from === 'past' && tc.suggest && tc.suggest > b.due ? `<p class="lbl warn-text">🐢 지금 속도(하루 ${Math.round(tc.cap.pp.perDay * 10) / 10}차시)로는 빠듯해요. 하루 ${tc.need}차시가 필요해요.</p><button class="btn soft small" data-act="dueLater" data-arg="${esc(b.id)}|${tc.suggest}">끝나는 날을 ${fmtMD(tc.suggest)}로 늦추기</button>` : ''; })()}
+    ${(() => { if (!(state.profile && state.profile.role === 'parent') || b.plan.pace === 'tight') return ''; if (b.plan.tightAck === b.due) return ''; const tc = targetCheck(b); return tc.tight && tc.cap.from === 'past' && tc.suggest && tc.suggest > b.due ? `<p class="lbl warn-text">🐢 지금 속도(하루 ${Math.round(tc.cap.pp.perDay * 10) / 10}차시)로는 빠듯해요. 하루 ${tc.need}차시가 필요해요.</p><div class="fit-btns"><button class="btn soft small" data-act="dueLater" data-arg="${esc(b.id)}|${tc.suggest}">끝나는 날을 ${fmtMD(tc.suggest)}로 늦추기</button><button class="btn ghost small" data-act="tightAck" data-arg="${esc(b.id)}|${b.due}">괜찮아요, 목표 지켜볼게요</button></div>` : ''; })()}
     ${s.maxN > 1 ? `<p class="lbl">📈 ${fmtMD(b.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 1~${s.maxN}차시, 공부는 하루 한 번)</p>` : ''}
   </div>`;
 }
@@ -178,6 +178,7 @@ export function bookSheetHandlers() {
   const ui = state.ui;
   const done = (msg) => { const id = ui.bookEdit.bookId; ui.bookEdit = null; toast(msg); rerender(); syncBookAlarms(); warnOverlap('bk_' + id); };
   return {
+    tightAck: async (el) => { const [id, d] = el.dataset.arg.split('|'); try { await setBookFields(id, { 'plan.tightAck': d }); toast('목표일을 그대로 지켜볼게요'); } catch (e) { toast('저장하지 못했어요'); } },
     dueLater: async (el) => { const [id, d] = el.dataset.arg.split('|'); try { await setBookFields(id, { due: d }); toast(`끝나는 날을 ${fmtMD(d)}로 늦췄어요`); syncBookAlarms(); } catch (e) { toast('저장하지 못했어요'); } },
     bookItem: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'time' }; rerender(); },
     bookWeek: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'week' }; rerender(); },

@@ -242,8 +242,10 @@ export function gradeCapacity(b) {
 export function capacity(b) {
   const pp = pastPace(b);
   const gc = gradeCapacity(b);
-  if (!pp) return { value: gc, from: 'grade' };
-  return { value: Math.max(1, Math.round(Math.min(gc + 1, pp.perDay * 1.15) * 10) / 10), from: 'past', pp };
+  const said = Number(state.family && state.family.capOk) || 0; // 부모님이 "이 정도는 괜찮아요"라고 알려준 하루 분량
+  const base = !pp ? { value: gc, from: 'grade' } : { value: Math.max(1, Math.round(Math.min(gc + 1, pp.perDay * 1.15) * 10) / 10), from: 'past', pp };
+  if (said > base.value) return { ...base, value: said, from: 'parent', said };
+  return base;
 }
 export function maxPerDay(b) {
   const pace = (b.plan && b.plan.pace) || 'normal';
