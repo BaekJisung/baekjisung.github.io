@@ -4,6 +4,7 @@ import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
+import { ttImportView, ttImportHandlers } from './ttimport.js';
 import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
@@ -44,6 +45,7 @@ export function parentView(ctx) {
     ${gradeView()}
     ${keySheet()}
     ${upsellSheet()}
+    ${ttImportView()}
     ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
@@ -80,6 +82,7 @@ export function parentView(ctx) {
     ...schedSheetHandlers(),
     ...gradeHandlers(),
     ...memberHandlers(),
+    ...ttImportHandlers(),
     ...planFormHandlers(readBookForm),
     schedView: (el) => { ui.schedView = el.dataset.arg; rerender(); },
     alarmOk: () => { state.alarm = null; rerender(); },
@@ -194,9 +197,10 @@ function micInto(sel, btn, onFinal) {
 function schedTab() {
   const v = state.ui.schedView || 'day';
   const seg = `<div class="seg">${[['day', '요일별'], ['week', '한 주'], ['cal', '달력']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="schedView" data-arg="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
-  if (v === 'week') return seg + weekView(true);
+  const imp = '<button class="btn soft full ti-open" data-act="tiOpen">📷 시간표 사진으로 한 번에 넣기</button>';
+  if (v === 'week') return seg + weekView(true) + imp;
   if (v === 'cal') return seg + calendarView(true);
-  return seg + dayView();
+  return seg + dayView() + imp;
 }
 
 function dayView() {

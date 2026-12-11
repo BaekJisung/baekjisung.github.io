@@ -376,3 +376,19 @@ button.tt-b { cursor: pointer; }
 .perks { margin: 6px 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .perks li { line-height: 1.5; }
 .plan-card.on { border: 1.5px solid #F59E0B; background: #FFFBEB; }
+
+/* 시간표 사진으로 넣기 */
+.ti-open { margin-top: 4px; }
+.ti-body { display: flex; flex-direction: column; gap: 10px; }
+.ti-item { display: flex; gap: 8px; padding: 10px; border: 1px solid #E5E7EB; border-radius: 12px; background: #fff; }
+.ti-item.off { opacity: .45; }
+.ti-chk { border: 0; background: none; font-size: 24px; line-height: 1; cursor: pointer; padding: 4px; }
+.ti-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ti-title { height: 40px; font-weight: 700; }
+.ti-time .inp.t { flex: 1; min-width: 0; height: 38px; font-size: 14px; padding: 0 6px; }
+.ti-days { display: flex; gap: 4px; }
+.ti-days button { flex: 1; height: 32px; border: 1px solid #E5E7EB; background: #fff; border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer; color: #6B7280; }
+.ti-days button.on { background: #2563EB; color: #fff; border-color: #2563EB; font-weight: 700; }
+.ti-days button.sun:not(.on) { color: #DC2626; }
+.ti-replace { border: 1px dashed #F59E0B; background: #FFFBEB; border-radius: 10px; padding: 10px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.ti-replace.on { border-style: solid; }

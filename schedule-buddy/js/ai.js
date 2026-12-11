@@ -280,3 +280,28 @@ export function gradeHomework(hwPages, key) {
   }));
   return items;
 }
+
+// ================= 시간표 사진 → 스케줄 =================
+const TT_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    items: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+      title: { type: 'STRING' }, day: { type: 'INTEGER' }, start: { type: 'STRING' }, end: { type: 'STRING' }, kind: { type: 'STRING' }
+    }, required: ['title', 'day', 'start'] } },
+    notes: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title: { type: 'STRING' }, note: { type: 'STRING' } } } }
+  },
+  required: ['items']
+};
+export async function aiReadTimetable(images, text) {
+  const prompt = [
+    '사진은 초등학생의 주간 계획표(시간표)야. 표의 모든 칸을 하나도 빠짐없이 읽어.',
+    '- 한 칸(블록)마다 items에 하나씩: title(칸에 적힌 이름, 괄호 속 시간은 빼고), day(0=일,1=월,2=화,3=수,4=목,5=금,6=토), start·end(HH:MM 24시간).',
+    '- 칸이 여러 줄(행)에 걸쳐 있으면 그 칸의 위쪽 줄 시작 시간 ~ 아래쪽 줄 끝 시간이 시작·끝이야. 칸 안에 "(15:30~17:00)"처럼 시간이 적혀 있으면 그 시간을 써.',
+    '- 같은 이름이라도 요일마다 따로 적어. 빈 칸은 적지 마.',
+    '- kind: 학교면 "school", 학원·과외·선생님 수업이면 "academy", 야구·운동·휴식·놀이·게임이면 "leisure", 그 밖의 공부·숙제는 "study".',
+    '- 표 아래 설명(예: "구몬 : 그 날의 국어, 수학")이 있으면 notes에 title과 note로 적어.',
+    `[부모님 말] "${String(text || '').slice(0, 500)}" — 부모님이 빼라고 한 것은 items에서 빼.`
+  ].join('\n');
+  const r = await call({ kind: 'gen', prompt, schema: TT_SCHEMA, images: images.slice(0, 2) });
+  return r;
+}
