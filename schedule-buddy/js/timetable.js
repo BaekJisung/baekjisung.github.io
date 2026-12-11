@@ -1,6 +1,6 @@
 // 주간 계획표(시간표 모양)와 교재 일일 스케줄표
 import { state, itemsFor, rerender } from './store.js';
-import { hasPlan, sessionsOf, assignments, joinS } from './bookplan.js';
+import { hasPlan, sessionsOf, assignments, joinS, DEFAULT_WEEK } from './bookplan.js';
 import { esc, DAYS, ymd, addDays, parseYmd, fmtMD, toMin } from './util.js';
 import { weekLoadLine } from './timer.js';
 
@@ -26,7 +26,7 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
   if (timed.length) {
     lo = Math.min(...timed.map((i) => toMin(i.start)));
     hi = Math.max(...timed.map((i) => (i.end ? toMin(i.end) : toMin(i.start) + 30)));
-    lo = Math.floor(lo / 30) * 30; hi = Math.ceil(hi / 30) * 30;
+    lo = Math.floor(lo / 30) * 30; hi = Math.ceil((hi + 30) / 60) * 60; // 마지막 일정 뒤로 다음 정시까지 여유 칸
   }
   const H = big ? 34 : 24;
   const slots = Math.max(1, (hi - lo) / 30);
@@ -42,34 +42,44 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
     return xs;
   });
   // 이웃한 날에 같은 이름·같은 시간 칸이 혼자 있으면 하나로 합쳐요
-  const sameKey = (x) => `${keyOf(x.i)}|${x.i.start}|${x.i.end || ''}`;
+  // 이웃한 날에 같은 이름 칸이 혼자 있고 시간이 30분 넘게 겹치면, 시간이 조금 달라도 하나로 이어요(계단 모양)
   const blocks = [];
   lay.forEach((xs, k) => xs.forEach((x) => {
     if (x.used) return;
-    let span = 1;
-    const dates = [{ d: days[k], i: x.i }];
+    let span = 1; let cs = x.s, ce = x.e;
+    const dates = [{ d: days[k], i: x.i, s: x.s, e: x.e }];
     if (x.n === 1) {
       while (k + span < N) {
-        const y = lay[k + span].find((z) => !z.used && z.n === 1 && sameKey(z) === sameKey(x) && (z.i.status !== 'todo') === (x.i.status !== 'todo'));
+        const y = lay[k + span].find((z) => !z.used && z.n === 1 && keyOf(z.i) === keyOf(x.i) && (z.i.status !== 'todo') === (x.i.status !== 'todo')
+          && Math.min(ce, z.e) - Math.max(cs, z.s) >= 30);
         if (!y) break;
-        y.used = true; dates.push({ d: days[k + span], i: y.i }); span++;
+        y.used = true; cs = Math.max(cs, y.s); ce = Math.min(ce, y.e);
+        dates.push({ d: days[k + span], i: y.i, s: y.s, e: y.e }); span++;
       }
     }
     x.used = true;
-    blocks.push({ x, k, span, dates });
+    blocks.push({ x, k, span, dates, cs, ce });
   }));
   const info = blocks.map((b) => ({ title: b.x.i.title, full: b.x.i.full || '', start: b.x.i.start, end: b.x.i.end || '', note: b.x.i.note || '', leisure: !!b.x.i.leisure,
-    color: colorOf(b.x.i), dates: b.dates.map((o) => ({ d: o.d, id: o.i.id, kind: o.i.kind, status: o.i.status })) }));
+    color: colorOf(b.x.i), dates: b.dates.map((o) => ({ d: o.d, id: o.i.id, kind: o.i.kind, status: o.i.status, start: o.i.start, end: o.i.end || '' })) }));
   state.ui._tt = info;
+  const showTime = N < 7 || big; // 한 주 전체(작게)에서는 시간 글씨를 빼요
+  const yOf = (m) => ((Math.max(m, lo) - lo) / 30) * H;
   const blockHtml = blocks.map((b, bi) => {
     const { x, k, span } = b; const i = x.i;
-    const top = ((Math.max(x.s, lo) - lo) / 30) * H, h = Math.max(H * 0.9, ((Math.min(x.e, hi) - Math.max(x.s, lo)) / 30) * H - 2);
+    const s0 = span > 1 ? b.cs : x.s, e0 = span > 1 ? b.ce : x.e;
+    const top = yOf(s0), h = Math.max(H * 0.9, ((Math.min(e0, hi) - Math.max(s0, lo)) / 30) * H - 2);
     const done = !i.leisure && i.status !== 'todo';
     const name = i.kind === 'book' ? i.title.replace(' · ', '\n') : i.title;
     const left = span > 1 ? (k / N) * 100 : ((k + x.lane / x.n) / N) * 100;
     const width = span > 1 ? (span / N) * 100 : (1 / x.n / N) * 100;
-    return `<button class="tt-b ${done ? 'done' : ''} ${span > 1 ? 'wide' : ''}" data-act="ttInfo" data-arg="${bi}" style="top:${top}px;height:${h}px;left:calc(${left}% + 1px);width:calc(${width}% - 2px);background:${colorOf(i)}" aria-label="${esc(i.title)} ${esc(i.start)}부터 ${esc(i.end || '')}까지">
-      <span class="tt-t">${done ? '✓ ' : ''}${esc(name)}</span>${h > H * 1.6 ? `<span class="tt-h">${esc(i.start)}~${esc(i.end || '')}</span>` : ''}</button>`;
+    const same = b.dates.every((o) => o.s === b.dates[0].s && o.e === b.dates[0].e);
+    const tm = same ? `${esc(i.start)}~${esc(i.end || '')}` : '';
+    // 합친 칸에서 날마다 더 긴 부분은 그 요일 칸에 붙여서 그려요
+    const ext = span > 1 ? b.dates.map((o, j) => [[o.s, b.cs, 'up'], [b.ce, o.e, 'down']].filter(([a, z]) => z - a > 0).map(([a, z, dir]) =>
+      `<button class="tt-b tt-ext ${dir} ${done ? 'done' : ''}" data-act="ttInfo" data-arg="${bi}" tabindex="-1" aria-hidden="true" style="top:${yOf(a) - (dir === 'down' ? 4 : 0)}px;height:${((Math.min(z, hi) - Math.max(a, lo)) / 30) * H + 2}px;left:calc(${((k + j) / N) * 100}% + 1px);width:calc(${100 / N}% - 2px);background:${colorOf(i)}"></button>`).join('')).join('') : '';
+    return ext + `<button class="tt-b ${done ? 'done' : ''} ${span > 1 ? 'wide' : ''}" data-act="ttInfo" data-arg="${bi}" style="top:${top}px;height:${h}px;left:calc(${left}% + 1px);width:calc(${width}% - 2px);background:${colorOf(i)}" aria-label="${esc(i.title)}">
+      <span class="tt-t">${done ? '✓ ' : ''}${esc(name)}</span>${showTime && tm && h > H * 1.6 ? `<span class="tt-h">${tm}</span>` : ''}</button>`;
   }).join('');
 
   return `<div class="tt ${big ? 'big' : ''} ${N < 7 ? 'few' : ''}" style="--h:${H}px">
@@ -122,12 +132,15 @@ export function ttInfoSheet(editable) {
       <div class="tt-info-top" style="background:${x.color}">
         <p class="tt-info-title">${esc(x.title)}</p>
         ${x.full && !x.title.endsWith(x.full) ? `<p class="tt-info-full">${esc(x.full.replace(/ \+ /g, '\n'))}</p>` : ''}
-        <p class="tt-info-time">${esc(x.start)}${x.end ? ' ~ ' + esc(x.end) : ''}</p>
-        <p class="tt-info-days">${x.dates.map((o) => `${DAYNAME[parseYmd(o.d).getDay()]}(${parseYmd(o.d).getDate()}일)`).join(' · ')}</p>
+        ${x.dates.every((o) => o.start === x.dates[0].start && o.end === x.dates[0].end)
+          ? `<p class="tt-info-time">${esc(x.start)}${x.end ? ' ~ ' + esc(x.end) : ''}</p>
+        <p class="tt-info-days">${x.dates.map((o) => `${DAYNAME[parseYmd(o.d).getDay()]}(${parseYmd(o.d).getDate()}일)`).join(' · ')}</p>`
+          : x.dates.map((o) => `<p class="tt-info-row"><span>${DAYNAME[parseYmd(o.d).getDay()]}(${parseYmd(o.d).getDate()}일)</span> <b>${esc(o.start)}${o.end ? ' ~ ' + esc(o.end) : ''}</b></p>`).join('')}
       </div>
       ${x.note ? `<p class="tt-info-note">📝 ${esc(x.note)}</p>` : ''}
       ${x.dates.some((o) => o.status && o.status !== 'todo' && !x.leisure) ? `<p class="lbl">${x.dates.filter((o) => o.status !== 'todo').map((o) => `${DAYNAME[parseYmd(o.d).getDay()]} ${o.status === 'approved' ? '확인 완료 ✓' : '완료 (확인 대기)'}`).join(' · ')}</p>` : ''}
       ${editable ? x.dates.filter((o) => o.status === 'todo' && (o.kind === 'schedule' || o.kind === 'book')).map((o) => `<button class="btn soft full" data-act="ttEdit" data-arg="${o.kind}|${esc(o.id)}|${o.d}">${DAYNAME[parseYmd(o.d).getDay()]}요일(${parseYmd(o.d).getDate()}일)만 바꾸기</button>`).join('') : ''}
+      ${editable && x.dates.some((o) => o.kind === 'schedule' || o.kind === 'book') ? (() => { const o = x.dates.find((y) => y.kind === 'schedule' || y.kind === 'book'); return `<button class="btn soft full" data-act="ttAll" data-arg="${o.kind}|${esc(o.id)}">📅 전체 일정 바꾸기 (매주 반복)</button>`; })() : ''}
       <button class="btn primary full" data-act="ttInfoClose">닫기</button>
     </div>`;
 }
@@ -216,6 +229,15 @@ export function ttHandlers() {
       ui.ttSel = null; ui.ttBig = false;
       if (kind === 'book') ui.bookEdit = { bookId: id, date, opt: 'time' }; else ui.schedEdit = { id, date, opt: 'time' };
       rerender();
+    },
+    ttAll: (el) => {
+      const [kind, id] = el.dataset.arg.split('|');
+      ui.ttSel = null; ui.ttBig = false;
+      if (kind === 'book') { const bk = state.books.find((x) => x.id === id); if (bk) { ui.tab = 'prog'; ui.bookForm = JSON.parse(JSON.stringify({ ...bk, createdAt: null, updatedAt: null })); if (bk.plan && !bk.plan.week) ui.bookForm.plan.week = DEFAULT_WEEK(); } rerender(); window.scrollTo(0, 0); return; }
+      const sc = state.schedules.find((x) => x.id === id);
+      ui.schedEdit = null; ui.bookEdit = null; ui.tab = 'sched'; ui.schedView = 'day';
+      if (sc) { ui.day = sc.days[0] ?? ui.day; ui.form = { type: 'study', points: 30, ...sc, days: [...sc.days] }; }
+      rerender(); window.scrollTo(0, 0);
     },
     ttClose: () => { ui.ttBig = false; rerender(); },
     bookTableOpen: (el) => { ui.bookTable = el.dataset.arg; rerender(); },
