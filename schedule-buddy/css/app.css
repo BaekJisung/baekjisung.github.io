@@ -411,3 +411,4 @@ button.tt-b { cursor: pointer; }
 .pace button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; border: 1.5px solid #E5E7EB; background: #fff; border-radius: 12px; padding: 9px 12px; font: inherit; text-align: left; cursor: pointer; }
 .pace button span { font-size: 12.5px; color: var(--muted); }
 .pace button.on { border-color: #2563EB; background: #EFF6FF; }
+.catch-note { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: #FFF7ED; color: #7C2D12; font-size: 14px; line-height: 1.5; }

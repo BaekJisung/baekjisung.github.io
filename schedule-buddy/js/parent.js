@@ -5,6 +5,7 @@ import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSum
 import { bookTable } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
+import { catchupSheet, catchupHandlers } from './catchup.js';
 import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
@@ -46,6 +47,7 @@ export function parentView(ctx) {
     ${keySheet()}
     ${upsellSheet()}
     ${ttImportView()}
+    ${catchupSheet()}
     ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
@@ -83,6 +85,7 @@ export function parentView(ctx) {
     ...gradeHandlers(),
     ...memberHandlers(),
     ...ttImportHandlers(),
+    ...catchupHandlers(),
     ...planFormHandlers(readBookForm),
     schedView: (el) => { ui.schedView = el.dataset.arg; rerender(); },
     alarmOk: () => { state.alarm = null; rerender(); },
