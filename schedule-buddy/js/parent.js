@@ -15,7 +15,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems } from './bookplan.js';
+import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -386,10 +386,17 @@ export function bookCards(canEdit) {
     let st, cls, pct, left, right;
     if (planned) { // 메인 스케줄에 넣은 교재는 차시 기준 하나로만
       const ps = planSummary(b);
-      pct = ps.total ? Math.round((ps.done / ps.total) * 100) : 0;
       [st, cls] = ps.done >= ps.total && ps.total ? ['완료', 'green'] : ps.late ? ['늦어짐', 'orange'] : ['목표대로', 'blue'];
-      left = `차시 ${ps.done} / ${ps.total} (${pct}%)`;
-      right = ps.done >= ps.total ? '완료!' : `하루 ${ps.maxN > 1 ? '1~' + ps.maxN : 1}차시 · ${fmtMD(b.due)}까지`;
+      if (pageMode(b)) { // 목차 없는 교재는 쪽수로 보여줘요
+        const pg = ps.done >= ps.total ? b.total : pagesDone(b);
+        pct = b.total ? Math.round((pg / b.total) * 100) : 0;
+        left = `${pg} / ${b.total}쪽 (${pct}%)`;
+        right = ps.done >= ps.total ? '완료!' : `하루 약 ${pagesPerDay(b)}쪽 · ${fmtMD(b.due)}까지`;
+      } else {
+        pct = ps.total ? Math.round((ps.done / ps.total) * 100) : 0;
+        left = `차시 ${ps.done} / ${ps.total} (${pct}%)`;
+        right = ps.done >= ps.total ? '완료!' : `하루 ${ps.maxN > 1 ? '1~' + ps.maxN : 1}차시 · ${fmtMD(b.due)}까지`;
+      }
     } else {
       [st, cls] = BSTAT[p.status] || BSTAT.on; pct = p.pct;
       left = `${b.done || 0} / ${b.total}쪽 (${p.pct}%)`;
@@ -446,10 +453,10 @@ function bookForm() {
     ${bf._tight ? `<div class="card fit-ask" role="alert">
       <h2>이 목표는 조금 빠듯할 수 있어요</h2>
       <p>${bf._tight.cap.from === 'past'
-        ? `${esc(childName())}는 지난 4주 동안 공부하는 날 하루 평균 <b>${Math.round(bf._tight.cap.pp.perDay * 10) / 10}차시</b>를 했어요.`
-        : bf._tight.cap.from === 'parent' ? `전에 하루 <b>${bf._tight.cap.value}차시</b>까지는 적당하다고 알려주셨어요.`
-        : `${kidDoc().grade ? `${Number(kidDoc().grade) > 6 ? '중학 ' + (kidDoc().grade - 6) : '초등 ' + kidDoc().grade}학년 아이가` : '아이가'} 한 번 공부 시간에 하기 좋은 분량은 하루 <b>${bf._tight.cap.value}차시</b> 정도예요.`}
-        ${fmtMD(bf.due)}까지 끝내려면 하루 평균 <b>${bf._tight.need}차시</b>가 필요해요.</p>
+        ? `${esc(childName())}는 지난 4주 동안 공부하는 날 하루 평균 <b>${amt(bf, Math.round(bf._tight.cap.pp.perDay * 10) / 10)}</b>를 했어요.`
+        : bf._tight.cap.from === 'parent' ? `전에 하루 <b>${amt(bf, bf._tight.cap.value)}</b>까지는 적당하다고 알려주셨어요.`
+        : `${kidDoc().grade ? `${Number(kidDoc().grade) > 6 ? '중학 ' + (kidDoc().grade - 6) : '초등 ' + kidDoc().grade}학년 아이가` : '아이가'} 한 번 공부 시간에 하기 좋은 분량은 하루 <b>${amt(bf, bf._tight.cap.value)}</b> 정도예요.`}
+        ${fmtMD(bf.due)}까지 끝내려면 하루 평균 <b>${amt(bf, bf._tight.need)}</b>가 필요해요.</p>
       <p class="lbl">우리 아이에게는 어떤가요?</p>
       <button class="share-opt" data-act="tightFix" data-arg="fine"><b>😊 우리 아이에겐 적당해요</b><span>이대로 저장하고, 앞으로 이 정도 분량은 적당하다고 기억해요</span></button>
       <button class="share-opt" data-act="tightFix" data-arg="easy"><b>😎 오히려 여유 있어요</b><span>이대로 저장하고, 앞으로 이보다 조금 더 해도 된다고 기억해요</span></button>
@@ -542,7 +549,7 @@ function bookHandlers() {
         bf._sibAsked = true;
       }
       try { const bid = await saveBook(data, bf.id);
-        if (bid && bf._sib && bf._sibUse) { const { id: _x, ...kd } = bf._sib.key; await setKidDoc(state.kid, 'keys', bid, { ...kd, from: bf._sib.kidName }); toast(`${bf._sib.kidName}의 정답지를 불러왔어요`); } state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? (packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}차시)` : '저장했어요. 메인 스케줄에 차시를 넣었어요') : '저장했어요'); rerender(); }
+        if (bid && bf._sib && bf._sibUse) { const { id: _x, ...kd } = bf._sib.key; await setKidDoc(state.kid, 'keys', bid, { ...kd, from: bf._sib.kidName }); toast(`${bf._sib.kidName}의 정답지를 불러왔어요`); } state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? (!(data.units || []).length ? `저장했어요. ${fmtMD(data.due)}까지 하루 약 ${Math.ceil((Number(data.total) - Number(data.done)) / Math.max(1, fitCheck({ ...bf, id: bf.id || '_new', total: Number(data.total), done: Number(data.done), units: [], due: data.due, plan: bf.plan, sessDone: 0, over: {} }).days))}쪽씩 넣었어요` : packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}차시)` : '저장했어요. 메인 스케줄에 차시를 넣었어요') : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },
     bookDelete: async () => {

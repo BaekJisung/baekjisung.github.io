@@ -1,6 +1,6 @@
 // 부모 화면: 교재 계획 설정(교재 등록 화면 안)과, 메인 스케줄에서 교재 일정 바꾸기
 import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms, setBookFields } from './store.js';
-import { DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck } from './bookplan.js';
+import { DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt } from './bookplan.js';
 import { warnOverlap } from './overlap.js';
 import { catchupNote } from './catchup.js';
 import { isPremium, premiumBadge } from './member.js';
@@ -29,7 +29,7 @@ export function planFormSection(bf) {
     </div>
     <div class="field"><label for="b-units">단원과 차시 (목차)</label>
       <textarea id="b-units" class="inp area" rows="8" placeholder="단원 이름과 시작 쪽, 차시는 '-'로 시작\n예)\n1. 곱셈 6\n- (세 자리 수)×(한 자리 수) (1)\n- (세 자리 수)×(한 자리 수) (2)\n2. 나눗셈 40\n- (몇십)÷(몇)">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
-      <p class="lbl">차시를 적으면 하루에 한 차시씩, 안 적으면 쪽수를 나눠서 배정해요.</p></div>
+      <p class="lbl">차시를 적으면 하루에 한 차시씩 배정해요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
     <div class="field"><label>단원마다 추가로 하는 것</label>
       <div class="row wrap">
         ${['응용력 기르기', '단원평가'].map((x) => `<button class="chip-sel ${ex.includes(x) ? 'on' : ''}" data-act="bfExtra" data-arg="${x}" aria-pressed="${ex.includes(x)}">${x}</button>`).join('')}
@@ -37,7 +37,7 @@ export function planFormSection(bf) {
       </div>
       <div class="row"><input id="bf-extra" class="inp grow" placeholder="다른 것 추가 (예: 서술형 연습)" maxlength="20"><button class="btn soft small" data-act="bfExtraAdd">추가</button></div>
     </div>
-    <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 차시가 오늘 할 일로 떠요</span></span>
+    <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 분량(차시나 쪽수)이 오늘 할 일로 떠요</span></span>
       <button class="toggle ${plan.on ? 'on' : ''}" data-act="bfPlanOn" aria-pressed="${!!plan.on}">${plan.on ? '켜짐' : '꺼짐'}</button></div>
     ${plan.on ? `
       <div class="field"><label for="bf-startdate">언제부터 시작할까요?</label><input id="bf-startdate" class="inp" type="date" value="${esc(plan.startDate || ymd())}"></div>
@@ -56,7 +56,7 @@ export function planFormSection(bf) {
         <div class="pace">${PACES.map(([k, l, d]) => `<button class="${(plan.pace || 'normal') === k ? 'on' : ''}" data-act="bfPace" data-arg="${k}" aria-pressed="${(plan.pace || 'normal') === k}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
       </div>
       <div class="grid2">
-        <div class="field"><label for="bf-points">한 차시 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 30)}"></div>
+        <div class="field"><label for="bf-points">하루 분량 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 30)}"></div>
         <div class="field"><label>완료 확인 ${premiumBadge}</label>${isPremium()
           ? `<button class="toggle ${plan.camCheck ? 'on' : ''}" data-act="bfCam" style="min-height:50px">${plan.camCheck ? '📷 카메라 켜짐' : '카메라 꺼짐'}</button>`
           : '<button class="toggle locked" data-act="upsellOpen" style="min-height:50px">🔒 카메라 확인</button>'}</div>
@@ -131,8 +131,8 @@ export function planSummaryHtml(b) {
   if (!s.total) return '';
   return `<div class="plan-sum">
     ${s.next ? `<p class="lbl">다음: <b>${fmtMD(s.next.date)}${s.next.start ? ' ' + esc(s.next.start) : ''}</b> ${esc(s.next.session.short || s.next.session.title)}</p>` : ''}
-    ${s.last ? `<p class="lbl ${s.late ? 'warn-text' : ''}">${s.late ? `⚠️ 이대로면 ${fmtMD(s.last)}에 끝나요 (목표 ${fmtMD(b.due)}보다 늦어요 · 공부하는 요일을 늘려 주세요)` : `이대로면 ${fmtMD(s.last)}에 끝나요`}</p>` : (s.done >= s.total ? '<p class="lbl">모든 차시를 끝냈어요! 🎉</p>' : '')}
-    ${(() => { if (!(state.profile && state.profile.role === 'parent') || b.plan.pace === 'tight') return ''; if (b.plan.tightAck === b.due) return ''; const tc = targetCheck(b); return tc.tight && tc.cap.from === 'past' && tc.suggest && tc.suggest > b.due ? `<p class="lbl warn-text">🐢 지금 속도(하루 ${Math.round(tc.cap.pp.perDay * 10) / 10}차시)로는 빠듯해요. 하루 ${tc.need}차시가 필요해요.</p><div class="fit-btns"><button class="btn soft small" data-act="dueLater" data-arg="${esc(b.id)}|${tc.suggest}">끝나는 날을 ${fmtMD(tc.suggest)}로 늦추기</button><button class="btn ghost small" data-act="tightAck" data-arg="${esc(b.id)}|${b.due}">괜찮아요, 목표 지켜볼게요</button></div>` : ''; })()}
+    ${s.last ? `<p class="lbl ${s.late ? 'warn-text' : ''}">${s.late ? `⚠️ 이대로면 ${fmtMD(s.last)}에 끝나요 (목표 ${fmtMD(b.due)}보다 늦어요 · 공부하는 요일을 늘려 주세요)` : `이대로면 ${fmtMD(s.last)}에 끝나요`}</p>` : (s.done >= s.total ? '<p class="lbl">다 끝냈어요! 🎉</p>' : '')}
+    ${(() => { if (!(state.profile && state.profile.role === 'parent') || b.plan.pace === 'tight') return ''; if (b.plan.tightAck === b.due) return ''; const tc = targetCheck(b); return tc.tight && tc.cap.from === 'past' && tc.suggest && tc.suggest > b.due ? `<p class="lbl warn-text">🐢 지금 속도(하루 ${amt(b, Math.round(tc.cap.pp.perDay * 10) / 10)})로는 빠듯해요. 하루 ${amt(b, tc.need)}가 필요해요.</p><div class="fit-btns"><button class="btn soft small" data-act="dueLater" data-arg="${esc(b.id)}|${tc.suggest}">끝나는 날을 ${fmtMD(tc.suggest)}로 늦추기</button><button class="btn ghost small" data-act="tightAck" data-arg="${esc(b.id)}|${b.due}">괜찮아요, 목표 지켜볼게요</button></div>` : ''; })()}
     ${catchupNote(b)}
   </div>`;
 }

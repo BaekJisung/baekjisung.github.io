@@ -39,6 +39,21 @@ export function sessionsOf(b) {
   return out;
 }
 
+// 목차 없이 쪽수로만 나누는 교재
+export const pageMode = (b) => !(b.units || []).some((u) => u.name);
+export function pagesDone(b) {
+  const ss = sessionsOf(b); const n = Math.min(b.sessDone || 0, ss.length);
+  return n ? ss[n - 1].pz || ss[n - 1].page || 0 : (b.startDone || 0);
+}
+// 남은 쪽수를 남은 공부하는 날로 나눈 하루 평균
+export function pagesPerDay(b) {
+  const a = assignments(b); const ds = Object.keys(a);
+  if (!ds.length) return 0;
+  return Math.ceil(Math.max(0, b.total - pagesDone(b)) / ds.length);
+}
+// 차시 수를 교재 방식에 맞는 말로 (쪽수 교재는 쪽으로)
+export const amt = (b, x) => (pageMode(b) ? `${Math.round(x * Math.max(1, (b.plan && b.plan.pps) || 4))}쪽` : `${x}차시`);
+
 const skipEvents = () => new Set(state.events.flatMap((e) => e.skipDates || []));
 
 export function isStudyDay(b, d, evSkip) {
