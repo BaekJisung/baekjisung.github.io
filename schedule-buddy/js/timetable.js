@@ -41,16 +41,15 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
     xs.forEach((x) => { x.n = Math.max(...xs.filter((y) => y.s < x.e && x.s < y.e).map((y) => y.lane)) + 1; });
     return xs;
   });
-  // 이웃한 날의 같은 이름 칸은 시간이 30분 이상 겹치고 칸끼리 맞닿으면 하나로 이어요(계단 모양)
-  // 맞닿는다 = 앞날 칸이 그날 맨 오른쪽 줄, 다음날 칸이 그날 맨 왼쪽 줄
+  // 이웃한 날의 같은 이름 칸은 그날 혼자 있고 시간이 30분 이상 겹치면 하나로 이어요(계단 모양)
   const blocks = [];
   lay.forEach((xs, k) => xs.forEach((x) => {
     if (x.used) return;
     x.used = true; x.k = k;
     const segs = [x];
     let cur = x;
-    while (cur.k + 1 < N && cur.lane === cur.n - 1) {
-      const y = lay[cur.k + 1].find((z) => !z.used && z.lane === 0 && keyOf(z.i) === keyOf(x.i) && (z.i.status !== 'todo') === (x.i.status !== 'todo')
+    while (cur.k + 1 < N && cur.n === 1) { // 겹치는 일정이 있는 날은 합치지 않아요
+      const y = lay[cur.k + 1].find((z) => !z.used && z.n === 1 && keyOf(z.i) === keyOf(x.i) && (z.i.status !== 'todo') === (x.i.status !== 'todo')
         && Math.min(cur.e, z.e) - Math.max(cur.s, z.s) >= 30);
       if (!y) break;
       y.used = true; y.k = cur.k + 1; segs.push(y); cur = y;
