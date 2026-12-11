@@ -508,3 +508,9 @@ button.tt-b { cursor: pointer; }
 .hist-row p { margin: 0; }
 .hist-date { width: 44px; display: flex; flex-direction: column; font-weight: 800; flex: none; }
 .hist-st { display: flex; flex-direction: column; align-items: center; font-size: 16px; }
+
+/* 내 일정 */
+.pev-card { gap: 6px; }
+.pev-row { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; border-top: 1px solid #EEF0F4; background: none; padding: 9px 2px; font: inherit; text-align: left; cursor: pointer; }
+.pev-row .grow { display: flex; flex-direction: column; gap: 2px; }
+.pev-date { width: 58px; display: flex; flex-direction: column; font-weight: 800; flex: none; font-size: 14px; }

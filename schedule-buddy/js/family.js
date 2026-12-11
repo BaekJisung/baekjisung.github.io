@@ -4,6 +4,7 @@ import {
 } from './firebase.js';
 import { state, rerender, selectKid, addKid, saveFamilyFields, notifyUid, fid, kidById } from './store.js';
 import { esc, toast, ymd, addDays, parseYmd, fmtMD, toMin, DAYS } from './util.js';
+import { peventCard, peventSheet, peventHandlers } from './pevents.js';
 
 export const EMOJIS = ['🐰', '🦁', '🐻', '🐼', '🦊', '🐯', '🐶', '🐱', '🐥', '🐬', '🦄', '🌟'];
 export const KID_COLORS = ['#2563EB', '#E8590C', '#16A34A', '#9333EA', '#DB2777', '#0891B2'];
@@ -110,6 +111,7 @@ export function familyHome() {
           ${s.waiting ? `<span class="kid-alert">확인 ${s.waiting}개</span>` : ''}
         </button>`; }).join('')}</div>` : '<div class="card"><h2>아이를 추가해 주세요</h2><p class="lbl">아이마다 일정·교재·보상을 따로 관리해요.</p></div>'}
       <button class="btn soft full" data-act="kidAddOpen">+ 아이 추가</button>
+      ${peventCard()}
 
       <div class="card">
         <div class="row between"><h2>${ui.rideDay === 'tomorrow' ? '내일' : '오늘'} 이동 일정</h2>
@@ -120,8 +122,9 @@ export function familyHome() {
     </div>
     ${kidAddSheet()}
     ${rideSheet()}
-    ${famSettingsSheet()}`;
-  return { html, handlers: familyHandlers() };
+    ${famSettingsSheet()}
+    ${peventSheet()}`;
+  return { html, handlers: { ...familyHandlers(), ...peventHandlers() } };
 }
 
 // 아이 추가

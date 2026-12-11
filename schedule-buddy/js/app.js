@@ -5,6 +5,7 @@ import {
 import { state, setRenderer, rerender, clearSubs, subscribeFamily, selectKid, addKid, cleanupOldChecks } from './store.js';
 import { familyHome, watchSummaries, stopSummaries, EMOJIS, KID_COLORS } from './family.js';
 import { splashView, splashSeen, markSplash } from './splash.js';
+import { watchPevents, stopPevents } from './pevents.js';
 import { esc, toast, deviceName, isIOS, isStandalone, icon } from './util.js';
 import { parentView } from './parent.js';
 import { childView, checkAlarms } from './child.js';
@@ -265,7 +266,7 @@ function viewDisconnected() {
 
 // ---------- 데이터 불러오기 ----------
 async function loadProfile() {
-  clearSubs(); stopSummaries(); state.kid = null; state.kids = [];
+  clearSubs(); stopSummaries(); stopPevents(); state.kid = null; state.kids = [];
   const uid = state.user.uid;
   const snap = await getDoc(doc(db, 'users', uid));
   state.profile = snap.exists() ? snap.data() : null;
@@ -304,6 +305,7 @@ async function loadProfile() {
     draw();
   }, (e) => { console.error(e); if (isChild) go('disconnected'); }));
   subscribeFamily(pickKid);
+  if (!isChild) watchPevents();
   refreshPush();
   setTimeout(cleanupOldChecks, 5000);
 }
@@ -319,7 +321,7 @@ onAuthStateChanged(auth, async (user) => {
   state.user = user;
   if (!user) {
     clearSubs();
-    stopSummaries();
+    stopSummaries(); stopPevents();
     Object.assign(state, { profile: null, family: null, members: [], invite: null, kids: [], kid: null, schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [] });
     state.ui.tab = 'today'; state.ui.form = null; state.ui.bookForm = null;
     if (screen !== 'join') go('landing');

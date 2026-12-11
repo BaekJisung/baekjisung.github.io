@@ -10,6 +10,7 @@ import { loadCard, studyMins } from './timer.js';
 import { wrongCard, wrongView, reviewSheet, reportView, reviewHandlers } from './review.js';
 import { onboardCard, onboardHandlers } from './onboard.js';
 import { historyView, historyHandlers } from './history.js';
+import { peventCard, peventSheet, peventHandlers } from './pevents.js';
 import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
@@ -56,6 +57,7 @@ export function parentView(ctx) {
     ${reviewSheet()}
     ${reportView()}
     ${historyView()}
+    ${peventSheet()}
     ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
@@ -99,6 +101,7 @@ export function parentView(ctx) {
     ...reviewHandlers(),
     ...onboardHandlers(),
     ...historyHandlers(),
+    ...peventHandlers(),
     loadOk: async (el) => { try { await saveKidFields(state.kid, { loadOk: Number(el.dataset.arg) }); toast('이 정도 집공부는 괜찮다고 기억할게요'); } catch (e) { toast('저장하지 못했어요'); } },
     loadAck: async (el) => { try { await saveKidFields(state.kid, { loadAck: el.dataset.arg }); } catch (e) { toast('저장하지 못했어요'); } },
     ...planFormHandlers(readBookForm),
@@ -140,6 +143,7 @@ function todayTab() {
     ${onboardCard()}
     ${overlapCard()}
     ${loadCard()}
+    ${state.kids.length > 1 ? '' : peventCard()}
     <div class="row"><button class="btn soft grow" data-act="reportOpen">📊 이번 주 리포트</button><button class="btn soft grow" data-act="histOpen" data-arg="all">📖 공부 기록</button></div>
     <div class="card stats">
       <div><p class="lbl">오늘 할 일</p><p class="num">${work.length}</p></div>
