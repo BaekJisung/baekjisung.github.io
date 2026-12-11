@@ -170,14 +170,14 @@ export async function markDone(item, date) {
   notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, 'done');
 }
 export async function undoDone(item) {
-  await deleteDoc(ref('checks', item.key)).catch(() => {});
+  await deleteCheck(item.key);
   if (item.points > 0) await deleteDoc(ref('ledger', 'pt_' + item.key)).catch(() => {});
   if (item.kind === 'book') { await deleteDoc(ref('completions', item.key)); await updateDoc(ref('books', item.id), { sessDone: increment(-(item.n || 1)) }); }
   else if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
   else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
 }
 export async function approve(item, date) {
-  deleteDoc(ref('checks', item.key)).catch(() => {}); // 확인했으니 사진은 지워요
+  deleteCheck(item.key); // 확인했으니 사진은 지워요 (채점 결과 글자만 남아요)
   if (item.points > 0) {
     await setDoc(ref('ledger', 'pt_' + item.key), {
       kind: 'earn', amount: item.points, status: 'confirmed', reason: item.title, date, confirmedAt: serverTimestamp(), createdAtMs: Date.now()
@@ -325,6 +325,21 @@ export async function saveCheck(item, date, frames, range, hi) {
     date, title: item.title, frames: frames.slice(0, 10), range: range || '', pages: pages.length,
     bookId: item.kind === 'book' ? item.id : '', by: state.user.uid, createdAt: serverTimestamp()
   });
+}
+// 숙제 사진 지우기 (선명한 사진 + 작은 사진)
+export async function deleteCheck(key, pages) {
+  const n = pages ?? (state.checks[key] ? state.checks[key].pages || 0 : 10);
+  for (let i = 0; i < Math.max(n, 0); i++) await deleteDoc(ref('checks', key, 'pages', 'p' + i)).catch(() => {});
+  await deleteDoc(ref('checks', key)).catch(() => {});
+}
+// 부모님이 확인하지 않은 채 7일이 지난 숙제 사진도 지워요
+export function cleanupOldChecks() {
+  if (!state.profile || state.profile.role !== 'parent') return;
+  const cutoff = addDays(ymd(), -7);
+  const un = onSnapshot(query(col('checks'), where('date', '<', cutoff)), (qs) => {
+    un();
+    qs.docs.forEach((d) => deleteCheck(d.id, d.data().pages || 0));
+  }, () => {});
 }
 export async function loadCheckPages(key) {
   const c = state.checks[key]; if (!c) return [];

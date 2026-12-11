@@ -11,9 +11,9 @@ const tally = (items) => items.reduce((m, x) => { m[x.mark] = (m[x.mark] || 0) +
 // 부모 오늘 목록의 사진 아래
 export function gradeRow(i) {
   const c = state.checks[i.key];
-  if (!c || !(c.frames || []).length) return '';
   const g = state.grades[i.key];
-  if (busy[i.key]) return `<p class="grade-row"><span class="spin dark"></span> AI가 채점하는 중… (사진 ${c.pages || c.frames.length}장, 30초~1분)</p>`;
+  if ((!c || !(c.frames || []).length) && !(g && g.items)) return '';
+  if (busy[i.key]) return `<p class="grade-row"><span class="spin dark"></span> AI가 채점하는 중… (30초~1분)</p>`;
   if (!g || !g.items) return `<button class="btn soft small" data-act="gradeRun" data-arg="${esc(i.key)}">🤖 AI 채점하기</button>`;
   const t = tally(g.items);
   return `<button class="grade-sum" data-act="gradeOpen" data-arg="${esc(i.key)}">📝 채점 ${g.items.length}문제 · ❌ ${t.wrong || 0}${t.unsure ? ` · ❓ ${t.unsure}` : ''}${t.blank ? ` · ⬜ ${t.blank}` : ''}${g.share && g.share !== 'none' ? ' · 아이에게 보냄' : ''} <span>결과 보기 ›</span></button>`;
@@ -70,7 +70,7 @@ export function gradeView() {
         ${[['nums', '틀린 번호만 보내기', '정답은 안 보여요. 스스로 다시 풀어요'], ['full', '정답과 풀이까지 보내기', '정답을 보고 고쳐요'], ['none', '보내지 않기', '부모님만 봐요']].map(([k, l, d]) => `
           <button class="share-opt ${g.share === k ? 'on' : ''}" data-act="gradeShare" data-arg="${k}"><b>${l}</b><span>${d}</span></button>`).join('')}
       </div>
-      <button class="btn ghost full" data-act="gradeRun" data-arg="${esc(key)}">사진부터 다시 채점하기</button>
+      ${state.checks[key] ? `<button class="btn ghost full" data-act="gradeRun" data-arg="${esc(key)}">사진부터 다시 채점하기</button>` : '<p class="lbl center">확인을 눌러서 숙제 사진은 지워졌고, 채점 결과만 남아 있어요.</p>'}
     </div></div>`;
 }
 
