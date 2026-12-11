@@ -2,6 +2,7 @@
 import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms } from './store.js';
 import { DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor } from './bookplan.js';
 import { warnOverlap } from './overlap.js';
+import { isPremium, premiumBadge } from './member.js';
 import { fileToB64, aiToc, applyToc } from './ai.js';
 import { listen, voiceSupported } from './voice.js';
 import { icon, esc, toast, DAYS, ymd, addDays, parseYmd, fmtMD } from './util.js';
@@ -52,7 +53,9 @@ export function planFormSection(bf) {
       </div>
       <div class="grid2">
         <div class="field"><label for="bf-points">한 차시 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 30)}"></div>
-        <div class="field"><label>완료 확인</label><button class="toggle ${plan.camCheck ? 'on' : ''}" data-act="bfCam" style="min-height:50px">${plan.camCheck ? '📷 카메라 켜짐' : '카메라 꺼짐'}</button></div>
+        <div class="field"><label>완료 확인 ${premiumBadge}</label>${isPremium()
+          ? `<button class="toggle ${plan.camCheck ? 'on' : ''}" data-act="bfCam" style="min-height:50px">${plan.camCheck ? '📷 카메라 켜짐' : '카메라 꺼짐'}</button>`
+          : '<button class="toggle locked" data-act="upsellOpen" style="min-height:50px">🔒 카메라 확인</button>'}</div>
       </div>` : ''}`;
 }
 

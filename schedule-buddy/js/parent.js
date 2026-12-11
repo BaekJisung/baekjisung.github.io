@@ -4,6 +4,7 @@ import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
+import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
@@ -42,6 +43,7 @@ export function parentView(ctx) {
     ${schedSheet()}
     ${gradeView()}
     ${keySheet()}
+    ${upsellSheet()}
     ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
@@ -77,6 +79,7 @@ export function parentView(ctx) {
     ...overlapHandlers(),
     ...schedSheetHandlers(),
     ...gradeHandlers(),
+    ...memberHandlers(),
     ...planFormHandlers(readBookForm),
     schedView: (el) => { ui.schedView = el.dataset.arg; rerender(); },
     alarmOk: () => { state.alarm = null; rerender(); },
@@ -244,8 +247,8 @@ function scheduleForm() {
       ${fm.type !== 'leisure' ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 30)}"></div>` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>시작할 때 도착했는지 아이에게 묻기<br><span class="lbl">학원처럼 가는 곳이면 켜주세요. 아이가 누르면 부모님께 알림이 가요</span></span>
         <button class="toggle ${fm.askArrival ? 'on' : ''}" data-act="formArrive" aria-pressed="${!!fm.askArrival}">${fm.askArrival ? '켜짐' : '꺼짐'}</button></div>` : ''}
-      ${fm.type !== 'leisure' ? `<div class="row between"><span>완료할 때 카메라로 숙제 확인<br><span class="lbl">숙제처럼 확인이 필요한 일정에 켜주세요</span></span>
-        <button class="toggle ${fm.camCheck ? 'on' : ''}" data-act="formCam" aria-pressed="${!!fm.camCheck}">${fm.camCheck ? '켜짐' : '꺼짐'}</button></div>` : ''}
+      ${fm.type !== 'leisure' ? `<div class="row between"><span>완료할 때 카메라로 숙제 확인 ${premiumBadge}<br><span class="lbl">숙제처럼 확인이 필요한 일정에 켜주세요</span></span>
+        ${isPremium() ? `<button class="toggle ${fm.camCheck ? 'on' : ''}" data-act="formCam" aria-pressed="${!!fm.camCheck}">${fm.camCheck ? '켜짐' : '꺼짐'}</button>` : '<button class="toggle locked" data-act="upsellOpen">🔒</button>'}</div>` : ''}
       <div class="row between"><span>${fm.type === 'leisure' ? '끝나기 10분 전·끝날 때 아이 폰 알림 (소리)' : '시작 10분 전·시작할 때 아이 폰 알림'}</span>
         <button class="toggle ${fm.alarm !== false ? 'on' : ''}" data-act="formAlarm" aria-pressed="${fm.alarm !== false}">${fm.alarm !== false ? '켜짐' : '꺼짐'}</button></div>
       <p class="err" id="f-err" hidden></p>
@@ -350,7 +353,7 @@ export function bookCards(canEdit) {
         <div class="row">
           ${hasPlan(b) ? `<button class="btn soft small grow" data-act="bookTableOpen" data-arg="${esc(b.id)}">📋 일일 스케줄표</button>` : ''}
           <button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>
-          ${canEdit ? `<button class="btn ghost small" data-act="keyOpen" data-arg="${esc(b.id)}">🔑 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}
+          ${canEdit ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}
           ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
         </div>`}
     </div>`;
@@ -471,6 +474,7 @@ function moreTab(ctx) {
   const invLeft = inv ? Math.max(0, Math.ceil((inv.expiresAt - Date.now()) / 60000)) : 0;
   return `
     ${parentPushCard()}
+    ${planCard()}
     <div class="card">
       <div class="row between"><h2>아이 기기 연결</h2><span class="chip ${kids.length ? '' : 'gray'}">${kids.length ? kids.length + '대 연결됨' : '아직 없음'}</span></div>
       ${inv && invLeft > 0 ? `

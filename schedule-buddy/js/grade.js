@@ -3,6 +3,7 @@ import { state, rerender, loadCheckPages, saveGrade, saveKeyPages, clearKey, not
 import { aiReadHomework, aiReadKey, gradeHomework, fileToB64 } from './ai.js';
 import { esc, toast, fmtMD } from './util.js';
 import { dot } from './badges.js';
+import { isPremium } from './member.js';
 
 const MARK = { ok: ['✅', '맞음'], wrong: ['❌', '틀림'], unsure: ['❓', '확인 필요'], blank: ['⬜', '안 풀었음'] };
 const busy = {};
@@ -10,6 +11,7 @@ const tally = (items) => items.reduce((m, x) => { m[x.mark] = (m[x.mark] || 0) +
 
 // 부모 오늘 목록의 사진 아래
 export function gradeRow(i) {
+  if (!isPremium()) return '';
   const c = state.checks[i.key];
   const g = state.grades[i.key];
   if ((!c || !(c.frames || []).length) && !(g && g.items)) return '';
@@ -76,6 +78,7 @@ export function gradeView() {
 
 // 아이 오늘 탭
 export function childGradeCards() {
+  if (!isPremium()) return '';
   const list = Object.values(state.grades).filter((g) => g.share && g.share !== 'none' && !g.redone && g.items && g.items.some((x) => x.mark === 'wrong' || x.mark === 'blank'));
   return list.map((g) => {
     const xs = g.items.filter((x) => x.mark === 'wrong' || x.mark === 'blank');
@@ -91,7 +94,7 @@ export function childGradeCards() {
     </div>`;
   }).join('');
 }
-export const childGradeDot = () => Object.values(state.grades).some((g) => g.share && g.share !== 'none' && !g.redone && (g.items || []).some((x) => x.mark === 'wrong' || x.mark === 'blank'));
+export const childGradeDot = () => isPremium() && Object.values(state.grades).some((g) => g.share && g.share !== 'none' && !g.redone && (g.items || []).some((x) => x.mark === 'wrong' || x.mark === 'blank'));
 
 // 정답지 등록 (교재 카드 → 🔑 정답지)
 export function keySheet() {
@@ -133,7 +136,7 @@ document.addEventListener('change', async (e) => {
 export function gradeHandlers() {
   const ui = state.ui;
   return {
-    gradeRun: (el) => { const key = el.dataset.arg; if (!busy[key]) runGrade(key); },
+    gradeRun: (el) => { const key = el.dataset.arg; if (!isPremium()) { ui.upsell = true; rerender(); return; } if (!busy[key]) runGrade(key); },
     gradeOpen: (el) => { ui.gradeKey = el.dataset.arg; rerender(); },
     gradeClose: () => { ui.gradeKey = null; rerender(); },
     gradeFlip: async (el) => {

@@ -3,6 +3,7 @@ import {
   db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp, increment, deleteField
 } from './firebase.js';
 import { bookItems, upcomingTimed, assignments } from './bookplan.js';
+import { isPremium } from './member.js';
 import { ymd, addDays, toMin, daysBetween } from './util.js';
 
 export const state = {
@@ -43,6 +44,7 @@ export function subscribeData() {
     state.schedules = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     rerender();
   }, err));
+  state.unsub.push(onSnapshot(ref('meta', 'plan'), (snap) => { state.plan = snap.exists() ? snap.data() : null; rerender(); }, () => {}));
   state.unsub.push(onSnapshot(ref('meta', 'overlaps'), (snap) => {
     state.overlapOk = (snap.exists() && snap.data().ok) || {};
     rerender();
@@ -109,12 +111,12 @@ export function itemsFor(date) {
     const leisure = s.type === 'leisure';
     const changed = !!(o.extra || o.start || o.any);
     items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end), note: s.note || '', changed,
-      leisure, points: leisure ? 0 : (s.points ?? 30), cam: !leisure && !!s.camCheck, arrive: !leisure && !!s.askArrival, status: c ? c.status : 'todo', doneAt: c && c.doneAt });
+      leisure, points: leisure ? 0 : (s.points ?? 30), cam: !leisure && !!s.camCheck && isPremium(), arrive: !leisure && !!s.askArrival, status: c ? c.status : 'todo', doneAt: c && c.doneAt });
   });
   state.tasks.forEach((t) => {
     if (t.date !== date) return;
     items.push({ kind: 'task', id: t.id, key: t.id, title: t.title, start: t.time || '', end: '', note: t.note || '',
-      leisure: false, points: t.points ?? 20, cam: t.camCheck !== false, status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
+      leisure: false, points: t.points ?? 20, cam: t.camCheck !== false && isPremium(), status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
   });
   bookItems(date).forEach((x) => items.push(x));
   return items.sort((a, b) => toMin(a.start) - toMin(b.start));

@@ -1,5 +1,6 @@
 // 교재 계획: 단원·차시를 공부하는 날에 하나씩 배정하고, 메인 스케줄과 연동해요
 import { state } from './store.js';
+import { isPremium } from './member.js';
 import { ymd, addDays, parseYmd, toMin } from './util.js';
 
 export const DEFAULT_WEEK = () => ({
@@ -129,14 +130,14 @@ export function bookItems(date) {
     const pts = b.plan.points ?? 30;
     if (comp) {
       out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${comp.sessionTitle || ''}`, start: comp.start || '', end: comp.end || '', note: '',
-        leisure: false, points: pts * (comp.n || 1), cam: !!b.plan.camCheck, status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n || 1, page: comp.page, any: !comp.start });
+        leisure: false, points: pts * (comp.n || 1), cam: !!b.plan.camCheck && isPremium(), status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n || 1, page: comp.page, any: !comp.start });
       continue;
     }
     if (date < today) continue;
     const a = assignments(b)[date];
     if (!a) continue;
     out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${a.session.title}`, sessionTitle: a.session.title, start: a.start, end: a.end, note: a.n > 1 ? `오늘은 ${a.n}차시` : '',
-      leisure: false, points: pts * (a.n || 1), cam: !!b.plan.camCheck, status: 'todo', sessionIdx: a.idx, n: a.n || 1, page: a.session.page, any: !a.start });
+      leisure: false, points: pts * (a.n || 1), cam: !!b.plan.camCheck && isPremium(), status: 'todo', sessionIdx: a.idx, n: a.n || 1, page: a.session.page, any: !a.start });
   }
   return out;
 }
