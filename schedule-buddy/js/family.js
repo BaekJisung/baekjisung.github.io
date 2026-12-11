@@ -247,7 +247,7 @@ export function familyHandlers() {
       const name = document.getElementById('kid-name').value.trim();
       if (!name) { toast('이름을 적어 주세요'); return; }
       el.disabled = true;
-      try { await addKid({ name, emoji: ui.kidAdd.emoji, color: ui.kidAdd.color }); ui.kidAdd = null; toast(`${name}를 추가했어요`); }
+      try { const id = await addKid({ name, emoji: ui.kidAdd.emoji, color: ui.kidAdd.color }); ui.kidAdd = null; toast(`${name}를 추가했어요. 처음 시작 도우미를 따라 해 보세요`); ui.tab = 'today'; selectKid(id); }
       catch (e) { console.error(e); el.disabled = false; toast('추가하지 못했어요'); }
       rerender();
     },

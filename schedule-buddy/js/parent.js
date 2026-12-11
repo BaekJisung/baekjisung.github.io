@@ -8,6 +8,7 @@ import { ttImportView, ttImportHandlers } from './ttimport.js';
 import { catchupSheet, catchupHandlers } from './catchup.js';
 import { loadCard, studyMins } from './timer.js';
 import { wrongCard, wrongView, reviewSheet, reportView, reviewHandlers } from './review.js';
+import { onboardCard, onboardHandlers } from './onboard.js';
 import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
@@ -94,6 +95,7 @@ export function parentView(ctx) {
     ...ttImportHandlers(),
     ...catchupHandlers(),
     ...reviewHandlers(),
+    ...onboardHandlers(),
     loadOk: async (el) => { try { await saveKidFields(state.kid, { loadOk: Number(el.dataset.arg) }); toast('이 정도 집공부는 괜찮다고 기억할게요'); } catch (e) { toast('저장하지 못했어요'); } },
     loadAck: async (el) => { try { await saveKidFields(state.kid, { loadAck: el.dataset.arg }); } catch (e) { toast('저장하지 못했어요'); } },
     ...planFormHandlers(readBookForm),
@@ -132,6 +134,7 @@ function todayTab() {
   const waiting = work.filter((i) => i.status === 'done').length;
   const tomorrow = itemsFor(addDays(ymd(), 1));
   return `
+    ${onboardCard()}
     ${overlapCard()}
     ${loadCard()}
     <button class="btn soft full" data-act="reportOpen">📊 이번 주 리포트 보기</button>
