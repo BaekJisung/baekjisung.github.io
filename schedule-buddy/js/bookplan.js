@@ -282,12 +282,8 @@ export function capacity(b) {
   if (said > base.value) return { ...base, value: said, from: 'parent', said };
   return base;
 }
-export function maxPerDay(b) {
-  const pace = (b.plan && b.plan.pace) || 'normal';
-  if (pace === 'easy') return 1;
-  if (pace === 'tight') return 99;
-  return Math.max(1, Math.floor(capacity(b).value + 0.25));
-}
+// 하루에 몇 차시까지: 공부량 추천은 하지 않고, 끝낼 날짜에 맞춰 고르게 나눠요
+export function maxPerDay() { return 99; }
 // 목표가 빠듯한지 판단: 필요한 하루 분량 vs 아이에게 적당한 분량
 export function targetCheck(b) {
   const one = computeAssign({ ...b, plan: { ...b.plan, pace: 'easy' } }, 'none');

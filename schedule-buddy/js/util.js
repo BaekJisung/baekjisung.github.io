@@ -45,3 +45,11 @@ export const icon = {
   check: (c = '#1E7A4F', s = 48) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12l3 3 5-6"/></svg>`,
   trash: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>'
 };
+
+// 아이 폰 소리 울리기: 아이폰 '나의 찾기' 앱을 열어요 (무음이어도 소리가 나요)
+export function ringKid() {
+  toast('나의 찾기에서 아이 기기를 고르고 "사운드 재생"을 눌러 주세요', 4000);
+  const t0 = Date.now();
+  setTimeout(() => { if (!document.hidden && Date.now() - t0 < 3000) window.open('https://www.icloud.com/find', '_blank'); }, 1500);
+  window.location.href = 'findmy://';
+}

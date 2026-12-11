@@ -4,7 +4,9 @@ import {
 } from './firebase.js';
 import { state, rerender, selectKid, addKid, saveFamilyFields, notifyUid, fid, kidById } from './store.js';
 import { esc, toast, ymd, addDays, parseYmd, fmtMD, toMin, DAYS } from './util.js';
-import { peventCard, peventSheet, peventHandlers } from './pevents.js';
+import { peventSheet, peventHandlers } from './pevents.js';
+import { voiceSupported } from './voice.js';
+import { icon, ringKid } from './util.js';
 
 export const EMOJIS = ['🐰', '🦁', '🐻', '🐼', '🦊', '🐯', '🐶', '🐱', '🐥', '🐬', '🦄', '🌟'];
 export const KID_COLORS = ['#2563EB', '#E8590C', '#16A34A', '#9333EA', '#DB2777', '#0891B2'];
@@ -41,6 +43,7 @@ function schedOn(s, d) {
   if (!o.extra) {
     if (skipOn(d) || !(s.days || []).includes(wd)) return null;
     if (s.startDate && d < s.startDate) return null;
+    if (s.until && d > s.until) return null;
   }
   return { ...s, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end) };
 }
@@ -81,27 +84,73 @@ export function ridesOn(d) {
   out.forEach((x, i) => { x.clash = out.some((y, j) => j !== i && y.who && y.who === x.who && Math.abs(toMin(y.at) - toMin(x.at)) < 30 && y.s.id !== x.s.id); });
   return out;
 }
-function rideRow(x) {
+
+// ---------- 첫 화면 ----------
+// ---------- 내 일정: 내 개인 일정 + 가족 전체 픽업·드랍 (내가 맡은 건 강조) ----------
+const leadTx = (m) => (m === 0 ? '정각' : m >= 1440 ? '하루 전' : m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 60) + '분' : ''} 전` : `${m}분 전`);
+function myItems(d) {
+  const me = state.user.uid;
+  const ev = (state.pevents || []).filter((e) => (e.uid === me || e.shared) && e.date === d).map((e) => ({ t: e.time || '', kind: 'pev', e, mine: e.uid === me }));
+  const rides = ridesOn(d).map((x) => ({ t: x.at, kind: 'ride', x, mine: x.who === me }));
+  return [...ev, ...rides].sort((a, b) => (a.t ? toMin(a.t) : -1) - (b.t ? toMin(b.t) : -1));
+}
+function myRow(it) {
+  if (it.kind === 'pev') {
+    const e = it.e;
+    return `<button class="my-row ${it.mine ? 'mine' : ''}" data-act="pevEdit" data-arg="${esc(e.id)}">
+      <span class="my-time">${esc(e.time || '종일')}</span>
+      <span class="grow"><b>${esc(e.title)}</b><span class="lbl">🔔 ${leadTx(e.lead ?? 30)}${e.shared ? (it.mine ? ' · 가족 공유' : ' · ' + esc(parentName(e.uid)) + ' 일정') : ''}</span></span></button>`;
+  }
+  const x = it.x;
   const st = x.status === 'me' ? `<span class="chip green">${esc(parentName(x.who))} ✓</span>`
     : x.status === 'asked' ? `<span class="chip orange">${esc(parentName(x.who))}에게 부탁함</span>`
     : x.status === 'declined' ? '<span class="chip orange">다시 정해야 해요</span>'
-    : `<span class="chip">${x.who ? esc(parentName(x.who)) : '부모님 모두'}</span>`;
-  return `<button class="ride-row ${x.clash ? 'clash' : ''}" data-act="rideOpen" data-arg="${esc(x.key)}">
-    <span class="ride-time">${esc(x.at)}</span>
+    : `<span class="chip ${it.mine ? 'blue' : 'gray'}">${x.who ? esc(parentName(x.who)) : '부모님 모두'}</span>`;
+  return `<button class="my-row ride ${it.mine ? 'mine' : ''} ${x.clash ? 'clash' : ''}" data-act="rideOpen" data-arg="${esc(x.key)}">
+    <span class="my-time">${esc(x.at)}</span>
     <span class="grow"><b>${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'}</b> ${esc(x.kid.emoji || '')} ${esc(x.kid.name)} ${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}
-      <span class="lbl">${x.lead}분 전 알림${x.clash ? ' · ⚠️ 같은 사람이 비슷한 시간에 두 곳' : ''}</span></span>
+      <span class="lbl">${it.mine ? '<b class="my-tag">내 차례</b> · ' : ''}${x.lead}분 전 알림${x.clash ? ' · ⚠️ 같은 사람이 비슷한 시간에 두 곳' : ''}</span></span>
     ${st}</button>`;
 }
+export function myScheduleCard() {
+  const today = ymd(), tmr = addDays(today, 1);
+  const group = (d, label) => { const xs = myItems(d); return `<p class="my-day">${label} · ${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}</p>${xs.length ? xs.map(myRow).join('') : '<p class="lbl my-empty">일정이 없어요</p>'}`; };
+  return `<div class="card my-card">
+    <div class="row between"><h2>📅 내 일정</h2>
+      ${voiceSupported() ? `<button class="btn primary small" data-act="pevMic">${icon.mic()} 말로 넣기</button>` : ''}</div>
+    ${group(today, '오늘')}
+    ${group(tmr, '내일')}
+    <div class="row between my-foot"><button class="link-btn" data-act="pevNew">직접 적어서 넣기</button><button class="link-btn" data-act="myAllOpen">전체 보기 ›</button></div>
+    <p class="lbl">픽업·드랍은 가족 모두의 일정이 보여요. 내가 맡은 건 파란색이에요. 누르면 내가 갈지, 다른 보호자에게 부탁할지 정할 수 있어요.</p>
+  </div>`;
+}
+// 나의 일정 전체 (앞으로 30일)
+export function myAllSheet() {
+  if (!state.ui.myAll) return '';
+  const days = [...Array(30)].map((_, i) => addDays(ymd(), i));
+  const body = days.map((d) => { const xs = myItems(d); return xs.length ? `<p class="my-day">${d === ymd() ? '오늘 · ' : d === addDays(ymd(), 1) ? '내일 · ' : ''}${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}</p>${xs.map(myRow).join('')}` : ''; }).join('');
+  return `<div class="sheet-back" data-act="myAllClose"></div>
+    <div class="sheet tall" role="dialog" aria-label="나의 일정">
+      <div class="row between"><h2 style="font-size:18px">📅 나의 일정</h2><button class="icon-btn" data-act="myAllClose" aria-label="닫기">✕</button></div>
+      <p class="lbl">앞으로 30일 동안의 내 일정과 가족 픽업·드랍이에요.</p>
+      ${body || '<p class="lbl">앞으로 30일 동안 일정이 없어요.</p>'}
+      <button class="btn soft full" data-act="pevNew">+ 내 일정 넣기</button>
+    </div>`;
+}
+// 아이 화면(부모)에서도 쓰는 동작
+export function myHandlers() {
+  const h = familyHandlers(); const out = {};
+  Object.keys(h).filter((k) => /^ride|^myAll/.test(k)).forEach((k) => { out[k] = h[k]; });
+  return out;
+}
+export { rideSheet };
 
-// ---------- 첫 화면 ----------
 export function familyHome() {
   const ui = state.ui;
   const now = new Date();
-  const day = ui.rideDay === 'tomorrow' ? addDays(ymd(), 1) : ymd();
-  const rides = ridesOn(day);
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p><h1>우리 가족</h1></div>
-      <button class="icon-btn" data-act="famSettings" aria-label="가족 설정">⚙️</button></div>
+      <div class="row top-btns"><button class="my-all-btn" data-act="myAllOpen">📅 나의 일정</button><button class="icon-btn" data-act="famSettings" aria-label="가족 설정">⚙️</button></div></div>
     <div class="content">
       ${state.kids.length ? `<div class="kid-grid">${state.kids.map((k) => { const s = kidSummary(k); return `
         <button class="kid-card" data-act="pickKid" data-arg="${esc(k.id)}" style="--k:${esc(k.color || '#2563EB')}">
@@ -111,19 +160,14 @@ export function familyHome() {
           ${s.waiting ? `<span class="kid-alert">확인 ${s.waiting}개</span>` : ''}
         </button>`; }).join('')}</div>` : '<div class="card"><h2>아이를 추가해 주세요</h2><p class="lbl">아이마다 일정·교재·보상을 따로 관리해요.</p></div>'}
       <button class="btn soft full" data-act="kidAddOpen">+ 아이 추가</button>
-      ${peventCard()}
-
-      <div class="card">
-        <div class="row between"><h2>${ui.rideDay === 'tomorrow' ? '내일' : '오늘'} 이동 일정</h2>
-          <div class="mini-seg">${[['today', '오늘'], ['tomorrow', '내일']].map(([k, l]) => `<button class="${(ui.rideDay || 'today') === k ? 'on' : ''}" data-act="rideDay" data-arg="${k}">${l}</button>`).join('')}</div></div>
-        ${rides.length ? rides.map(rideRow).join('') : '<p class="lbl">데려다주거나 데리러 갈 일정이 없어요. 아이 일정에서 "부모님 이동"을 켜면 여기에 나와요.</p>'}
-        ${rides.length ? '<p class="lbl">누르면 내가 갈지, 다른 보호자에게 부탁할지 정할 수 있어요.</p>' : ''}
-      </div>
+      ${state.kids.length ? '<button class="btn ghost full ring-btn" data-act="ringKid">🔔 아이 폰 소리 울리기 <span class="lbl">(무음이어도 울려요 · 나의 찾기)</span></button>' : ''}
+      ${myScheduleCard()}
     </div>
     ${kidAddSheet()}
     ${rideSheet()}
     ${famSettingsSheet()}
-    ${peventSheet()}`;
+    ${peventSheet()}
+    ${myAllSheet()}`;
   return { html, handlers: { ...familyHandlers(), ...peventHandlers() } };
 }
 
@@ -268,6 +312,9 @@ export function familyHandlers() {
       rerender();
     },
     rideDay: (el) => { ui.rideDay = el.dataset.arg; rerender(); },
+    myAllOpen: () => { ui.myAll = true; rerender(); },
+    ringKid: () => ringKid(),
+    myAllClose: () => { ui.myAll = false; rerender(); },
     rideOpen: (el) => { ui.ride = el.dataset.arg; rerender(); },
     rideClose: () => { ui.ride = null; rerender(); },
     rideMe: async () => {

@@ -575,3 +575,21 @@ button.tt-b { cursor: pointer; }
 .off-note { color: #C2504B; }
 .q-grid > .lbl { white-space: nowrap; }
 .q-grid > .inp, .q-grid .inp { min-width: 0; width: 100%; box-sizing: border-box; }
+
+/* 내 일정 */
+.top-btns { gap: 4px; align-items: center; }
+.my-all-btn { border: 0; background: var(--blue-soft); color: var(--blue-dark); font: inherit; font-size: 14px; font-weight: 700; border-radius: 999px; padding: 9px 14px; cursor: pointer; white-space: nowrap; align-self: center; }
+.kid-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.my-day { margin: 12px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.my-row { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: #F7F8FA; border-radius: 12px; padding: 10px 12px; margin: 6px 0; text-align: left; font: inherit; color: var(--ink); cursor: pointer; }
+.my-row .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.my-row .lbl { font-size: 12px; }
+.my-row.mine { background: var(--blue-soft); box-shadow: inset 3px 0 0 var(--blue, #2563EB); }
+.my-row.clash { box-shadow: inset 3px 0 0 #E8590C; }
+.my-time { font-weight: 700; min-width: 46px; font-size: 15px; }
+.my-tag { color: var(--blue-dark); }
+.my-empty { margin: 4px 0; }
+.my-foot { margin-top: 6px; }
+.sheet.tall { max-height: 88vh; overflow-y: auto; }
+.ring-btn { font-size: 15px; }
+.ring-btn .lbl { font-size: 12px; }

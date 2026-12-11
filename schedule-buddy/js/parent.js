@@ -12,7 +12,9 @@ import { loadCard, studyMins, freeParentLine } from './timer.js';
 import { wrongCard, wrongView, reviewSheet, reportView, reviewHandlers } from './review.js';
 import { onboardCard, onboardHandlers } from './onboard.js';
 import { historyView, historyHandlers } from './history.js';
-import { peventCard, peventSheet, peventHandlers, cutDate } from './pevents.js';
+import { peventSheet, peventHandlers, cutDate } from './pevents.js';
+import { myScheduleCard, myAllSheet, myHandlers, rideSheet } from './family.js';
+import { ringKid } from './util.js';
 import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
@@ -46,7 +48,8 @@ export function parentView(ctx) {
   const now = new Date();
   const html = `
     ${showTabs ? `<div class="top kid-top" style="--k:${esc(kidDoc().color || '#2563EB')}"><div><p class="lbl">부모용 · ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
-      <button class="kid-chip" data-act="goHome" aria-label="아이 고르는 첫 화면으로">${esc(kidDoc().emoji || '🙂')} <b>${esc(childName())}</b>의 공부 <span class="kid-chip-arrow">⌄</span>${otherKidAlert() ? '<span class="rdot"></span>' : ''}</button></div></div>` : ''}
+      <button class="kid-chip" data-act="goHome" aria-label="아이 고르는 첫 화면으로">${esc(kidDoc().emoji || '🙂')} <b>${esc(childName())}</b>의 공부 <span class="kid-chip-arrow">⌄</span>${otherKidAlert() ? '<span class="rdot"></span>' : ''}</button></div>
+      <button class="my-all-btn" data-act="myAllOpen">📅 나의 일정</button></div>` : ''}
     <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
     ${bookSheet()}
     ${schedSheet()}
@@ -60,6 +63,8 @@ export function parentView(ctx) {
     ${reportView()}
     ${historyView()}
     ${peventSheet()}
+    ${rideSheet()}
+    ${myAllSheet()}
     ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
@@ -111,6 +116,8 @@ export function parentView(ctx) {
     ...onboardHandlers(),
     ...historyHandlers(),
     ...peventHandlers(),
+    ...myHandlers(),
+    ringKid: () => ringKid(),
     loadOk: async (el) => { try { await saveKidFields(state.kid, { loadOk: Number(el.dataset.arg) }); toast('이 정도 집공부는 괜찮다고 기억할게요'); } catch (e) { toast('저장하지 못했어요'); } },
     loadAck: async (el) => { try { await saveKidFields(state.kid, { loadAck: el.dataset.arg }); } catch (e) { toast('저장하지 못했어요'); } },
     ...planFormHandlers(readBookForm),
@@ -151,11 +158,11 @@ function todayTab() {
   return `
     ${onboardCard()}
     ${overlapCard()}
-    ${loadCard()}
     ${kidPushCard()}
+    ${myScheduleCard()}
     ${freeParentLine()}
-    ${state.kids.length > 1 ? '' : peventCard()}
     <div class="row"><button class="btn soft grow" data-act="reportOpen">📊 이번 주 리포트</button><button class="btn soft grow" data-act="histOpen" data-arg="all">📖 공부 기록</button></div>
+    <button class="btn ghost full ring-btn" data-act="ringKid">🔔 ${esc(childName())} 폰 소리 울리기 <span class="lbl">(무음이어도 울려요 · 나의 찾기)</span></button>
     <div class="card stats">
       <div><p class="lbl">오늘 할 일</p><p class="num">${work.length}</p></div>
       <div><p class="lbl">완료</p><p class="num">${done}</p></div>
@@ -583,11 +590,7 @@ function bookHandlers() {
         if (fc.over) packed = Math.ceil(fc.left / Math.max(1, fc.days));
         bf.plan.fit = 'pack'; data.plan = bf.plan;
         // 아이 속도·학년에 비해 빠듯한 목표면 먼저 물어봐요 (빠듯 속도를 고른 경우는 묻지 않아요)
-        if (bf.plan.pace !== 'tight' && !bf._tightOk) {
-          const tc = targetCheck(probe);
-          if (tc.tight) { bf._tight = tc; rerender(); setTimeout(() => document.querySelector('.fit-ask')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80); return; }
-        }
-        bf._tight = null;
+        bf._tight = null; // 공부량이 빠듯한지 묻지 않아요 (끝낼 날짜에 맞춰 고르게 나눠요)
       }
       // 새 교재면 형제가 예전에 쓴 같은 교재의 정답지가 있는지 먼저 물어봐요
       if (!bf.id && !bf._sibAsked && state.kids.length > 1) {

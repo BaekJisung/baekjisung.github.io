@@ -52,9 +52,6 @@ export function planFormSection(bf) {
         </div>
         <button class="link-btn" data-act="bfCopyMon">월요일 설정을 화~금에 똑같이</button>
       </div>
-      <div class="field"><label>속도</label>
-        <div class="pace">${PACES.map(([k, l, d]) => `<button class="${(plan.pace || 'normal') === k ? 'on' : ''}" data-act="bfPace" data-arg="${k}" aria-pressed="${(plan.pace || 'normal') === k}"><b>${l}</b><span>${d}</span></button>`).join('')}</div>
-      </div>
       <div class="grid2">
         <div class="field"><label for="bf-points">하루 분량 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 30)}"></div>
         <div class="field"><label>완료 확인 ${premiumBadge}</label>${isPremium()
@@ -132,7 +129,7 @@ export function planSummaryHtml(b) {
   return `<div class="plan-sum">
     ${s.next ? `<p class="lbl">다음: <b>${fmtMD(s.next.date)}${s.next.start ? ' ' + esc(s.next.start) : ''}</b> ${esc(s.next.session.short || s.next.session.title)}</p>` : ''}
     ${s.last ? `<p class="lbl ${s.late ? 'warn-text' : ''}">${s.late ? `⚠️ 이대로면 ${fmtMD(s.last)}에 끝나요 (목표 ${fmtMD(b.due)}보다 늦어요 · 공부하는 요일을 늘려 주세요)` : `이대로면 ${fmtMD(s.last)}에 끝나요`}</p>` : (s.done >= s.total ? '<p class="lbl">다 끝냈어요! 🎉</p>' : '')}
-    ${(() => { if (!(state.profile && state.profile.role === 'parent') || b.plan.pace === 'tight') return ''; if (b.plan.tightAck === b.due) return ''; const tc = targetCheck(b); return tc.tight && tc.cap.from === 'past' && tc.suggest && tc.suggest > b.due ? `<p class="lbl warn-text">🐢 지금 속도(하루 ${amt(b, Math.round(tc.cap.pp.perDay * 10) / 10)})로는 빠듯해요. 하루 ${amt(b, tc.need)}가 필요해요.</p><div class="fit-btns"><button class="btn soft small" data-act="dueLater" data-arg="${esc(b.id)}|${tc.suggest}">끝나는 날을 ${fmtMD(tc.suggest)}로 늦추기</button><button class="btn ghost small" data-act="tightAck" data-arg="${esc(b.id)}|${b.due}">괜찮아요, 목표 지켜볼게요</button></div>` : ''; })()}
+    
     ${catchupNote(b)}
   </div>`;
 }
