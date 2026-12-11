@@ -157,6 +157,7 @@ function photoRow(i) {
   if (!c || !c.frames || !c.frames.length) return state.grades[i.key] ? gradeRow(i) : (i.status === 'done' ? '<p class="lbl">사진 없이 완료했어요</p>' : '');
   return `<div class="thumbs">${c.frames.slice(0, 4).map((f, n) => `<button class="thumb" data-act="photo" data-arg="${esc(i.key)}" data-n="${n}" aria-label="숙제 사진 ${n + 1} 크게 보기"><img src="${f}" alt=""></button>`).join('')}${c.frames.length > 4 ? `<button class="thumb more" data-act="photo" data-arg="${esc(i.key)}" data-n="4">+${c.frames.length - 4}</button>` : ''}</div>
     ${c.range ? `<p class="lbl">“${esc(c.range)}”</p>` : ''}
+    <p class="keep-note">ⓘ 선명한 사진은 7일간만 보관됩니다${c.date ? ` (${fmtMD(addDays(c.date, 7))}까지)` : ''}</p>
     ${gradeRow(i)}`;
 }
 

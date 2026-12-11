@@ -57,7 +57,7 @@ export function gradeView() {
           ${keyBooks.map((b) => `<option value="${esc(b.id)}" ${g.bookId === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
         </select>
         <button class="btn ghost small" data-act="gradeRekey" data-arg="${esc(key)}">이 정답지로 다시 맞추기</button></div>
-      <p class="lbl">표시를 누르면 ✅ → ❌ → ❓ 순서로 바꿀 수 있어요.</p>
+      <p class="lbl">표시를 누르면 ✅ → ❌ → ❓ 순서로 바꿀 수 있어요. 선명한 사진은 7일간만 보관됩니다.</p>
       ${pages.map((pg) => `<h3 class="grade-page">${pg ? pg + '쪽' : '쪽 번호 모름'}</h3>
         ${g.items.map((x, n) => x.page !== pg ? '' : `<div class="grade-item ${x.mark}">
           <button class="grade-mark" data-act="gradeFlip" data-arg="${n}" aria-label="${x.no}번 ${MARK[x.mark][1]}, 눌러서 바꾸기">${MARK[x.mark][0]}</button>

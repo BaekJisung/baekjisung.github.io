@@ -124,6 +124,7 @@ export function openCamera({ title, onSend, onSkip }) {
       </div>
       ${range ? `<p class="cam-range">말한 범위: “${esc(range)}”</p>` : ''}
       <p class="cam-note">영상은 저장하지 않았어요. 이 장면들은 부모님이 확인하면 지워져요.</p>
+      <p class="cam-keep">선명한 사진은 7일간만 보관됩니다</p>
       <button class="btn primary cam-done" data-c="send" ${frames.length ? '' : 'disabled'}>부모님께 보내고 완료하기</button>
       <button class="link-btn cam-skip" data-c="back">다시 찍기</button>`;
   }
