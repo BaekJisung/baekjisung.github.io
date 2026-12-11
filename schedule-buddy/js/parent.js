@@ -9,6 +9,7 @@ import { catchupSheet, catchupHandlers } from './catchup.js';
 import { loadCard, studyMins } from './timer.js';
 import { wrongCard, wrongView, reviewSheet, reportView, reviewHandlers } from './review.js';
 import { onboardCard, onboardHandlers } from './onboard.js';
+import { historyView, historyHandlers } from './history.js';
 import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
@@ -54,6 +55,7 @@ export function parentView(ctx) {
     ${wrongView()}
     ${reviewSheet()}
     ${reportView()}
+    ${historyView()}
     ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
@@ -96,6 +98,7 @@ export function parentView(ctx) {
     ...catchupHandlers(),
     ...reviewHandlers(),
     ...onboardHandlers(),
+    ...historyHandlers(),
     loadOk: async (el) => { try { await saveKidFields(state.kid, { loadOk: Number(el.dataset.arg) }); toast('이 정도 집공부는 괜찮다고 기억할게요'); } catch (e) { toast('저장하지 못했어요'); } },
     loadAck: async (el) => { try { await saveKidFields(state.kid, { loadAck: el.dataset.arg }); } catch (e) { toast('저장하지 못했어요'); } },
     ...planFormHandlers(readBookForm),
@@ -137,7 +140,7 @@ function todayTab() {
     ${onboardCard()}
     ${overlapCard()}
     ${loadCard()}
-    <button class="btn soft full" data-act="reportOpen">📊 이번 주 리포트 보기</button>
+    <div class="row"><button class="btn soft grow" data-act="reportOpen">📊 이번 주 리포트</button><button class="btn soft grow" data-act="histOpen" data-arg="all">📖 공부 기록</button></div>
     <div class="card stats">
       <div><p class="lbl">오늘 할 일</p><p class="num">${work.length}</p></div>
       <div><p class="lbl">완료</p><p class="num">${done}</p></div>
@@ -398,6 +401,7 @@ export function bookCards(canEdit) {
         </div>` : `
         <div class="row">
           ${hasPlan(b) ? `<button class="btn soft small grow" data-act="bookTableOpen" data-arg="${esc(b.id)}">📋 일일 스케줄표</button>` : ''}
+          <button class="btn soft small grow" data-act="histOpen" data-arg="${esc(b.id)}">📖 공부 기록</button>
           ${planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`}
           ${canEdit ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}
           ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}

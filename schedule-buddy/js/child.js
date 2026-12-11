@@ -13,6 +13,7 @@ import { bookCards } from './parent.js';
 import { weekView, planHandlers, unitHandlers } from './plan.js';
 import { colorOf, strongOf } from './timetable.js';
 import { timerBlock, startTicker, timerHandlers, studyMins } from './timer.js';
+import { historyView, historyHandlers } from './history.js';
 import { confettiFrom, floatText, countUp, buzz, yay, chime } from './fx.js';
 
 let rec = null;
@@ -106,7 +107,7 @@ export function childView() {
 
       ` : ''}
       ${kt === 'week' ? `<h2 class="section-title">이번 주 일정</h2>${weekView(false)}` : ''}
-      ${kt === 'books' ? (state.books.length ? `<h2 class="section-title">교재 진도</h2>${bookCards(false)}` : '<div class="card"><p class="lbl">아직 교재가 없어요. 부모님이 교재를 넣으면 여기에 나와요.</p></div>') : ''}
+      ${kt === 'books' ? (state.books.length ? `<div class="row between"><h2 class="section-title">교재 진도</h2><button class="btn soft small" data-act="histOpen" data-arg="all">📖 내 공부 기록</button></div>${bookCards(false)}` : '<div class="card"><p class="lbl">아직 교재가 없어요. 부모님이 교재를 넣으면 여기에 나와요.</p></div>') : ''}
       ${kt === 'reward' ? `      <div class="card pts-card">
         <div class="row between">
           <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
@@ -152,6 +153,7 @@ export function childView() {
 ` : ''}
       ${!isStandalone() ? '<div class="card"><h2>홈 화면에 추가하기</h2><p class="lbl">아래쪽 공유 버튼을 누르고 "홈 화면에 추가"를 고르면 앱처럼 쓸 수 있어요.</p></div>' : ''}
     </div>
+    ${historyView()}
     <nav class="tabbar kid">${[['today', '오늘'], ['week', '일정'], ['books', '진도'], ['reward', '보상']].map(([k, l]) => `<button class="tab ${kt === k ? 'on' : ''}" data-act="kidTab" data-arg="${k}" aria-pressed="${kt === k}">${l}${dot(kdots[k], l + ' 탭에 새 소식이 있어요')}</button>`).join('')}</nav>
     ${state.celebrate ? `
       <div class="celebrate" role="dialog" aria-label="보상 달성">
@@ -186,6 +188,7 @@ export function childView() {
   const handlers = {
     ...gradeHandlers(),
     ...timerHandlers((el) => handlers.done(el)),
+    ...historyHandlers(),
     seenPts: () => { markSeen('pts'); rerender(); },
     seenWish: () => { markSeen('wish'); rerender(); },
     done: async (el) => {

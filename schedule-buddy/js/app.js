@@ -4,6 +4,7 @@ import {
 } from './firebase.js';
 import { state, setRenderer, rerender, clearSubs, subscribeFamily, selectKid, addKid, cleanupOldChecks } from './store.js';
 import { familyHome, watchSummaries, stopSummaries, EMOJIS, KID_COLORS } from './family.js';
+import { splashView, splashSeen, markSplash } from './splash.js';
 import { esc, toast, deviceName, isIOS, isStandalone, icon } from './util.js';
 import { parentView } from './parent.js';
 import { childView, checkAlarms } from './child.js';
@@ -59,6 +60,12 @@ function draw() {
       const { html, handlers: h } = parentView({ moreHandlers });
       show(html, h, false);
     } else {
+      if (!splashSeen() && !state.alarm) {
+        const go2 = () => { markSplash(); draw(); };
+        show(splashView(), { splashGo: go2 }, true);
+        clearTimeout(window.__splashT); window.__splashT = setTimeout(() => { if (!splashSeen()) go2(); }, 3500);
+        return;
+      }
       const { html, handlers: h, after } = childView();
       show(html, h, true);
       if (after) after();
