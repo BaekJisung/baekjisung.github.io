@@ -182,7 +182,7 @@ function todayTab() {
         <button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button></div>`).join('')}</div>` : ''; })()}
     ${arrivalLog()}
     <div class="card">
-      <h2>오늘 숙제·할 일 추가</h2>
+      <h2>새로운 숙제·할 일 추가</h2>
       <div class="row">
         <label for="qtask" class="sr">할 일</label>
         <input id="qtask" class="inp grow" placeholder="예: 수학 개념서 63~66쪽" maxlength="60">

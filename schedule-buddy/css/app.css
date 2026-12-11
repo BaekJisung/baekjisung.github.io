@@ -574,3 +574,4 @@ button.tt-b { cursor: pointer; }
 .alarm-chips .chip.on { background: var(--blue-soft); color: var(--blue-dark); border-color: transparent; font-weight: 700; }
 .off-note { color: #C2504B; }
 .q-grid > .lbl { white-space: nowrap; }
+.q-grid > .inp, .q-grid .inp { min-width: 0; width: 100%; box-sizing: border-box; }
