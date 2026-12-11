@@ -338,6 +338,7 @@ export async function deleteSharp(key) {
   for (let i = 0; i < c.pages; i++) await deleteDoc(ref('checks', key, 'pages', 'p' + i)).catch(() => {});
   await updateDoc(ref('checks', key), { pages: 0 }).catch(() => {});
 }
+export const requestRetake = (key) => updateDoc(ref('checks', key), { retake: true });
 // 작은 사진은 7일이 지나면 지워요
 export function cleanupOldChecks() {
   if (!state.profile || state.profile.role !== 'parent') return;

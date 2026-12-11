@@ -45,7 +45,7 @@ export function openCamera({ title, onSend, onSkip }) {
         <button class="btn primary cam-btn" data-c="toggle" id="cam-toggle">시작</button>
       </div>
       <button class="btn cam-done" data-c="finish" id="cam-finish" hidden>다 했어요</button>
-      <button class="link-btn cam-skip" data-c="skip">사진 없이 완료하기</button>`;
+      ${onSkip ? '<button class="link-btn cam-skip" data-c="skip">사진 없이 완료하기</button>' : ''}`;
     const video = wrap.querySelector('video');
     const guide = wrap.querySelector('#cam-guide');
     if (stream) { video.srcObject = stream; guide.textContent = '책을 네모 안에 맞추고 시작을 누르세요'; }

@@ -3,7 +3,7 @@ import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, delet
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable } from './timetable.js';
-import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
+import { gradeRow, gradeView, gradeHandlers, keySheet, gradeAskSheet } from './grade.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
@@ -42,6 +42,7 @@ export function parentView(ctx) {
     ${schedSheet()}
     ${gradeView()}
     ${keySheet()}
+    ${gradeAskSheet()}
     ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
