@@ -69,16 +69,26 @@ export function computeAssign(b, fit) {
   const evSkip = skipEvents();
   let d = state.comps[`${today}_bk_${b.id}`] ? addDays(today, 1) : today; // 오늘 것을 이미 했으면 내일부터
   if (b.plan.startDate && d < b.plan.startDate) d = b.plan.startDate;
-  // 끝날 날짜 안에 다 못 하면, 하루에 2차시 이상 하는 날을 고르게 섞어요
-  if (fit === 'pack' && b.due && b.due >= d) {
+  // 끝날 날짜 안에 다 못 하면, 하루 한 번 공부의 분량을 고르게 늘려요 (속도에 따라 하루 최대 분량이 달라요)
+  const maxN = maxPerDay(b);
+  if (fit === 'pack' && b.due && b.due >= d && maxN > 1) {
     const days = [];
     for (let x = d, g = 0; x <= b.due && g < 800; x = addDays(x, 1), g++) if (isStudyDay(b, x, evSkip)) days.push(x);
     const left = sessions.length - idx;
     if (days.length && left > days.length) {
-      days.forEach((x, i) => {
-        const n = Math.floor(((i + 1) * left) / days.length) - Math.floor((i * left) / days.length);
-        if (n > 0) { map[x] = { idx, n, session: joinS(sessions.slice(idx, idx + n)), ...timeFor(b, x) }; idx += n; }
-      });
+      if (left <= days.length * maxN) {
+        days.forEach((x, i) => {
+          const n = Math.floor(((i + 1) * left) / days.length) - Math.floor((i * left) / days.length);
+          if (n > 0) { map[x] = { idx, n, session: joinS(sessions.slice(idx, idx + n)), ...timeFor(b, x) }; idx += n; }
+        });
+        return map;
+      }
+      // 최대 분량으로도 모자라면 최대 분량씩 하고 끝나는 날이 늦어져요
+      for (let guard = 0; idx < sessions.length && guard < 800; guard++, d = addDays(d, 1)) {
+        if (!isStudyDay(b, d, evSkip)) continue;
+        const n = Math.min(maxN, sessions.length - idx);
+        map[d] = { idx, n, session: joinS(sessions.slice(idx, idx + n)), ...timeFor(b, d) }; idx += n;
+      }
       return map;
     }
   }
@@ -204,3 +214,56 @@ export function upcomingTimed(days = 14) {
   return out;
 }
 export const byStart = (a, b) => toMin(a.start) - toMin(b.start);
+
+// ================= 속도와 아이의 실제 속도 =================
+export const PACES = [['easy', '여유', '하루 1차시씩 · 늦어지면 알려줘요'], ['normal', '보통', '아이가 하던 만큼까지 늘려 목표일에 맞춰요'], ['tight', '빠듯', '목표일에 무조건 맞춰요 (하루 분량이 많아질 수 있어요)']];
+const GRADE_MIN = { 1: 20, 2: 25, 3: 30, 4: 30, 5: 35, 6: 40, 7: 45, 8: 45, 9: 45 }; // 차시 하나에 걸리는 대략의 시간(분)
+function blockMinutes(b) {
+  const ws = Object.values(b.plan.week || {}).filter((r) => r.mode === 'time' && r.start && r.end).map((r) => toMin(r.end) - toMin(r.start)).filter((m) => m > 0);
+  return ws.length ? ws.reduce((x, y) => x + y, 0) / ws.length : 40;
+}
+// 지난 4주 동안 공부하기로 한 날에 실제로 한 분량
+export function pastPace(b) {
+  const today = ymd(); const from = addDays(today, -28);
+  const comps = Object.entries(state.comps).filter(([k, c]) => k.includes('_bk_') && (c.date || k.slice(0, 10)) >= from && (c.date || k.slice(0, 10)) < today);
+  if (comps.length < 6) return null; // 기록이 적으면 판단하지 않아요
+  const books = state.books.filter((x) => hasPlan(x));
+  let planned = 0;
+  books.forEach((bk) => { for (let x = from; x < today; x = addDays(x, 1)) if (bk.plan.startDate <= x && isStudyDay(bk, x)) planned++; });
+  const sessionsDone = comps.reduce((n, [, c]) => n + (c.n || 1), 0);
+  return { perDay: sessionsDone / Math.max(1, planned), days: planned, done: sessionsDone };
+}
+// 학년과 공부 시간으로 본 하루 적당한 분량
+export function gradeCapacity(b) {
+  const g = Number(state.family && state.family.grade) || 0;
+  const per = GRADE_MIN[g] || 30;
+  return Math.max(1, Math.round(blockMinutes(b) / per));
+}
+export function capacity(b) {
+  const pp = pastPace(b);
+  const gc = gradeCapacity(b);
+  if (!pp) return { value: gc, from: 'grade' };
+  return { value: Math.max(1, Math.round(Math.min(gc + 1, pp.perDay * 1.15) * 10) / 10), from: 'past', pp };
+}
+export function maxPerDay(b) {
+  const pace = (b.plan && b.plan.pace) || 'normal';
+  if (pace === 'easy') return 1;
+  if (pace === 'tight') return 99;
+  return Math.max(1, Math.floor(capacity(b).value + 0.25));
+}
+// 목표가 빠듯한지 판단: 필요한 하루 분량 vs 아이에게 적당한 분량
+export function targetCheck(b) {
+  const one = computeAssign({ ...b, plan: { ...b.plan, pace: 'easy' } }, 'none');
+  const left = sessionsOf(b).length - (b.sessDone || 0);
+  let days = 0;
+  const evSkip = skipEvents();
+  for (let x = b.plan.startDate && b.plan.startDate > ymd() ? b.plan.startDate : ymd(), g = 0; b.due && x <= b.due && g < 800; x = addDays(x, 1), g++) if (isStudyDay(b, x, evSkip)) days++;
+  const need = left / Math.max(1, days);
+  const cap = capacity(b);
+  // 적당한 분량으로 하면 언제 끝나는지
+  const capN = Math.max(1, Math.floor(cap.value + 0.25));
+  let d = b.plan.startDate && b.plan.startDate > ymd() ? b.plan.startDate : ymd(), k = 0, end = '';
+  for (let g = 0; k < left && g < 800; g++, d = addDays(d, 1)) if (isStudyDay(b, d, evSkip)) { k += capN; end = d; }
+  const oneDates = Object.keys(one).sort();
+  return { left, days, need: Math.round(need * 10) / 10, cap, tight: need > cap.value + 0.05, suggest: end, oneEnd: oneDates[oneDates.length - 1] || '' };
+}

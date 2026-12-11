@@ -23,6 +23,10 @@ $app.addEventListener('click', (e) => {
   const fn = handlers[el.dataset.act];
   if (fn) { e.preventDefault(); fn(el, e); }
 });
+$app.addEventListener('change', (e) => {
+  const el = e.target.closest('[data-change]');
+  if (el && handlers[el.dataset.change]) { handlers[el.dataset.change](el, e); el.blur(); }
+});
 $app.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
   const map = { qtask: 'quickTask', hw: 'hwAdd', wish: 'wishAdd', cname: 'create', code: 'join' };

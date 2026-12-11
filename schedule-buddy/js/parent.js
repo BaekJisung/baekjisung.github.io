@@ -1,5 +1,5 @@
 // 부모 화면
-import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
+import { state, rerender, saveFamilyFields, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable } from './timetable.js';
@@ -9,7 +9,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan } from './bookplan.js';
+import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -386,6 +386,15 @@ function bookForm() {
       ${planFormSection(bf)}
       <p class="err" id="b-err" hidden></p>
     </div>
+    ${bf._tight ? `<div class="card fit-ask" role="alert">
+      <h2>이 목표는 조금 빠듯할 수 있어요</h2>
+      <p>${bf._tight.cap.from === 'past'
+        ? `${esc(state.family?.childName || '아이')}는 지난 4주 동안 공부하는 날 하루 평균 <b>${Math.round(bf._tight.cap.pp.perDay * 10) / 10}차시</b>를 했어요.`
+        : `${state.family?.grade ? `${Number(state.family.grade) > 6 ? '중학 ' + (state.family.grade - 6) : '초등 ' + state.family.grade}학년 아이가` : '아이가'} 한 번 공부 시간에 하기 좋은 분량은 하루 <b>${bf._tight.cap.value}차시</b> 정도예요.`}
+        ${fmtMD(bf.due)}까지 끝내려면 하루 평균 <b>${bf._tight.need}차시</b>가 필요해요.</p>
+      ${bf._tight.suggest ? `<button class="btn primary full" data-act="tightFix" data-arg="due">조금 여유 있게: ${fmtMD(bf._tight.suggest)}까지로 바꾸기</button>` : ''}
+      <button class="btn soft full" data-act="tightFix" data-arg="keep">이대로 저장 (목표일에 맞춰 하루 분량을 늘려요)</button>
+    </div>` : ''}
     <button class="btn primary full big-btn" data-act="bookSave">저장</button>
     ${editing ? '<button class="btn ghost full" data-act="bookDelete">이 교재 지우기</button>' : ''}`;
 }
@@ -400,6 +409,14 @@ function readBookForm() {
 function bookHandlers() {
   const handlers = {
     bookCancel: () => { state.ui.bookForm = null; rerender(); },
+    tightFix: (el) => {
+      const bf = readBookForm(); const t = bf._tight; if (!t) return;
+      if (el.dataset.arg === 'due' && t.suggest) { bf.due = t.suggest; const di = document.getElementById('b-due'); if (di) di.value = t.suggest; }
+      if (el.dataset.arg === 'keep') bf.plan.pace = 'tight'; // 목표일에 무조건 맞추기
+      bf._tightOk = true; bf._tight = null;
+      handlers.bookSave();
+    },
+    kidGrade: async (el) => { try { await saveFamilyFields({ grade: Number(el.value) || null }); toast('학년을 저장했어요'); } catch (e) { toast('저장하지 못했어요'); } },
     bookSave: async () => {
       const bf = readBookForm();
       const data = { name: bf.name || '', total: bf.total, done: bf.done, due: bf.due };
@@ -429,6 +446,12 @@ function bookHandlers() {
         const fc = fitCheck(probe);
         if (fc.over) packed = Math.ceil(fc.left / Math.max(1, fc.days));
         bf.plan.fit = 'pack'; data.plan = bf.plan;
+        // 아이 속도·학년에 비해 빠듯한 목표면 먼저 물어봐요 (빠듯 속도를 고른 경우는 묻지 않아요)
+        if (bf.plan.pace !== 'tight' && !bf._tightOk) {
+          const tc = targetCheck(probe);
+          if (tc.tight) { bf._tight = tc; rerender(); setTimeout(() => document.querySelector('.fit-ask')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80); return; }
+        }
+        bf._tight = null;
       }
       try { const bid = await saveBook(data, bf.id); state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? (packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}차시)` : '저장했어요. 메인 스케줄에 차시를 넣었어요') : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
@@ -462,6 +485,13 @@ function moreTab(ctx) {
   const invLeft = inv ? Math.max(0, Math.ceil((inv.expiresAt - Date.now()) / 60000)) : 0;
   return `
     ${parentPushCard()}
+    <div class="card">
+      <div class="row between"><h2>${esc(state.family?.childName || '아이')} 학년</h2>
+        <select id="kid-grade" class="inp" style="width:auto;height:42px" aria-label="학년" data-change="kidGrade">
+          <option value="">선택</option>${[1, 2, 3, 4, 5, 6].map((g) => `<option value="${g}" ${Number(state.family?.grade) === g ? 'selected' : ''}>초등 ${g}학년</option>`).join('')}${[7, 8, 9].map((g) => `<option value="${g}" ${Number(state.family?.grade) === g ? 'selected' : ''}>중학 ${g - 6}학년</option>`).join('')}
+        </select></div>
+      <p class="lbl">교재 계획을 짤 때, 아이 학년과 지금까지 한 속도를 보고 목표가 빠듯한지 알려줘요.</p>
+    </div>
     ${planCard()}
     <div class="card">
       <div class="row between"><h2>아이 기기 연결</h2><span class="chip ${kids.length ? '' : 'gray'}">${kids.length ? kids.length + '대 연결됨' : '아직 없음'}</span></div>

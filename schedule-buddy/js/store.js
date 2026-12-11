@@ -455,6 +455,7 @@ export async function setOverride(bookId, date, value) {
 export async function moveSession(bookId, from, to, time) {
   await updateDoc(ref('books', bookId), { ['over.' + from]: { skip: true }, ['over.' + to]: { extra: true, ...(time || {}) } });
 }
+export const saveFamilyFields = (fields) => updateDoc(doc(db, 'families', fid()), fields);
 export const setBookFields = (id, fields) => updateDoc(ref('books', id), fields);
 export async function setWeekRule(bookId, wd, rule) {
   await updateDoc(ref('books', bookId), { ['plan.week.' + wd]: rule });
