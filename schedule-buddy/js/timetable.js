@@ -93,7 +93,7 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
       <div class="tt-hd tt-corner">시간</div>
       ${days.map((d) => { const wd = parseYmd(d).getDay(); return `<div class="tt-hd ${d === today ? 'today' : ''} ${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''}">${DAYS[wd]}<span>${parseYmd(d).getDate()}</span>${skip.has(d) ? '<em>쉼</em>' : ''}${weekLoadLine(d)}</div>`; }).join('')}
       ${anyRow ? `<div class="tt-time any">시간<br>미정</div>${days.map((d, k) => `<div class="tt-any">${per[k].filter((i) => !i.start).map((i) => `<span class="tt-chip ${i.status !== 'todo' ? 'done' : ''}" style="background:${colorOf(i)}">${i.status !== 'todo' ? '✓ ' : ''}${esc(keyOf(i))}</span>`).join('')}</div>`).join('')}` : ''}
-      <div class="tt-times" style="height:${slots * H}px">${[...Array(slots)].map((_, k) => `<div style="height:${H}px">${(lo + k * 30) % 60 === 0 || big ? hm(lo + k * 30) : ''}</div>`).join('')}</div>
+      <div class="tt-times" style="height:${slots * H}px">${[...Array(slots)].map((_, k) => `<div class="${k === 0 ? 'first' : ''}" style="height:${H}px" data-t="${(lo + k * 30) % 60 === 0 || big ? hm(lo + k * 30) : ''}"></div>`).join('')}</div>
       <div class="tt-days" style="height:${slots * H}px;grid-column:2 / span ${N}">
         ${days.map((d) => `<div class="tt-col ${d === today ? 'today' : ''} ${skip.has(d) ? 'off' : ''}"></div>`).join('')}
         <div class="tt-layer">${blockHtml}</div>
