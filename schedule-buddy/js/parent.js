@@ -1,4 +1,5 @@
 // 부모 화면
+import { kidPushOff } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
@@ -143,6 +144,7 @@ function todayTab() {
     ${onboardCard()}
     ${overlapCard()}
     ${loadCard()}
+    ${kidPushCard()}
     ${freeParentLine()}
     ${state.kids.length > 1 ? '' : peventCard()}
     <div class="row"><button class="btn soft grow" data-act="reportOpen">📊 이번 주 리포트</button><button class="btn soft grow" data-act="histOpen" data-arg="all">📖 공부 기록</button></div>
@@ -559,6 +561,15 @@ function bookHandlers() {
     }
   };
   return handlers;
+}
+
+// 아이 폰 알림이 꺼져 있을 때
+function kidPushCard() {
+  const off = kidPushOff(); if (!off.length) return '';
+  const why = { denied: '폰 설정에서 알림이 꺼져 있어요. 아이 폰 설정 → 알림 → 스케줄버디에서 켜 주세요.', off: '아직 알림을 켜지 않았어요. 아이 앱 오늘 탭의 "알림 켜기"를 눌러 주세요.', 'need-home': '홈 화면 아이콘이 아닌 Safari로 열고 있어요. 홈 화면 아이콘으로 열어야 알림이 와요.', unsupported: '이 기기는 알림을 받을 수 없어요.' };
+  return `<div class="card warn-card"><h2>🔕 ${esc(childName())} 폰 알림이 꺼져 있어요</h2>
+    ${off.map((d) => `<p class="lbl">${esc(d.device || '아이 폰')} · ${why[d.pushState] || '알림을 받을 수 없어요.'}</p>`).join('')}
+    <p class="lbl">이대로면 공부 시작·놀이 끝 알림을 못 받아요. 아이 앱을 다시 열면 이 안내가 새로 확인돼요.</p></div>`;
 }
 
 // ---------- 연결·설정 ----------

@@ -10,7 +10,7 @@ import { esc, toast, deviceName, isIOS, isStandalone, icon } from './util.js';
 import { parentView } from './parent.js';
 import { childView, checkAlarms } from './child.js';
 import { unlockAudio } from './fx.js';
-import { refreshPush } from './push.js';
+import { refreshPush, reportPush } from './push.js';
 
 const $app = document.getElementById('app');
 let handlers = {};
@@ -284,7 +284,7 @@ async function loadProfile() {
       const me = state.members.find((m) => m.id === uid);
       const kid = me && (me.kidId || (state.kids.length === 1 ? state.kids[0].id : null));
       if (me && !kid && state.kids.length > 1) return go('disconnected');
-      if (kid && state.kids.some((k) => k.id === kid)) { const was = state.kid; selectKid(kid); if (was !== kid) refreshPush(); }
+      if (kid && state.kids.some((k) => k.id === kid)) { const was = state.kid; selectKid(kid); if (was !== kid) { refreshPush(); reportPush(); } }
       else if (state.kids.length === 0 && me) selectKid(null);
       return;
     }
@@ -306,6 +306,7 @@ async function loadProfile() {
   }, (e) => { console.error(e); if (isChild) go('disconnected'); }));
   subscribeFamily(pickKid);
   if (!isChild) watchPevents();
+  if (isChild && !window.__pushVis) { window.__pushVis = true; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reportPush(); }); }
   refreshPush();
   setTimeout(cleanupOldChecks, 5000);
 }

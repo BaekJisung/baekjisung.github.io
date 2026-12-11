@@ -37,3 +37,11 @@ export async function refreshPush() {
     if (token) await setDoc(doc(db, 'families', fid(), 'devices', state.user.uid), { token, role: state.profile.role, kid: state.profile.role === 'child' ? (state.kid || '') : '', device: deviceName(), updatedAt: serverTimestamp() }, { merge: true });
   } catch (e) { console.warn('push refresh', e); }
 }
+
+// 아이 폰: 알림이 켜져 있는지 부모님이 볼 수 있게 남겨요 (열 때마다, 다시 볼 때마다)
+export async function reportPush() {
+  try {
+    if (!state.profile || state.profile.role !== 'child' || !state.kid) return;
+    await setDoc(doc(db, 'families', fid(), 'devices', state.user.uid), { role: 'child', kid: state.kid, pushState: pushStatus(), seenMs: Date.now(), device: deviceName() }, { merge: true });
+  } catch (e) { console.warn('push report', e); }
+}

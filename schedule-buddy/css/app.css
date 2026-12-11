@@ -532,3 +532,4 @@ button.tt-b { cursor: pointer; }
 .bt-undo { background: none; border: 0; padding: 0; font-size: inherit; cursor: pointer; }
 .noti-row { padding: 6px 0; border-bottom: 1px solid var(--line, #eee); gap: 10px; }
 .noti-row:last-of-type { border-bottom: 0; }
+.warn-card { border: 1px solid #F5C26B; background: #FFF8EA; }

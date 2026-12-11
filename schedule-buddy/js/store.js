@@ -7,7 +7,7 @@ import { isPremium } from './member.js';
 import { ymd, addDays, toMin, daysBetween } from './util.js';
 
 export const state = {
-  user: null, profile: null, family: null, members: [], invite: null,
+  user: null, profile: null, family: null, members: [], devices: [], invite: null,
   schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, grades: {}, keys: {}, arrivals: {}, events: [], unsub: [], kidUnsub: [], kids: [], kid: null, rides: {},
   ui: { tab: 'today', day: new Date().getDay(), form: null, bookForm: null, logBook: null, goalForm: null, menuForm: null }
 };
@@ -41,6 +41,12 @@ export async function notifyChild(title, body) {
 export async function notifyUid(toUid, title, body, extra = {}) {
   try { await setDoc(ref('notify', newId('notify')), { to: 'uid', toUid, title, body, ...extra, createdAt: serverTimestamp(), createdAtMs: Date.now() }); } catch (e) { console.warn('notify', e); }
 }
+// 이 아이의 폰 중 알림이 꺼진 기기 (최근 2주 안에 연 기기만)
+export function kidPushOff(kidId) {
+  const k = kidId || state.kid; const since = Date.now() - 14 * 86400000;
+  const childIds = new Set(state.members.filter((m) => m.role === 'child').map((m) => m.id));
+  return (state.devices || []).filter((d) => d.role === 'child' && childIds.has(d.id) && (d.kid === k || (!d.kid && state.kids.length === 1)) && d.pushState && d.pushState !== 'on' && (d.seenMs || 0) > since);
+}
 export const childName = () => kidDoc().name || '아이';
 
 export function clearSubs() { state.unsub.forEach((u) => u && u()); state.unsub = []; clearKidSubs(); }
@@ -58,6 +64,7 @@ export function subscribeFamily(onKids) {
     state.events = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
     rerender();
   }, err));
+  if (state.profile && state.profile.role === 'parent') state.unsub.push(onSnapshot(col('devices'), (qs) => { state.devices = qs.docs.map((d) => ({ id: d.id, ...d.data() })); rerender(); }, () => {}));
   state.unsub.push(onSnapshot(ref('meta', 'plan'), (snap) => { state.plan = snap.exists() ? snap.data() : null; rerender(); }, () => {}));
   state.unsub.push(onSnapshot(query(col('rides'), where('date', '>=', addDays(ymd(), -1))), (qs) => {
     const m = {}; qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; }); state.rides = m; rerender();
