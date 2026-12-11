@@ -11,6 +11,7 @@ import { esc, toast, DAYS, ymd, nowHM, toMin, icon, isStandalone } from './util.
 import { listen, voiceSupported } from './voice.js';
 import { bookCards } from './parent.js';
 import { weekView, planHandlers, unitHandlers } from './plan.js';
+import { colorOf, strongOf } from './timetable.js';
 import { confettiFrom, floatText, countUp, buzz, yay, chime } from './fx.js';
 
 let rec = null;
@@ -24,7 +25,8 @@ export function childView() {
   const work = items.filter((i) => !i.leisure);
   const nowM = toMin(nowHM());
   const leisureNow = items.find((i) => i.leisure && toMin(i.start) <= nowM && nowM < toMin(i.end));
-  const next = items.find((i) => !i.leisure && i.status === 'todo' && i.start && toMin(i.start) >= nowM - 5);
+  const nowItem = items.find((i) => !i.leisure && i.skind !== 'school' && i.status === 'todo' && i.start && i.end && toMin(i.start) <= nowM && nowM < toMin(i.end));
+  const next = items.find((i) => !i.leisure && i.skind !== 'school' && i.status === 'todo' && i.start && toMin(i.start) >= nowM - 5);
   const doneCount = work.filter((i) => i.status !== 'todo').length;
   const ui = state.ui;
   const p = points();
@@ -52,9 +54,12 @@ export function childView() {
       : leisureNow ? `
         <div class="next-card leisure">${icon.bell()}
           <div><p class="alarm-sub">지금은 놀이 시간</p><p class="alarm-title">${esc(leisureNow.title)} · ${esc(leisureNow.end)}까지</p></div></div>`
-      : next ? `
-        <div class="next-card">${icon.bell()}
-          <div><p class="alarm-sub">다음 할 일</p><p class="alarm-title">${esc(next.start)} ${esc(next.title)}</p></div></div>` : ''}
+      : (nowItem || next) ? (() => { const it = nowItem || next; const isNow = !!nowItem; const mins = isNow ? (it.end ? toMin(it.end) - nowM : null) : toMin(it.start) - nowM; return `
+        <div class="now-card" style="--c:${colorOf(it)}">
+          <p class="now-sub">${isNow ? '지금 할 일' : '다음 할 일'}${mins != null ? ` · ${isNow ? `${it.end}까지 ${mins}분 남았어요` : mins <= 0 ? '지금 시작해요' : mins < 60 ? `${mins}분 뒤` : `${it.start}에 시작`}` : ''}</p>
+          <p class="now-title">${esc(it.title)}</p>
+          ${it.status === 'todo' ? `<button class="btn primary full now-btn" data-act="done" data-arg="${esc(it.key)}">${it.cam ? '📷 다 했어요' : '✅ 다 했어요'}</button>` : ''}
+        </div>`; })() : ''}
 
       ${pushCard()}
       ${childGradeCards()}
@@ -69,7 +74,7 @@ export function childView() {
       <div class="card">
         <div class="row between"><h2>오늘 할 일${dot(news.missed > 0, '시간이 지난 할 일이 있어요')}</h2><span class="lbl">${doneCount} / ${work.length} 완료</span></div>
         ${items.length ? items.map((i) => `
-          <div class="list-item">
+          <div class="list-item subj" style="--c:${strongOf(i)}">
             <div class="time">${esc(i.start || '언제든')}</div>
             <div class="grow"><p class="big" style="font-weight:500">${esc(i.title)}</p>
               ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : `<p class="lbl">${i.note ? esc(i.note) + ' · ' : ''}${i.points ? '+' + i.points + '점' : ''}</p>`}</div>

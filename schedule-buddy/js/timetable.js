@@ -7,14 +7,17 @@ const PAL = ['#FCE4D6', '#E2D3F2', '#DDEBF7', '#FFF2CC', '#E2EFDA', '#F8CBAD', '
 const LEISURE = '#A9D08E';
 const hash = (s) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 const keyOf = (i) => (i.kind === 'book' ? i.title.split(' · ')[0] : i.title);
-const colorOf = (i) => (i.leisure ? LEISURE : PAL[hash(keyOf(i)) % PAL.length]);
+const PAL_D = ['#E8975F', '#9B6FD0', '#5B9BD5', '#D9A400', '#70AD47', '#D9692B', '#4472C4', '#E07B39', '#8E5CC8', '#3E8ED0'];
+export const strongOf = (i) => (i.leisure ? '#5E9C3A' : PAL_D[hash(keyOf(i)) % PAL_D.length]);
+export const colorOf = (i) => (i.leisure ? LEISURE : PAL[hash(keyOf(i)) % PAL.length]);
 const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 export function weekStartOf(date) { const d = parseYmd(date); return addDays(date, -((d.getDay() + 6) % 7)); }
 
 // 한 주 시간표
-export function timetableGrid(editable, big = false) {
-  const ws = state.ui.weekStart || weekStartOf(ymd());
-  const days = [...Array(7)].map((_, i) => addDays(ws, i));
+export function timetableGrid(editable, big = false, startDate = null, nDays = 7) {
+  const ws = startDate || state.ui.weekStart || weekStartOf(ymd());
+  const days = [...Array(nDays)].map((_, i) => addDays(ws, i));
+  const N = days.length;
   const today = ymd();
   const per = days.map((d) => itemsFor(d));
   const timed = per.flat().filter((i) => i.start);
@@ -45,7 +48,7 @@ export function timetableGrid(editable, big = false) {
     let span = 1;
     const dates = [{ d: days[k], i: x.i }];
     if (x.n === 1) {
-      while (k + span < 7) {
+      while (k + span < N) {
         const y = lay[k + span].find((z) => !z.used && z.n === 1 && sameKey(z) === sameKey(x) && (z.i.status !== 'todo') === (x.i.status !== 'todo'));
         if (!y) break;
         y.used = true; dates.push({ d: days[k + span], i: y.i }); span++;
@@ -62,19 +65,19 @@ export function timetableGrid(editable, big = false) {
     const top = ((Math.max(x.s, lo) - lo) / 30) * H, h = Math.max(H * 0.9, ((Math.min(x.e, hi) - Math.max(x.s, lo)) / 30) * H - 2);
     const done = !i.leisure && i.status !== 'todo';
     const name = i.kind === 'book' ? i.title.replace(' · ', '\n') : i.title;
-    const left = span > 1 ? (k / 7) * 100 : ((k + x.lane / x.n) / 7) * 100;
-    const width = span > 1 ? (span / 7) * 100 : (1 / x.n / 7) * 100;
+    const left = span > 1 ? (k / N) * 100 : ((k + x.lane / x.n) / N) * 100;
+    const width = span > 1 ? (span / N) * 100 : (1 / x.n / N) * 100;
     return `<button class="tt-b ${done ? 'done' : ''} ${span > 1 ? 'wide' : ''}" data-act="ttInfo" data-arg="${bi}" style="top:${top}px;height:${h}px;left:calc(${left}% + 1px);width:calc(${width}% - 2px);background:${colorOf(i)}" aria-label="${esc(i.title)} ${esc(i.start)}부터 ${esc(i.end || '')}까지">
       <span class="tt-t">${done ? '✓ ' : ''}${esc(name)}</span>${h > H * 1.6 ? `<span class="tt-h">${esc(i.start)}~${esc(i.end || '')}</span>` : ''}</button>`;
   }).join('');
 
-  return `<div class="tt ${big ? 'big' : ''}" style="--h:${H}px">
-    <div class="tt-grid">
+  return `<div class="tt ${big ? 'big' : ''} ${N < 7 ? 'few' : ''}" style="--h:${H}px">
+    <div class="tt-grid" style="grid-template-columns:${big ? 64 : 38}px repeat(${N}, minmax(${big ? 92 : 40}px, 1fr))">
       <div class="tt-hd tt-corner">시간</div>
       ${days.map((d) => { const wd = parseYmd(d).getDay(); return `<div class="tt-hd ${d === today ? 'today' : ''} ${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''}">${DAYS[wd]}<span>${parseYmd(d).getDate()}</span>${skip.has(d) ? '<em>쉼</em>' : ''}</div>`; }).join('')}
       ${anyRow ? `<div class="tt-time any">시간<br>미정</div>${days.map((d, k) => `<div class="tt-any">${per[k].filter((i) => !i.start).map((i) => `<span class="tt-chip ${i.status !== 'todo' ? 'done' : ''}" style="background:${colorOf(i)}">${i.status !== 'todo' ? '✓ ' : ''}${esc(keyOf(i))}</span>`).join('')}</div>`).join('')}` : ''}
       <div class="tt-times" style="height:${slots * H}px">${[...Array(slots)].map((_, k) => `<div style="height:${H}px">${(lo + k * 30) % 60 === 0 || big ? hm(lo + k * 30) : ''}</div>`).join('')}</div>
-      <div class="tt-days" style="height:${slots * H}px">
+      <div class="tt-days" style="height:${slots * H}px;grid-column:2 / span ${N}">
         ${days.map((d) => `<div class="tt-col ${d === today ? 'today' : ''} ${skip.has(d) ? 'off' : ''}"></div>`).join('')}
         <div class="tt-layer">${blockHtml}</div>
       </div>
@@ -83,20 +86,24 @@ export function timetableGrid(editable, big = false) {
 }
 
 export function weekTimetable(editable) {
-  const ws = state.ui.weekStart || weekStartOf(ymd());
+  const ui = state.ui;
+  const three = (ui.ttMode || '3') === '3';
+  const ws = three ? (ui.ttStart || ymd()) : (ui.weekStart || weekStartOf(ymd()));
+  const n = three ? 3 : 7;
   return `
     <div class="row between week-nav">
-      <button class="icon-btn" data-act="weekPrev" aria-label="지난주">‹</button>
-      <p class="big">${fmtMD(ws)} ~ ${fmtMD(addDays(ws, 6))}</p>
-      <button class="icon-btn" data-act="weekNext" aria-label="다음 주">›</button>
+      <button class="icon-btn" data-act="${three ? 'tt3Prev' : 'weekPrev'}" aria-label="이전">‹</button>
+      <p class="big">${fmtMD(ws)} ~ ${fmtMD(addDays(ws, n - 1))}</p>
+      <button class="icon-btn" data-act="${three ? 'tt3Next' : 'weekNext'}" aria-label="다음">›</button>
     </div>
-    <div class="card tt-card">${timetableGrid(editable)}
-      <button class="btn soft full" data-act="ttBig">⤢ 크게 보기</button></div>
+    <div class="mini-seg big tt-mode">${[['3', '3일씩 크게'], ['7', '한 주 전체']].map(([k, l]) => `<button class="${(ui.ttMode || '3') === k ? 'on' : ''}" data-act="ttMode" data-arg="${k}">${l}</button>`).join('')}</div>
+    <div class="card tt-card">${timetableGrid(editable, false, ws, n)}
+      <button class="btn soft full" data-act="ttBig">⤢ 한 주 크게 보기</button></div>
     <p class="lbl center">칸을 누르면 크게 볼 수 있어요.${editable ? ' 거기서 그날만 바꿀 수도 있어요.' : ''}</p>
     ${ttInfoSheet(editable)}
-    ${state.ui.ttBig ? `<div class="ovl" role="dialog" aria-label="주간 계획표">
+    ${ui.ttBig ? `<div class="ovl" role="dialog" aria-label="주간 계획표">
       <div class="ovl-top"><button class="icon-btn" data-act="weekPrev" aria-label="지난주">‹</button>
-        <h2>주간 계획표 · ${fmtMD(ws)} ~ ${fmtMD(addDays(ws, 6))}</h2>
+        <h2>주간 계획표 · ${fmtMD(ui.weekStart || weekStartOf(ymd()))} ~ ${fmtMD(addDays(ui.weekStart || weekStartOf(ymd()), 6))}</h2>
         <button class="icon-btn" data-act="weekNext" aria-label="다음 주">›</button>
         <button class="btn ghost small" data-act="ttClose">닫기</button></div>
       <div class="ovl-body">${timetableGrid(editable, true)}<p class="lbl center">폰을 가로로 돌리면 더 넓게 보여요.</p></div>
@@ -198,6 +205,9 @@ export function ttHandlers() {
   const ui = state.ui;
   return {
     ttBig: () => { ui.ttBig = true; rerender(); },
+    ttMode: (el) => { ui.ttMode = el.dataset.arg; rerender(); },
+    tt3Prev: () => { ui.ttStart = addDays(ui.ttStart || ymd(), -3); rerender(); },
+    tt3Next: () => { ui.ttStart = addDays(ui.ttStart || ymd(), 3); rerender(); },
     ttInfo: (el) => { ui.ttSel = Number(el.dataset.arg); rerender(); },
     ttInfoClose: () => { ui.ttSel = null; rerender(); },
     ttEdit: (el) => {

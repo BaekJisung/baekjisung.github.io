@@ -412,3 +412,13 @@ button.tt-b { cursor: pointer; }
 .pace button span { font-size: 12.5px; color: var(--muted); }
 .pace button.on { border-color: #2563EB; background: #EFF6FF; }
 .catch-note { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: #FFF7ED; color: #7C2D12; font-size: 14px; line-height: 1.5; }
+
+/* 과목 색 · 지금 할 일 */
+.list-item.subj { border-left: 5px solid var(--c); padding-left: 10px; border-radius: 4px; }
+.now-card { border-radius: 18px; padding: 16px; background: linear-gradient(180deg, var(--c), #fff 160%); box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 6px; }
+.now-sub { margin: 0; font-size: 14px; font-weight: 700; color: #374151; }
+.now-title { margin: 0; font-size: 24px; font-weight: 800; line-height: 1.3; color: #111827; word-break: keep-all; }
+.now-btn { min-height: 52px; font-size: 17px; margin-top: 4px; }
+.tt-mode { margin-bottom: 8px; }
+.tt.few .tt-t { font-size: 12px; } .tt.few .tt-h { font-size: 10.5px; }
+.tt.few .tt-hd { font-size: 15px; }

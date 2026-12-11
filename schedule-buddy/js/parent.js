@@ -2,7 +2,7 @@
 import { state, rerender, saveFamilyFields, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
-import { bookTable } from './timetable.js';
+import { bookTable, colorOf, strongOf } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
 import { catchupSheet, catchupHandlers } from './catchup.js';
@@ -131,7 +131,7 @@ function todayTab() {
     <div class="card">
       <h2>오늘 할 일</h2>
       ${items.length ? items.map((i) => `
-        <div class="list-item">
+        <div class="list-item subj" style="--c:${strongOf(i)}">
           <div class="time">${esc(i.start || '언제든')}</div>
           <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">📘 교재 계획</p>' : ''}${i.changed ? '<p class="lbl">🔁 이날만 바뀐 일정</p>' : ''}
             ${photoRow(i)}</div>
@@ -157,7 +157,7 @@ function todayTab() {
         <button class="btn primary" data-act="quickTask">추가</button>
       </div>
     </div>
-    ${tomorrow.length ? `<div class="card"><h2>내일 미리보기</h2>${tomorrow.map((i) => `<div class="list-item"><div class="time">${esc(i.start || '언제든')}</div><p class="grow big" style="font-weight:500">${esc(i.title)}</p></div>`).join('')}</div>` : ''}`;
+    ${tomorrow.length ? `<div class="card"><h2>내일 미리보기</h2>${tomorrow.map((i) => `<div class="list-item subj" style="--c:${strongOf(i)}"><div class="time">${esc(i.start || '언제든')}</div><p class="grow big" style="font-weight:500">${esc(i.title)}</p></div>`).join('')}</div>` : ''}`;
 }
 
 function photoRow(i) {
@@ -199,7 +199,7 @@ function micInto(sel, btn, onFinal) {
 // ---------- 스케줄 ----------
 function schedTab() {
   const v = state.ui.schedView || 'day';
-  const seg = `<div class="seg">${[['day', '요일별'], ['week', '한 주'], ['cal', '달력']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="schedView" data-arg="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="seg">${[['day', '매주 반복'], ['week', '이번 주'], ['cal', '달력']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="schedView" data-arg="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
   const imp = '<button class="btn soft full ti-open" data-act="tiOpen">📷 시간표 사진으로 한 번에 넣기</button>';
   if (v === 'week') return seg + weekView(true) + imp;
   if (v === 'cal') return seg + calendarView(true);
