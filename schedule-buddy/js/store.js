@@ -65,7 +65,7 @@ export function subscribeFamily(onKids) {
 }
 
 // 아이 고르기: 아이마다 따로인 데이터를 새로 불러와요
-const KID_EMPTY = () => ({ schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, grades: {}, keys: {}, arrivals: {}, overlapOk: {} });
+const KID_EMPTY = () => ({ studylog: {}, schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, grades: {}, keys: {}, arrivals: {}, overlapOk: {} });
 export function selectKid(id) {
   if (state.kid === id && state.kidUnsub.length) return;
   clearKidSubs();
@@ -99,6 +99,7 @@ function subscribeKid() {
   U.push(onSnapshot(query(col('grades'), where('date', '>=', since)), mapInto('grades'), err));
   U.push(onSnapshot(col('keys'), mapInto('keys'), err));
   U.push(onSnapshot(query(col('completions'), where('date', '>=', since)), mapInto('comps'), err));
+  U.push(onSnapshot(query(col('studylog'), where('date', '>=', since)), mapInto('studylog'), err));
 }
 export const subscribeData = () => subscribeFamily();
 
@@ -524,4 +525,10 @@ export async function setSchedOverride(id, date, value) {
 }
 export async function moveSched(id, from, to, time) {
   await updateDoc(ref('schedules', id), { ['over.' + from]: { skip: true }, ['over.' + to]: { extra: true, ...(time || {}) } });
+}
+
+// 공부 타이머 기록 (같은 일을 여러 번 하면 시간이 더해져요)
+export async function saveStudyLog(item, secs, startedAt) {
+  const k = item.key; const cur = state.studylog[k];
+  await setDoc(ref('studylog', k), { date: ymd(), key: k, title: item.title, secs: (cur ? cur.secs : 0) + secs, startedAt: startedAt || Date.now(), updatedAt: serverTimestamp() });
 }

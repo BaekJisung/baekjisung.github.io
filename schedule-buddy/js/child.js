@@ -12,6 +12,7 @@ import { listen, voiceSupported } from './voice.js';
 import { bookCards } from './parent.js';
 import { weekView, planHandlers, unitHandlers } from './plan.js';
 import { colorOf, strongOf } from './timetable.js';
+import { timerBlock, startTicker, timerHandlers, studyMins } from './timer.js';
 import { confettiFrom, floatText, countUp, buzz, yay, chime } from './fx.js';
 
 let rec = null;
@@ -58,7 +59,8 @@ export function childView() {
         <div class="now-card" style="--c:${colorOf(it)}">
           <p class="now-sub">${isNow ? '지금 할 일' : '다음 할 일'}${mins != null ? ` · ${isNow ? `${it.end}까지 ${mins}분 남았어요` : mins <= 0 ? '지금 시작해요' : mins < 60 ? `${mins}분 뒤` : `${it.start}에 시작`}` : ''}</p>
           <p class="now-title">${esc(it.title)}</p>
-          ${it.status === 'todo' ? `<button class="btn primary full now-btn" data-act="done" data-arg="${esc(it.key)}">${it.cam ? '📷 다 했어요' : '✅ 다 했어요'}</button>` : ''}
+          ${it.status === 'todo' ? timerBlock(it) : ''}
+          ${it.status === 'todo' && !(getTimerKey() === it.key) ? `<button class="btn primary full now-btn" data-act="done" data-arg="${esc(it.key)}">${it.cam ? '📷 다 했어요' : '✅ 다 했어요'}</button>` : ''}
         </div>`; })() : ''}
 
       ${pushCard()}
@@ -77,7 +79,7 @@ export function childView() {
           <div class="list-item subj" style="--c:${strongOf(i)}">
             <div class="time">${esc(i.start || '언제든')}</div>
             <div class="grow"><p class="big" style="font-weight:500">${esc(i.title)}</p>
-              ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : `<p class="lbl">${i.note ? esc(i.note) + ' · ' : ''}${i.points ? '+' + i.points + '점' : ''}</p>`}</div>
+              ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : `<p class="lbl">${i.note ? esc(i.note) + ' · ' : ''}${i.points ? '+' + i.points + '점' : ''}${studyMins(i.key) ? ` · ⏱ ${studyMins(i.key)}분` : ''}</p>`}</div>
             ${i.leisure ? '<span class="chip purple">놀이</span>'
               : i.status === 'todo' ? `<button class="btn primary small ${(state.highlight === i.id || state.highlight === 'bk_' + i.id) ? 'glow' : ''}" data-act="done" data-arg="${esc(i.key)}">${i.cam ? '📷 완료' : '완료'}</button>`
               : i.status === 'done' ? `<button class="chip-btn orange" data-act="undo" data-arg="${esc(i.key)}" aria-label="완료 취소">확인 대기</button>`
@@ -167,6 +169,7 @@ export function childView() {
     if (shownTotal !== null && shownTotal !== total && el) countUp(el, shownTotal, total);
     shownTotal = total;
     checkGoalCelebrate(goals);
+    startTicker();
   };
 
   const find = (key) => itemsFor(ymd()).find((i) => i.key === key);
@@ -182,6 +185,7 @@ export function childView() {
   };
   const handlers = {
     ...gradeHandlers(),
+    ...timerHandlers((el) => handlers.done(el)),
     seenPts: () => { markSeen('pts'); rerender(); },
     seenWish: () => { markSeen('wish'); rerender(); },
     done: async (el) => {
@@ -354,3 +358,5 @@ export function checkAlarms() {
     }
   }
 }
+
+function getTimerKey() { try { const t = JSON.parse(localStorage.getItem('sb-timer-' + (state.kid || '')) || 'null'); return t && t.key; } catch { return null; } }

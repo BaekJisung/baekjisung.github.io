@@ -450,3 +450,12 @@ button.tt-b { cursor: pointer; }
 .ride-opts { align-items: center; gap: 8px; margin-top: 6px; }
 .btn.danger { color: #DC2626; }
 .code-box { text-align: center; }
+
+/* 타이머 · 집공부 양 */
+.timer { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.timer-num { margin: 0; text-align: center; font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #111827; }
+.timer.paused .timer-num { color: #9CA3AF; }
+.load-card { border: 1.5px solid #93C5FD; background: #EFF6FF; gap: 6px; }
+.load-card p { margin: 0; }
+.tt-hd .load { font-size: 10px; font-weight: 600; margin-top: 2px; opacity: .85; }
+.tt-hd .load.over { color: #FDE68A; opacity: 1; }

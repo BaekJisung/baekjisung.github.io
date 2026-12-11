@@ -6,6 +6,7 @@ import { bookTable, colorOf, strongOf } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
 import { catchupSheet, catchupHandlers } from './catchup.js';
+import { loadCard, studyMins } from './timer.js';
 import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
@@ -88,6 +89,8 @@ export function parentView(ctx) {
     goHomeSettings: () => { state.ui.wentHome = true; state.ui.famSettings = true; selectKid(null); },
     ...ttImportHandlers(),
     ...catchupHandlers(),
+    loadOk: async (el) => { try { await saveKidFields(state.kid, { loadOk: Number(el.dataset.arg) }); toast('이 정도 집공부는 괜찮다고 기억할게요'); } catch (e) { toast('저장하지 못했어요'); } },
+    loadAck: async (el) => { try { await saveKidFields(state.kid, { loadAck: el.dataset.arg }); } catch (e) { toast('저장하지 못했어요'); } },
     ...planFormHandlers(readBookForm),
     schedView: (el) => { ui.schedView = el.dataset.arg; rerender(); },
     alarmOk: () => { state.alarm = null; rerender(); },
@@ -125,6 +128,7 @@ function todayTab() {
   const tomorrow = itemsFor(addDays(ymd(), 1));
   return `
     ${overlapCard()}
+    ${loadCard()}
     <div class="card stats">
       <div><p class="lbl">오늘 할 일</p><p class="num">${work.length}</p></div>
       <div><p class="lbl">완료</p><p class="num">${done}</p></div>
@@ -135,7 +139,7 @@ function todayTab() {
       ${items.length ? items.map((i) => `
         <div class="list-item subj" style="--c:${strongOf(i)}">
           <div class="time">${esc(i.start || '언제든')}</div>
-          <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">📘 교재 계획</p>' : ''}${i.changed ? '<p class="lbl">🔁 이날만 바뀐 일정</p>' : ''}
+          <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">📘 교재 계획</p>' : ''}${i.changed ? '<p class="lbl">🔁 이날만 바뀐 일정</p>' : ''}${studyMins(i.key) ? `<p class="lbl">⏱ 공부 ${studyMins(i.key)}분</p>` : ''}
             ${photoRow(i)}</div>
           ${i.leisure ? `<span class="chip purple">놀이 ~${esc(i.end)}</span>`
             : i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button>`
