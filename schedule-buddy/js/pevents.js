@@ -10,6 +10,14 @@ const pad = (n) => String(n).padStart(2, '0');
 const WDS = '일월화수목금토';
 
 // 말 → { title, date, time, lead }
+// 말한 문장에서 날짜 부분만 찾아 지워요 (할 일·하루 일정 넣기에서 써요)
+export function cutDate(text, now = new Date()) {
+  const p = parseEvent(text, now);
+  const rest = String(text || '').replace(/(?:(\d{4})\s*년\s*)?(\d{1,2})\s*월\s*(\d{1,2})\s*일\s*(에|날)?/, ' ')
+    .replace(/(오늘|내일|모레|글피)\s*(은|에)?/, ' ')
+    .replace(/(다음\s*주|담주|이번\s*주)?\s*([월화수목금토일])요일\s*(에|날)?/, ' ');
+  return { date: p.date, rest };
+}
 export function parseEvent(text, now = new Date()) {
   let t = ' ' + String(text || '').replace(/\s+/g, ' ').trim() + ' ';
   const out = { title: '', date: '', time: '', lead: 30, leadSaid: false };

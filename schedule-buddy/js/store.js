@@ -141,6 +141,7 @@ export function itemsFor(date) {
       if (skipDay) return; // 가족 일정으로 쉬는 날
       if (!s.days || !s.days.includes(wd)) return;
       if (s.startDate && date < s.startDate) return;
+      if (s.until && date > s.until) return; // 하루만 하는 일정
     }
     const key = `${date}_${s.id}`;
     const c = state.comps[key];
@@ -159,10 +160,17 @@ export function itemsFor(date) {
 }
 
 // ---- 일정 ----
+// 아이 폰 알림: 몇 분 전에 울릴지(0 = 정각). 공부는 시작 기준, 놀이는 끝 기준
+export const ALARM_OPTS = [0, 10, 20, 30];
+export function alarmList(s) {
+  if (Array.isArray(s.alarmAt)) return s.alarmAt.filter((m) => ALARM_OPTS.includes(Number(m))).map(Number).sort((a, b) => b - a);
+  return s.alarm === false ? [] : [10, 0];
+}
 export async function saveSchedule(data, id) {
   const clean = {
     title: data.title.trim(), days: data.days, start: data.start, end: data.end || '',
-    alarm: data.alarm !== false, askArrival: !!data.askArrival, note: (data.note || '').trim(),
+    alarm: data.alarm !== false && alarmList(data).length > 0, alarmAt: alarmList(data), askArrival: !!data.askArrival, note: (data.note || '').trim(),
+    until: data.once || '', ...(data.once ? { startDate: data.once } : {}),
     kind: data.kind || (data.type === 'leisure' ? 'leisure' : (data.kind === undefined && /학교/.test(data.title || '') ? 'school' : 'study')),
     ride: data.ride && (data.ride.drop || data.ride.pick) ? { drop: !!data.ride.drop, pick: !!data.ride.pick, who: data.ride.who || '', lead: Number(data.ride.lead) || 10 } : null,
     type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
@@ -170,7 +178,7 @@ export async function saveSchedule(data, id) {
   };
   if (id) { await updateDoc(ref('schedules', id), clean); return id; }
   const nid = newId('schedules');
-  await setDoc(ref('schedules', nid), { ...clean, startDate: ymd(), createdAt: serverTimestamp() });
+  await setDoc(ref('schedules', nid), { startDate: ymd(), ...clean, createdAt: serverTimestamp() });
   return nid;
 }
 export const deleteSchedule = (id) => deleteDoc(ref('schedules', id));

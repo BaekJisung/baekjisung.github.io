@@ -556,3 +556,21 @@ button.tt-b { cursor: pointer; }
 .tt-times div.first::after { top: 1px; }
 .tt.big .tt-times div::after { top: -7px; line-height: 14px; }
 .tt.big .tt-times div.first::after { top: 1px; }
+
+/* 말하는 동안 아래 창 */
+.voice-pane { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 300; background: #fff; border-radius: 18px; box-shadow: 0 8px 30px rgba(20,30,60,.25); padding: 14px 16px; max-width: 520px; margin: 0 auto; }
+.vp-head { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--blue-dark); }
+.vp-dot { width: 10px; height: 10px; border-radius: 50%; background: #EF4444; animation: vp 1s infinite; }
+@keyframes vp { 50% { opacity: .25; } }
+.vp-text { min-height: 24px; margin: 8px 0 10px; font-size: 17px; line-height: 1.45; color: var(--ink); word-break: keep-all; }
+.vp-text:empty::before { content: '…'; color: var(--muted); }
+/* 할 일 추가: 날짜·시간 */
+.q-grid { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin: 10px 0 6px; }
+.q-time { gap: 6px; } .q-time .inp { flex: 1; min-width: 0; }
+.opt { font-weight: 400; color: var(--muted); font-size: 12px; }
+/* 아이 폰 알림 고르기 */
+.alarm-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.alarm-chips .chip { border: 1px solid var(--line, #E5E7EB); background: #FCEAEA; color: #C2504B; border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+.alarm-chips .chip.on { background: var(--blue-soft); color: var(--blue-dark); border-color: transparent; font-weight: 700; }
+.off-note { color: #C2504B; }
+.q-grid > .lbl { white-space: nowrap; }

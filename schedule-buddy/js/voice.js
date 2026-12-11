@@ -8,6 +8,11 @@ export function listen({ onText, onEnd, onError, maxMs = 60000 }) {
   let stopped = false, finals = '', interim = '', r = null, restarts = 0;
   const timer = setTimeout(() => ctrl.stop(), maxMs);
   const text = () => (finals + ' ' + interim).replace(/\s+/g, ' ').trim();
+  const pane = showPane(() => ctrl.stop());
+  const show = () => pane.set(text());
+  const _onEnd = onEnd, _onError = onError;
+  onEnd = (t) => { pane.close(); _onEnd && _onEnd(t); };
+  onError = (e) => { pane.close(); _onError && _onError(e); };
   function start() {
     r = new SR();
     r.lang = 'ko-KR';
@@ -19,6 +24,7 @@ export function listen({ onText, onEnd, onError, maxMs = 60000 }) {
         const t = e.results[i][0].transcript;
         if (e.results[i].isFinal) finals += ' ' + t; else interim += ' ' + t;
       }
+      show();
       onText && onText(text());
     };
     r.onerror = (e) => {
@@ -36,7 +42,24 @@ export function listen({ onText, onEnd, onError, maxMs = 60000 }) {
   }
   const ctrl = { _done: false, stop() { stopped = true; try { r && r.stop(); } catch (e) { /* 이미 멈춤 */ } } };
   try { start(); } catch (e) { clearTimeout(timer); onError && onError('start'); return null; }
+  ctrl.stop = ((orig) => function () { pane.wait(); orig.call(ctrl); })(ctrl.stop);
   return ctrl;
+}
+
+// 듣는 동안 보이는 아래 창
+function showPane(onStop) {
+  document.querySelectorAll('.voice-pane').forEach((x) => x.remove());
+  const el = document.createElement('div');
+  el.className = 'voice-pane'; el.setAttribute('role', 'status');
+  el.innerHTML = '<div class="vp-head"><span class="vp-dot"></span><span class="vp-st">듣고 있어요. 말해 보세요</span></div><p class="vp-text"></p><button type="button" class="btn primary full vp-stop">✋ 말하기 끝</button>';
+  document.body.appendChild(el);
+  const t = el.querySelector('.vp-text'), st = el.querySelector('.vp-st'), b = el.querySelector('.vp-stop');
+  b.addEventListener('click', (e) => { e.stopPropagation(); onStop(); });
+  return {
+    set: (x) => { t.textContent = x ? `“${x}”` : ''; },
+    wait: () => { st.textContent = '정리하고 있어요…'; b.disabled = true; },
+    close: () => el.remove()
+  };
 }
 
 // ---- 말한 일정 문장을 요일·시간·이름으로 나누기 ----
