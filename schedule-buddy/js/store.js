@@ -547,6 +547,11 @@ export async function moveSched(id, from, to, time) {
 }
 
 // 공부 타이머 기록 (같은 일을 여러 번 하면 시간이 더해져요)
+// 순수 공부 시간(아이가 직접 시작·끝 누름): 날짜별 한 문서에 더해요
+export async function saveFreeStudy(date, secs, startedAt) {
+  const k = 'free_' + date; const cur = state.studylog[k];
+  await setDoc(ref('studylog', k), { date, key: k, free: true, title: '순수 공부 시간', secs: (cur ? cur.secs : 0) + secs, n: (cur ? cur.n || 0 : 0) + 1, startedAt: startedAt || Date.now(), updatedAt: serverTimestamp() });
+}
 export async function saveStudyLog(item, secs, startedAt) {
   const k = item.key; const cur = state.studylog[k];
   await setDoc(ref('studylog', k), { date: ymd(), key: k, title: item.title, secs: (cur ? cur.secs : 0) + secs, startedAt: startedAt || Date.now(), updatedAt: serverTimestamp() });

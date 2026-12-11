@@ -12,7 +12,7 @@ import { listen, voiceSupported } from './voice.js';
 import { bookCards } from './parent.js';
 import { weekView, planHandlers, unitHandlers } from './plan.js';
 import { colorOf, strongOf } from './timetable.js';
-import { timerBlock, startTicker, timerHandlers, studyMins } from './timer.js';
+import { timerBlock, startTicker, timerHandlers, studyMins, freeCard, freeAddLink, freeOn } from './timer.js';
 import { historyView, historyHandlers } from './history.js';
 import { confettiFrom, floatText, countUp, buzz, yay, chime } from './fx.js';
 
@@ -61,9 +61,10 @@ export function childView() {
           <p class="now-sub">${isNow ? '지금 할 일' : '다음 할 일'}${mins != null ? ` · ${isNow ? `${it.end}까지 ${mins}분 남았어요` : mins <= 0 ? '지금 시작해요' : mins < 60 ? `${mins}분 뒤` : `${it.start}에 시작`}` : ''}</p>
           <p class="now-title">${esc(it.title)}</p>
           ${it.status === 'todo' ? timerBlock(it) : ''}
-          ${it.status === 'todo' && !(getTimerKey() === it.key) ? `<button class="btn primary full now-btn" data-act="done" data-arg="${esc(it.key)}">${it.cam ? '📷 다 했어요' : '✅ 다 했어요'}</button>` : ''}
+          ${it.status === 'todo' && !(freeOn() && getTimerKey() === it.key) ? `<button class="btn primary full now-btn" data-act="done" data-arg="${esc(it.key)}">${it.cam ? '📷 다 했어요' : '✅ 다 했어요'}</button>` : ''}
         </div>`; })() : ''}
 
+      ${freeCard()}
       ${pushCard()}
       ${childGradeCards()}
       <div class="card pts-card">
@@ -104,7 +105,7 @@ export function childView() {
       </div>
 
       ${state.books.length ? `<h2 class="section-title">교재 진도</h2>${bookCards(false)}` : ''}
-
+      ${freeAddLink()}
       ` : ''}
       ${kt === 'week' ? `<h2 class="section-title">이번 주 일정</h2>${weekView(false)}` : ''}
       ${kt === 'books' ? (state.books.length ? `<div class="row between"><h2 class="section-title">교재 진도</h2><button class="btn soft small" data-act="histOpen" data-arg="all">📖 내 공부 기록</button></div>${bookCards(false)}` : '<div class="card"><p class="lbl">아직 교재가 없어요. 부모님이 교재를 넣으면 여기에 나와요.</p></div>') : ''}

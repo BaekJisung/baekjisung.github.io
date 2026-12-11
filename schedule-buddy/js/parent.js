@@ -6,7 +6,7 @@ import { bookTable, colorOf, strongOf } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
 import { catchupSheet, catchupHandlers } from './catchup.js';
-import { loadCard, studyMins } from './timer.js';
+import { loadCard, studyMins, freeParentLine } from './timer.js';
 import { wrongCard, wrongView, reviewSheet, reportView, reviewHandlers } from './review.js';
 import { onboardCard, onboardHandlers } from './onboard.js';
 import { historyView, historyHandlers } from './history.js';
@@ -143,6 +143,7 @@ function todayTab() {
     ${onboardCard()}
     ${overlapCard()}
     ${loadCard()}
+    ${freeParentLine()}
     ${state.kids.length > 1 ? '' : peventCard()}
     <div class="row"><button class="btn soft grow" data-act="reportOpen">📊 이번 주 리포트</button><button class="btn soft grow" data-act="histOpen" data-arg="all">📖 공부 기록</button></div>
     <div class="card stats">

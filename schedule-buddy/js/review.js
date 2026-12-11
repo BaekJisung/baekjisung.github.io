@@ -1,6 +1,6 @@
 // 오답 노트 + 복습 일정 넣기 + 주간 리포트
 import { state, rerender, addTask, setWrongs, itemsFor, childName, kidDoc } from './store.js';
-import { homeMinutes, studyMins } from './timer.js';
+import { homeMinutes, studyMins, freeMins } from './timer.js';
 import { esc, toast, ymd, addDays, parseYmd, fmtMD, DAYS } from './util.js';
 
 const openWrongs = () => state.wrongs.filter((w) => w.status !== 'done');
@@ -67,7 +67,7 @@ export function weekReport() {
     const xs = itemsFor(d).filter((i) => !i.leisure && i.skind !== 'school');
     const dn = xs.filter((i) => i.status !== 'todo').length;
     total += xs.length; done += dn;
-    const m = xs.reduce((n, i) => n + studyMins(i.key), 0); mins += m;
+    const m = xs.reduce((n, i) => n + studyMins(i.key), 0) + freeMins(d); mins += m;
     return { d, n: xs.length, dn, m };
   });
   const earned = state.ledger.filter((l) => (l.kind === 'earn' || l.kind === 'bonus') && l.status !== 'requested' && days.includes(l.date)).reduce((n, l) => n + (l.amount || 0), 0);
@@ -88,7 +88,7 @@ export function reportView() {
       <p class="lbl">${fmtMD(r.days[0])} ~ ${fmtMD(r.days[6])}</p>
       <div class="rep-grid">
         <div><p class="rep-num">${pct}%</p><p class="lbl">완료 (${r.done}/${r.total})</p></div>
-        <div><p class="rep-num">${r.mins ? hm(r.mins) : '-'}</p><p class="lbl">타이머로 잰 공부</p></div>
+        <div><p class="rep-num">${r.mins ? hm(r.mins) : '-'}</p><p class="lbl">잰 공부 시간</p></div>
         <div><p class="rep-num">+${r.earned.toLocaleString()}</p><p class="lbl">받은 포인트</p></div>
         <div><p class="rep-num">${r.wrong}</p><p class="lbl">새 오답 · 복습 ${r.fixed}</p></div>
       </div>

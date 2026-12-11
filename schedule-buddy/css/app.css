@@ -519,3 +519,12 @@ button.tt-b { cursor: pointer; }
 .splash-dots span { width: 9px; height: 9px; border-radius: 50%; background: #1E3A8A; opacity: .3; animation: dot 1.2s infinite; }
 .splash-dots span:nth-child(2) { animation-delay: .2s; } .splash-dots span:nth-child(3) { animation-delay: .4s; }
 @keyframes dot { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.1); } }
+
+/* 순수 공부 시간 */
+.free-card .free-num { font-size: 44px; font-weight: 700; text-align: center; margin: 6px 0 2px; font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+.free-card .free-num.paused { opacity: .45; }
+.free-card .center { text-align: center; }
+.free-card .btn.ghost.small { margin-top: 6px; }
+.free-add { margin: 18px 0 6px; opacity: .8; }
+.free-line p { margin: 0; }
+.free-line .lbl { margin-top: 4px; }
