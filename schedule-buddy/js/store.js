@@ -89,7 +89,7 @@ function subscribeKid() {
   U.push(onSnapshot(query(col('tasks'), where('date', '>=', since)), (qs) => { state.tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() })); rerender(); }, err));
   for (const name of ['ledger', 'menu', 'wishes', 'goals']) {
     U.push(onSnapshot(col(name), (qs) => {
-      state[name] = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+      state[name] = qs.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (name === 'menu' ? (Number(a.cost) || 0) - (Number(b.cost) || 0) : 0) || (a.createdAtMs || 0) - (b.createdAtMs || 0));
       rerender();
     }, err));
   }
