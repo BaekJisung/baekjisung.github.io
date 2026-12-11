@@ -1,6 +1,5 @@
 // 숙제 AI 채점: 부모님이 확인할 때 채점하고, 아이에게 무엇을 보낼지 고르기
-import { state, rerender, loadCheckPages, deleteSharp, saveGrade, saveKeyPages, clearKey, notifyChild, notifyParent, saveCheck, requestRetake } from './store.js';
-import { openCamera } from './camera.js';
+import { state, rerender, loadCheckPages, saveGrade, saveKeyPages, clearKey, notifyChild, notifyParent } from './store.js';
 import { aiReadHomework, aiReadKey, gradeHomework, fileToB64 } from './ai.js';
 import { esc, toast, fmtMD } from './util.js';
 import { dot } from './badges.js';
@@ -15,7 +14,6 @@ export function gradeRow(i) {
   const g = state.grades[i.key];
   if ((!c || !(c.frames || []).length) && !(g && g.items)) return '';
   if (busy[i.key]) return `<p class="grade-row"><span class="spin dark"></span> AI가 채점하는 중… (30초~1분)</p>`;
-  if (c && c.retake) return `<p class="grade-row">📷 아이에게 다시 찍어 달라고 보냈어요. 새 사진이 오면 채점할 수 있어요.</p>`;
   if (!g || !g.items) return `<button class="btn soft small" data-act="gradeRun" data-arg="${esc(i.key)}">🤖 AI 채점하기</button>`;
   const t = tally(g.items);
   return `<button class="grade-sum" data-act="gradeOpen" data-arg="${esc(i.key)}">📝 채점 ${g.items.length}문제 · ❌ ${t.wrong || 0}${t.unsure ? ` · ❓ ${t.unsure}` : ''}${t.blank ? ` · ⬜ ${t.blank}` : ''}${g.share && g.share !== 'none' ? ' · 아이에게 보냄' : ''} <span>결과 보기 ›</span></button>`;
@@ -33,7 +31,6 @@ async function runGrade(key, bookId) {
     const items = gradeHomework(hw, state.keys[bid]);
     if (!items.length) throw new Error('사진에서 문제를 찾지 못했어요');
     await saveGrade(key, { date: c.date, title: c.title, bookId: bid, hw, items, share: 'none', redone: false, lowRes: !c.pages });
-    deleteSharp(key); // 채점이 끝났으니 선명한 사진은 지워요
     state.ui.gradeKey = key;
   } catch (e) { console.error(e); toast('채점하지 못했어요: ' + (e.message || e)); }
   busy[key] = false; rerender();
@@ -73,7 +70,7 @@ export function gradeView() {
         ${[['nums', '틀린 번호만 보내기', '정답은 안 보여요. 스스로 다시 풀어요'], ['full', '정답과 풀이까지 보내기', '정답을 보고 고쳐요'], ['none', '보내지 않기', '부모님만 봐요']].map(([k, l, d]) => `
           <button class="share-opt ${g.share === k ? 'on' : ''}" data-act="gradeShare" data-arg="${k}"><b>${l}</b><span>${d}</span></button>`).join('')}
       </div>
-      ${state.checks[key] ? `<button class="btn ghost full" data-act="gradeRun" data-arg="${esc(key)}">사진부터 다시 채점하기${state.checks[key].pages ? '' : ' (작은 사진이라 정확도가 낮아요)'}</button>` : '<p class="lbl center">숙제 사진은 7일이 지나 지워졌고, 채점 결과만 남아 있어요.</p>'}
+      ${state.checks[key] ? `<button class="btn ghost full" data-act="gradeRun" data-arg="${esc(key)}">사진부터 다시 채점하기</button>` : '<p class="lbl center">숙제 사진은 7일이 지나 지워졌고, 채점 결과만 남아 있어요.</p>'}
     </div></div>`;
 }
 
@@ -136,30 +133,7 @@ document.addEventListener('change', async (e) => {
 export function gradeHandlers() {
   const ui = state.ui;
   return {
-    gradeRun: (el) => {
-      const key = el.dataset.arg; if (busy[key]) return;
-      const c = state.checks[key];
-      if (c && !c.pages) { ui.gradeAsk = key; rerender(); return; } // 작은 사진만 남았으면 먼저 물어봐요
-      runGrade(key);
-    },
-    gaSmall: () => { const key = ui.gradeAsk; ui.gradeAsk = null; runGrade(key); },
-    gaRetake: async () => {
-      const key = ui.gradeAsk; ui.gradeAsk = null; ui.gradeKey = null; rerender();
-      try { await requestRetake(key); await notifyChild('📷 숙제 사진을 다시 찍어 줘', `${state.checks[key].title} · 채점하려면 선명한 사진이 필요해요`); toast('아이에게 다시 찍어 달라고 보냈어요'); }
-      catch (e) { console.error(e); toast('보내지 못했어요'); }
-    },
-    gaClose: () => { ui.gradeAsk = null; rerender(); },
-    retakeShoot: (el) => {
-      const key = el.dataset.arg; const c = state.checks[key]; if (!c) return;
-      openCamera({
-        title: c.title,
-        onSend: async ({ frames, hi, range }) => {
-          await saveCheck({ key, title: c.title, kind: c.bookId ? 'book' : '', id: c.bookId }, c.date, frames, range, hi);
-          await notifyParent('📷 숙제 사진을 다시 보냈어요', `${c.title} · 이제 채점할 수 있어요`);
-          toast('다시 보냈어요!');
-        }
-      });
-    },
+    gradeRun: (el) => { const key = el.dataset.arg; if (!busy[key]) runGrade(key); },
     gradeOpen: (el) => { ui.gradeKey = el.dataset.arg; rerender(); },
     gradeClose: () => { ui.gradeKey = null; rerender(); },
     gradeFlip: async (el) => {
@@ -194,27 +168,3 @@ export function gradeHandlers() {
   };
 }
 
-// 작은 사진만 있을 때 묻기 (부모)
-export function gradeAskSheet() {
-  const key = state.ui.gradeAsk;
-  const c = key && state.checks[key];
-  if (!c) return '';
-  return `<div class="sheet-back" data-act="gaClose"></div>
-    <div class="sheet" role="dialog" aria-label="작은 사진으로 채점">
-      <h2 style="font-size:18px">선명한 사진이 없어요</h2>
-      <p class="lbl">${esc(c.title)}</p>
-      <p>이 숙제는 작은 사진만 남아 있어서 <b>AI가 글씨를 잘못 읽을 수 있어요.</b> 아이에게 다시 찍어 달라고 할까요?</p>
-      <button class="btn primary full" data-act="gaRetake">📷 아이에게 다시 찍어 달라고 하기</button>
-      <button class="btn soft full" data-act="gaSmall">그냥 작은 사진으로 채점하기</button>
-      <button class="btn ghost full" data-act="gaClose">취소</button>
-    </div>`;
-}
-// 다시 찍어 달라는 요청 (아이)
-export function childRetakeCards() {
-  return Object.values(state.checks).filter((c) => c.retake).map((c) => `<div class="card redo-card">
-    <h2>📷 숙제 사진을 다시 찍어 줘${dot(true)}</h2>
-    <p class="lbl">${esc(c.title)} · 부모님이 채점하려면 선명한 사진이 필요해요</p>
-    <button class="btn primary full" data-act="retakeShoot" data-arg="${esc(c.id)}">📷 다시 찍기</button>
-  </div>`).join('');
-}
-export const childRetakeDot = () => Object.values(state.checks).some((c) => c.retake);

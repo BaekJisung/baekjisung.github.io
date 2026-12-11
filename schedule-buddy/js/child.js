@@ -1,6 +1,6 @@
 // 아이 화면
 import { childNews, markSeen, dot } from './badges.js';
-import { childGradeCards, childGradeDot, gradeHandlers, childRetakeCards, childRetakeDot } from './grade.js';
+import { childGradeCards, childGradeDot, gradeHandlers } from './grade.js';
 import {
   state, rerender, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck,
   arrive, arrivalKey
@@ -35,7 +35,7 @@ export function childView() {
 
   const news = childNews();
   const kt = ui.kidTab || 'today';
-  const kdots = { today: childGradeDot() || childRetakeDot() || news.missed > 0 || !!arrivalPrompt(items, today, nowM), reward: news.pts.length + news.wishes.length > 0 || state.goals.some((g) => g.status !== 'paid' && goalProgress(g).done) };
+  const kdots = { today: childGradeDot() || news.missed > 0 || !!arrivalPrompt(items, today, nowM), reward: news.pts.length + news.wishes.length > 0 || state.goals.some((g) => g.status !== 'paid' && goalProgress(g).done) };
   const arrivalCard = arrivalPrompt(items, today, nowM);
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
@@ -57,7 +57,6 @@ export function childView() {
           <div><p class="alarm-sub">다음 할 일</p><p class="alarm-title">${esc(next.start)} ${esc(next.title)}</p></div></div>` : ''}
 
       ${pushCard()}
-      ${childRetakeCards()}
       ${childGradeCards()}
       <div class="card pts-card">
         <div class="row between">

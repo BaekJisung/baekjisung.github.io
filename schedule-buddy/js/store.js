@@ -177,7 +177,7 @@ export async function undoDone(item) {
   else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
 }
 export async function approve(item, date) {
-  deleteSharp(item.key); // 확인했으니 선명한 사진은 지워요 (작은 사진은 7일 뒤)
+  // 숙제 사진(선명한·작은)은 7일 동안 두었다가 지워요 (cleanupOldChecks)
   if (item.points > 0) {
     await setDoc(ref('ledger', 'pt_' + item.key), {
       kind: 'earn', amount: item.points, status: 'confirmed', reason: item.title, date, confirmedAt: serverTimestamp(), createdAtMs: Date.now()
@@ -332,14 +332,7 @@ export async function deleteCheck(key, pages) {
   for (let i = 0; i < Math.max(n, 0); i++) await deleteDoc(ref('checks', key, 'pages', 'p' + i)).catch(() => {});
   await deleteDoc(ref('checks', key)).catch(() => {});
 }
-// 선명한 사진만 지우기 (채점이나 확인이 끝나면 바로)
-export async function deleteSharp(key) {
-  const c = state.checks[key]; if (!c || !c.pages) return;
-  for (let i = 0; i < c.pages; i++) await deleteDoc(ref('checks', key, 'pages', 'p' + i)).catch(() => {});
-  await updateDoc(ref('checks', key), { pages: 0 }).catch(() => {});
-}
-export const requestRetake = (key) => updateDoc(ref('checks', key), { retake: true });
-// 작은 사진은 7일이 지나면 지워요
+// 숙제 사진(선명한 사진·작은 사진)은 7일이 지나면 지워요
 export function cleanupOldChecks() {
   if (!state.profile || state.profile.role !== 'parent') return;
   const cutoff = addDays(ymd(), -7);
