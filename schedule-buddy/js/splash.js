@@ -2,9 +2,29 @@
 import { state, kidDoc } from './store.js';
 import { esc } from './util.js';
 
+// 앱을 새로 열었을 때, 그리고 날짜가 바뀌었을 때 한 번씩 보여줘요
 const KEY = 'sb-splash';
-export const splashSeen = () => { try { return sessionStorage.getItem(KEY) === '1'; } catch { return true; } };
-export const markSplash = () => { try { sessionStorage.setItem(KEY, '1'); } catch { /* 저장 불가 */ } };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+export const splashSeen = () => { try { return sessionStorage.getItem(KEY) === today(); } catch { return true; } };
+export const markSplash = () => { try { sessionStorage.setItem(KEY, today()); } catch { /* 저장 불가 */ } };
+
+// 매번 다른 좋은 말 (바로 앞에 나온 말은 다시 안 나와요)
+const WORDS = [
+  '조금씩 매일 하는 게 제일 멋진 거야', '어제의 나보다 한 걸음만 더!', '틀려도 괜찮아, 배우는 중이니까',
+  '오늘도 할 수 있어, 버디가 응원할게', '천천히 해도 끝까지 하면 이기는 거야', '모르는 걸 알게 되는 순간이 제일 재밌어',
+  '작은 일부터 하나씩, 금방 끝날 거야', '집중 10분이면 뭐든 해낼 수 있어', '열심히 한 너를 칭찬해!',
+  '쉬는 것도 공부야, 힘들면 잠깐 쉬자', '실수는 실력이 자라는 신호야', '오늘 할 일 끝내고 신나게 놀자!',
+  '너는 생각보다 훨씬 잘하고 있어', '포기하지 않는 마음이 최고의 재능이야', '한 문제씩 풀다 보면 어느새 끝!',
+  '노력은 절대 사라지지 않아', '궁금한 건 물어보는 게 진짜 용기야', '오늘의 작은 노력이 내일의 큰 힘이 돼'
+];
+function pickWord() {
+  let last = -1; try { last = Number(localStorage.getItem('sb-word') ?? -1); } catch { /* 없음 */ }
+  let i = Math.floor(Math.random() * WORDS.length);
+  if (i === last) i = (i + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length;
+  try { localStorage.setItem('sb-word', String(i)); } catch { /* 저장 불가 */ }
+  return WORDS[i];
+}
+let word = null;
 
 // 웃는 달력 친구 (직접 그린 캐릭터)
 const MASCOT = `<svg class="buddy" viewBox="0 0 200 200" aria-hidden="true">
@@ -32,8 +52,8 @@ export function splashView() {
       ${MASCOT}
       <p class="splash-app">스케줄 버디</p>
       <p class="splash-hi">${k.name ? `${esc(k.emoji || '')} ${esc(k.name)}아, ` : ''}${hello}</p>
-      <p class="splash-sub">오늘 할 일을 같이 챙겨 보자</p>
-      <button class="splash-btn" data-act="splashGo">오늘 일정 보러 가기 →</button>
+      <p class="splash-sub">“${esc(word || (word = pickWord()))}”</p>
+      <div class="splash-dots" aria-hidden="true"><span></span><span></span><span></span></div>
     </div>
   </div>`;
 }

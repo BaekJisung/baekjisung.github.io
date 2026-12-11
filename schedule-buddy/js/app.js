@@ -64,7 +64,7 @@ function draw() {
       if (!splashSeen() && !state.alarm) {
         const go2 = () => { markSplash(); draw(); };
         show(splashView(), { splashGo: go2 }, true);
-        clearTimeout(window.__splashT); window.__splashT = setTimeout(() => { if (!splashSeen()) go2(); }, 3500);
+        if (!window.__splashT) window.__splashT = setTimeout(() => { window.__splashT = 0; if (!splashSeen()) go2(); }, 2000);
         return;
       }
       const { html, handlers: h, after } = childView();
