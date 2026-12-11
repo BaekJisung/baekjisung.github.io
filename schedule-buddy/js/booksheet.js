@@ -10,7 +10,7 @@ import { icon, esc, toast, DAYS, ymd, addDays, parseYmd, fmtMD } from './util.js
 
 const MODES = [['off', '안 함'], ['any', '아무 때나'], ['time', '시간']];
 
-// ---------- 교재 등록 화면의 "단원·차시"와 "언제 할까요" ----------
+// ---------- 교재 등록 화면의 "단원·회차"와 "언제 할까요" ----------
 export function planFormSection(bf) {
   const plan = bf.plan || (bf.plan = { on: false, week: DEFAULT_WEEK(), extras: [], points: 30, camCheck: true, alarm: true, startDate: ymd() });
   const ex = plan.extras || [];
@@ -27,9 +27,9 @@ export function planFormSection(bf) {
       ${ai.notes ? `<p class="ai-done">✅ AI가 채웠어요: ${esc(ai.notes.join(' · '))}<br><span class="lbl">아래 내용을 확인하고 고친 다음 저장하세요.</span></p>` : ''}
       ${ai.err ? `<p class="err">${esc(ai.err)}</p>` : ''}
     </div>
-    <div class="field"><label for="b-units">단원과 차시 (목차)</label>
-      <textarea id="b-units" class="inp area" rows="8" placeholder="단원 이름과 시작 쪽, 차시는 '-'로 시작\n예)\n1. 곱셈 6\n- (세 자리 수)×(한 자리 수) (1)\n- (세 자리 수)×(한 자리 수) (2)\n2. 나눗셈 40\n- (몇십)÷(몇)">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
-      <p class="lbl">차시를 적으면 하루에 한 차시씩 배정해요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
+    <div class="field"><label for="b-units">단원과 회차 (목차)</label>
+      <textarea id="b-units" class="inp area" rows="8" placeholder="단원 이름과 시작 쪽, 회차는 '-'로 시작\n예)\n1. 곱셈 6\n- (세 자리 수)×(한 자리 수) (1)\n- (세 자리 수)×(한 자리 수) (2)\n2. 나눗셈 40\n- (몇십)÷(몇)">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
+      <p class="lbl">회차를 적으면 하루에 한 회차씩 배정해요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
     <div class="field"><label>단원마다 추가로 하는 것</label>
       <div class="row wrap">
         ${['응용력 기르기', '단원평가'].map((x) => `<button class="chip-sel ${ex.includes(x) ? 'on' : ''}" data-act="bfExtra" data-arg="${x}" aria-pressed="${ex.includes(x)}">${x}</button>`).join('')}
@@ -37,7 +37,7 @@ export function planFormSection(bf) {
       </div>
       <div class="row"><input id="bf-extra" class="inp grow" placeholder="다른 것 추가 (예: 서술형 연습)" maxlength="20"><button class="btn soft small" data-act="bfExtraAdd">추가</button></div>
     </div>
-    <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 분량(차시나 쪽수)이 오늘 할 일로 떠요</span></span>
+    <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 분량(회차나 쪽수)이 오늘 할 일로 떠요</span></span>
       <button class="toggle ${plan.on ? 'on' : ''}" data-act="bfPlanOn" aria-pressed="${!!plan.on}">${plan.on ? '켜짐' : '꺼짐'}</button></div>
     ${plan.on ? `
       <div class="field"><label for="bf-startdate">언제부터 시작할까요?</label><input id="bf-startdate" class="inp" type="date" value="${esc(plan.startDate || ymd())}"></div>
@@ -153,7 +153,7 @@ export function bookSheet() {
       <div class="row between"><h2 style="font-size:18px">${esc(b.name)}</h2><button class="icon-btn" data-act="beClose" aria-label="닫기">✕</button></div>
       <p class="lbl">${fmtMD(d)} ${DAYS[wd]}요일${a ? ` · ${esc(a.session.title)}` : ''}${t.start ? ` · ${esc(t.start)}~${esc(t.end)}` : ' · 아무 때나'}${over ? ' · 이날만 바뀐 일정' : ''}</p>
       <div class="seg col">
-        ${[['time', '이날만 시간 바꾸기'], ['skip', '이날 쉬기 (뒤 차시가 한 칸씩 밀려요)'], ['move', '다른 날로 옮기기'], ['week', `매주 ${DAYS[wd]}요일 바꾸기`]].map(([k, l]) => `<button class="${opt === k ? 'on' : ''}" data-act="beOpt" data-arg="${k}">${l}</button>`).join('')}
+        ${[['time', '이날만 시간 바꾸기'], ['skip', '이날 쉬기 (뒤 회차가 한 칸씩 밀려요)'], ['move', '다른 날로 옮기기'], ['week', `매주 ${DAYS[wd]}요일 바꾸기`]].map(([k, l]) => `<button class="${opt === k ? 'on' : ''}" data-act="beOpt" data-arg="${k}">${l}</button>`).join('')}
       </div>
       ${opt === 'time' ? `
         <div class="row"><input id="be-s" class="inp" type="time" value="${esc(t.start)}" aria-label="시작"><span>~</span><input id="be-e" class="inp" type="time" value="${esc(t.end)}" aria-label="끝"></div>
@@ -165,7 +165,7 @@ export function bookSheet() {
         <div class="mini-seg big">${MODES.map(([k, l]) => `<button class="${(f.wmode || rule.mode) === k ? 'on' : ''}" data-act="beWMode" data-arg="${k}">${l}</button>`).join('')}</div>
         ${(f.wmode || rule.mode) === 'time' ? `<div class="row"><input id="bw-s" class="inp" type="time" value="${esc(rule.start || '19:30')}" aria-label="시작"><span>~</span><input id="bw-e" class="inp" type="time" value="${esc(rule.end || '20:10')}" aria-label="끝"></div>` : ''}
         <p class="lbl">교재 계획의 요일 설정이 바뀌고, 앞으로의 ${DAYS[wd]}요일 일정이 모두 다시 짜여요.</p>` : ''}
-      ${opt === 'skip' ? '<p class="lbl">이날 할 차시는 다음 공부하는 날로 미뤄지고, 끝나는 날이 하루 늦어질 수 있어요.</p>' : ''}
+      ${opt === 'skip' ? '<p class="lbl">이날 할 회차는 다음 공부하는 날로 미뤄지고, 끝나는 날이 하루 늦어질 수 있어요.</p>' : ''}
       <button class="btn primary full big-btn" data-act="beSave">저장하고 계획에 반영</button>
       ${over ? '<button class="btn ghost full" data-act="beReset">이날을 원래 계획대로</button>' : ''}
       <button class="btn soft full" data-act="beAll">📘 교재 계획 전체 바꾸기 (진도 탭에서)</button>
@@ -202,7 +202,7 @@ export function bookSheetHandlers() {
           done('이날 시간을 바꿨어요');
         } else if (f.opt === 'skip') {
           await setOverride(f.bookId, f.date, { skip: true });
-          done('이날은 쉬어요. 뒤 차시를 한 칸씩 미뤘어요');
+          done('이날은 쉬어요. 뒤 회차를 한 칸씩 미뤘어요');
         } else if (f.opt === 'move') {
           const to = g('be-to').value; const ts = g('be-ts').value;
           if (!to || to === f.date) { el.disabled = false; toast('옮길 날짜를 골라주세요'); return; }
@@ -228,7 +228,7 @@ export function weeklyBookRows(wd) {
     const r = b.plan.week[wd];
     return `<button class="list-item clickable" data-act="bookWeek" data-arg="${esc(b.id)}|${next}">
       <div class="time">${r.mode === 'time' ? esc(r.start) + `<span class="lbl">${esc(r.end || '')}</span>` : '언제든'}</div>
-      <div class="grow"><p class="big">📘 ${esc(b.name)}</p><p class="lbl">교재 계획 · 그날 차시가 자동으로 들어가요</p></div><span class="lbl">수정</span></button>`;
+      <div class="grow"><p class="big">📘 ${esc(b.name)}</p><p class="lbl">교재 계획 · 그날 회차가 자동으로 들어가요</p></div><span class="lbl">수정</span></button>`;
   }).join('');
 }
 

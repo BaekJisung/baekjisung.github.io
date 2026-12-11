@@ -1,4 +1,4 @@
-// 공부 기록: 아이가 완료한 교재 차시(와 다른 할 일)를 날짜별로 모아 봐요
+// 공부 기록: 아이가 완료한 교재 회차(와 다른 할 일)를 날짜별로 모아 봐요
 import { state, rerender, readKidCol, childName } from './store.js';
 import { sessionsOf, joinS } from './bookplan.js';
 import { esc, toast, parseYmd, DAYS } from './util.js';

@@ -1,4 +1,4 @@
-// 교재 계획: 단원·차시를 공부하는 날에 하나씩 배정하고, 메인 스케줄과 연동해요
+// 교재 계획: 단원·회차를 공부하는 날에 하나씩 배정하고, 메인 스케줄과 연동해요
 import { state, kidDoc } from './store.js';
 import { isPremium } from './member.js';
 import { ymd, addDays, parseYmd, toMin } from './util.js';
@@ -10,12 +10,12 @@ export const DEFAULT_WEEK = () => ({
 });
 export const hasPlan = (b) => !!(b && b.plan && b.plan.on);
 
-// 단원 목록을 "할 일 하나하나(차시)"로 펼쳐요
+// 단원 목록을 "할 일 하나하나(회차)"로 펼쳐요
 export function sessionsOf(b) {
   const plan = b.plan || {};
   const extras = plan.extras || [];
   const units = (b.units || []).filter((u) => u.name).slice().sort((x, y) => x.start - y.start);
-  const pps = Math.max(1, plan.pps || 4); // 차시가 없는 단원은 하루 몇 쪽씩
+  const pps = Math.max(1, plan.pps || 4); // 회차가 없는 단원은 하루 몇 쪽씩
   const out = [];
   const chunk = (label, from, to, unitIdx) => {
     const pages = to - from + 1;
@@ -51,8 +51,8 @@ export function pagesPerDay(b) {
   if (!ds.length) return 0;
   return Math.ceil(Math.max(0, b.total - pagesDone(b)) / ds.length);
 }
-// 차시 수를 교재 방식에 맞는 말로 (쪽수 교재는 쪽으로)
-export const amt = (b, x) => (pageMode(b) ? `${Math.round(x * Math.max(1, (b.plan && b.plan.pps) || 4))}쪽` : `${x}차시`);
+// 회차 수를 교재 방식에 맞는 말로 (쪽수 교재는 쪽으로)
+export const amt = (b, x) => (pageMode(b) ? `${Math.round(x * Math.max(1, (b.plan && b.plan.pps) || 4))}쪽` : `${x}회차`);
 
 const skipEvents = () => new Set(state.events.flatMap((e) => e.skipDates || []));
 
@@ -73,7 +73,7 @@ export function timeFor(b, d) {
   return r.mode === 'time' ? { start: r.start || '', end: r.end || '' } : { start: '', end: '' };
 }
 
-// 오늘부터 앞으로 날짜별로 어떤 차시를 할지 (완료한 수만큼 앞에서부터 빼고)
+// 오늘부터 앞으로 날짜별로 어떤 회차를 할지 (완료한 수만큼 앞에서부터 빼고)
 const memo = new Map();
 // 계산만 하는 버전 (저장 전에 "언제 끝나는지" 미리 볼 때도 써요)
 export function computeAssign(b, fit) {
@@ -116,7 +116,7 @@ export function computeAssign(b, fit) {
   }
   return map;
 }
-// 여러 차시를 하루에 할 때 짧게: "1-3~1-4", "40~51쪽", 아니면 "1-7, 1단원 복습"
+// 여러 회차를 하루에 할 때 짧게: "1-3~1-4", "40~51쪽", 아니면 "1-7, 1단원 복습"
 function joinShort(list, key) {
   const parts = [];
   list.forEach((x) => {
@@ -139,7 +139,7 @@ export function assignments(b) {
   return map;
 }
 
-// 저장 전에: 하루 1차시씩이면 언제 끝나는지, 공부하는 날이 며칠인지
+// 저장 전에: 하루 1회차씩이면 언제 끝나는지, 공부하는 날이 며칠인지
 export function fitCheck(b) {
   const one = computeAssign(b, 'none');
   const dates = Object.keys(one).sort();
@@ -160,7 +160,7 @@ export function planSummary(b) {
   return { total: sessions.length, done: Math.min(b.sessDone || 0, sessions.length), last, late: !!(last && b.due && last > b.due), maxN, next: dates[0] ? { date: dates[0], ...map[dates[0]] } : null };
 }
 
-// 교재 차시를 그날 할 일로
+// 교재 회차를 그날 할 일로
 // 미리 할 수 있는 다음 날 (오늘 것이 남아 있으면 오늘 것부터)
 export function nextAhead(b) {
   if (!hasPlan(b)) return null;
@@ -195,14 +195,14 @@ export function bookItems(date) {
     if (date < today) continue;
     const a = assignments(b)[date];
     if (!a) continue;
-    out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${a.session.short || a.session.title}`, sessionTitle: a.session.short || a.session.title, full: a.session.title, start: a.start, end: a.end, note: a.n > 1 ? `오늘 분량 ${a.n}차시` : '',
+    out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${a.session.short || a.session.title}`, sessionTitle: a.session.short || a.session.title, full: a.session.title, start: a.start, end: a.end, note: a.n > 1 ? `오늘 분량 ${a.n}회차` : '',
       leisure: false, points: pts, cam: !!b.plan.camCheck && isPremium(), status: 'todo', sessionIdx: a.idx, n: a.n || 1, page: a.session.page, any: !a.start });
   }
   return out;
 }
 
 // 단원 입력 글 ↔ 단원 목록
-// "1. 곱셈 6" 다음 줄에 "- (세 자리 수)×(한 자리 수) (1)" 처럼 '-'로 시작하면 그 단원의 차시예요
+// "1. 곱셈 6" 다음 줄에 "- (세 자리 수)×(한 자리 수) (1)" 처럼 '-'로 시작하면 그 단원의 회차예요
 export function parseUnitText(text, total) {
   const units = [];
   (text || '').split(/\n+/).forEach((line) => {
@@ -218,7 +218,7 @@ export function parseUnitText(text, total) {
 }
 export const unitText = (units) => (units || []).map((u) => [`${u.name} ${u.start}`].concat((u.lessons || []).map((l) => `- ${l}`)).join('\n')).join('\n');
 
-// 하루 몇 쪽(차시 없는 단원용)을 끝날 날짜에 맞춰 계산
+// 하루 몇 쪽(회차 없는 단원용)을 끝날 날짜에 맞춰 계산
 export function autoPps(b) {
   const units = (b.units || []).filter((u) => u.name).slice().sort((x, y) => x.start - y.start);
   const done = Number(b.done) || 0;
@@ -251,8 +251,8 @@ export function upcomingTimed(days = 14) {
 export const byStart = (a, b) => toMin(a.start) - toMin(b.start);
 
 // ================= 속도와 아이의 실제 속도 =================
-export const PACES = [['easy', '여유', '하루 1차시씩 · 늦어지면 알려줘요'], ['normal', '보통', '아이가 하던 만큼까지 늘려 목표일에 맞춰요'], ['tight', '빠듯', '목표일에 무조건 맞춰요 (하루 분량이 많아질 수 있어요)']];
-const GRADE_MIN = { 1: 20, 2: 25, 3: 30, 4: 30, 5: 35, 6: 40, 7: 45, 8: 45, 9: 45 }; // 차시 하나에 걸리는 대략의 시간(분)
+export const PACES = [['easy', '여유', '하루 1회차씩 · 늦어지면 알려줘요'], ['normal', '보통', '아이가 하던 만큼까지 늘려 목표일에 맞춰요'], ['tight', '빠듯', '목표일에 무조건 맞춰요 (하루 분량이 많아질 수 있어요)']];
+const GRADE_MIN = { 1: 20, 2: 25, 3: 30, 4: 30, 5: 35, 6: 40, 7: 45, 8: 45, 9: 45 }; // 회차 하나에 걸리는 대략의 시간(분)
 function blockMinutes(b) {
   const ws = Object.values(b.plan.week || {}).filter((r) => r.mode === 'time' && r.start && r.end).map((r) => toMin(r.end) - toMin(r.start)).filter((m) => m > 0);
   return ws.length ? ws.reduce((x, y) => x + y, 0) / ws.length : 40;
@@ -282,7 +282,7 @@ export function capacity(b) {
   if (said > base.value) return { ...base, value: said, from: 'parent', said };
   return base;
 }
-// 하루에 몇 차시까지: 공부량 추천은 하지 않고, 끝낼 날짜에 맞춰 고르게 나눠요
+// 하루에 몇 회차까지: 공부량 추천은 하지 않고, 끝낼 날짜에 맞춰 고르게 나눠요
 export function maxPerDay() { return 99; }
 // 목표가 빠듯한지 판단: 필요한 하루 분량 vs 아이에게 적당한 분량
 export function targetCheck(b) {

@@ -1,4 +1,4 @@
-// AI(Gemini) 연결: 차례 사진 + 부모님 말 → 교재 단원·차시·기간·요일
+// AI(Gemini) 연결: 차례 사진 + 부모님 말 → 교재 단원·회차·기간·요일
 // 키는 앱에 없고, 구글 앱스 스크립트(서버)에만 있어요. 앱은 로그인 표시(idToken)만 보내요.
 import { auth } from './firebase.js';
 
@@ -40,9 +40,9 @@ function tocPrompt(text) {
   const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} (${DAYK[d.getDay()]}요일)`;
   return [
     `너는 초등학생 교재 진도 계획을 돕는 도우미야. 오늘은 ${today}야.`,
-    '[사진] 교재의 차례(목차)야. 단원 이름, 단원의 시작 쪽, 단원 안의 차시(작은 제목)를 순서대로 빠짐없이 읽어.',
-    '- 단원 이름은 번호를 살려 "1 곱셈"처럼. 차시 이름 끝의 (1),(2) 표시는 그대로 둬.',
-    '- "응용력 기르기", "단원평가", "탐구 수학" 같은 단원 끝 활동은 차시에 넣지 말고 extras에 넣어.',
+    '[사진] 교재의 차례(목차)야. 단원 이름, 단원의 시작 쪽, 단원 안의 회차(작은 제목)를 순서대로 빠짐없이 읽어.',
+    '- 단원 이름은 번호를 살려 "1 곱셈"처럼. 회차 이름 끝의 (1),(2) 표시는 그대로 둬.',
+    '- "응용력 기르기", "단원평가", "탐구 수학" 같은 단원 끝 활동은 회차에 넣지 말고 extras에 넣어.',
     '- 책의 마지막 쪽을 알 수 있으면 total, 모르면 0.',
     `[부모님 말] "${String(text || '').slice(0, 800)}"`,
     '- startDate, due: YYYY-MM-DD. "다음 주 월요일", "1월 말"은 오늘 기준으로 계산. "1월 말까지"면 그 달의 마지막 날. 말이 없으면 빈 문자열.',
@@ -147,7 +147,7 @@ export function applyToc(bf, r, unitText, text = '') {
     .sort((a, b) => a.start - b.start);
   if (units.length) {
     bf.units = units; bf._unitText = unitText(units);
-    notes.push(`단원 ${units.length}개 · 차시 ${units.reduce((n, u) => n + u.lessons.length, 0)}개`);
+    notes.push(`단원 ${units.length}개 · 회차 ${units.reduce((n, u) => n + u.lessons.length, 0)}개`);
     if (!(Number(bf.total) > 0)) { bf.total = units[units.length - 1].start + 10; notes.push('전체 쪽수는 짐작했어요(확인 필요)'); }
   }
   const p = bf.plan;

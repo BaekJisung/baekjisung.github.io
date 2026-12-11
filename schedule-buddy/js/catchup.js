@@ -1,4 +1,4 @@
-// 밀린 교재 차시를 비어 있는 시간에 끼워 넣기 (부모)
+// 밀린 교재 회차를 비어 있는 시간에 끼워 넣기 (부모)
 import { state, rerender, itemsFor, setOverride, syncBookAlarms } from './store.js';
 import { hasPlan, isStudyDay, timeFor } from './bookplan.js';
 import { esc, toast, ymd, addDays, parseYmd, fmtMD, toMin, DAYS } from './util.js';
@@ -69,9 +69,9 @@ export function catchupSheet() {
   const b = c && state.books.find((x) => x.id === c.bookId);
   if (!b) return '';
   return `<div class="sheet-back" data-act="catchClose"></div>
-    <div class="sheet" role="dialog" aria-label="밀린 차시 보충">
+    <div class="sheet" role="dialog" aria-label="밀린 회차 보충">
       <div class="row between"><h2 style="font-size:18px">📌 ${esc(b.name)} 보충하기</h2><button class="icon-btn" data-act="catchClose" aria-label="닫기">✕</button></div>
-      <p class="lbl">못 한 ${c.missed}번을 앞으로 2주 안의 빈 시간에 끼워 넣어요. 다른 일정과 겹치지 않는 시간만 골랐어요. 보충한 만큼 뒤 차시가 앞당겨져요.</p>
+      <p class="lbl">못 한 ${c.missed}번을 앞으로 2주 안의 빈 시간에 끼워 넣어요. 다른 일정과 겹치지 않는 시간만 골랐어요. 보충한 만큼 뒤 회차가 앞당겨져요.</p>
       ${c.slots.length ? c.slots.map((x, n) => `<button class="ti-replace ${x.on ? 'on' : ''}" data-act="catchPick" data-arg="${n}">${x.on ? '☑' : '☐'} ${fmtMD(x.date)}(${DAYS[parseYmd(x.date).getDay()]}) ${x.start}~${x.end}</button>`).join('')
         : '<p>앞으로 2주 안에 비어 있는 시간이 없어요. 끝나는 날을 늦추거나 하루 분량을 늘려 주세요.</p>'}
       ${c.slots.length ? `<button class="btn primary full big-btn" data-act="catchSave">고른 ${c.slots.filter((x) => x.on).length}번 보충 일정 넣기</button>` : ''}
