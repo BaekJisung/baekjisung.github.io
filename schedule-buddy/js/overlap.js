@@ -8,7 +8,8 @@ const span = (i) => { const s = toMin(i.start); const e = i.end ? toMin(i.end) :
 
 export function overlapsOn(d) {
   const ok = state.overlapOk || {};
-  const xs = itemsFor(d).filter((i) => uidOf(i) && i.start);
+  // 학교·놀이는 원래 다른 일과 겹칠 수 있어서 빼고, 공부·학원끼리만 봐요
+  const xs = itemsFor(d).filter((i) => uidOf(i) && i.start && !i.leisure && i.skind !== 'school');
   const out = [];
   for (let i = 0; i < xs.length; i++) for (let j = i + 1; j < xs.length; j++) {
     const a = xs[i], b = xs[j];

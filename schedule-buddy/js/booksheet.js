@@ -130,11 +130,10 @@ export function planSummaryHtml(b) {
   const s = planSummary(b);
   if (!s.total) return '';
   return `<div class="plan-sum">
-    <p class="lbl">차시 ${s.done} / ${s.total} 완료${s.next ? ` · 다음: <b>${fmtMD(s.next.date)}${s.next.start ? ' ' + esc(s.next.start) : ''}</b> ${esc(s.next.session.title)}` : ''}</p>
+    ${s.next ? `<p class="lbl">다음: <b>${fmtMD(s.next.date)}${s.next.start ? ' ' + esc(s.next.start) : ''}</b> ${esc(s.next.session.short || s.next.session.title)}</p>` : ''}
     ${s.last ? `<p class="lbl ${s.late ? 'warn-text' : ''}">${s.late ? `⚠️ 이대로면 ${fmtMD(s.last)}에 끝나요 (목표 ${fmtMD(b.due)}보다 늦어요 · 공부하는 요일을 늘려 주세요)` : `이대로면 ${fmtMD(s.last)}에 끝나요`}</p>` : (s.done >= s.total ? '<p class="lbl">모든 차시를 끝냈어요! 🎉</p>' : '')}
     ${(() => { if (!(state.profile && state.profile.role === 'parent') || b.plan.pace === 'tight') return ''; if (b.plan.tightAck === b.due) return ''; const tc = targetCheck(b); return tc.tight && tc.cap.from === 'past' && tc.suggest && tc.suggest > b.due ? `<p class="lbl warn-text">🐢 지금 속도(하루 ${Math.round(tc.cap.pp.perDay * 10) / 10}차시)로는 빠듯해요. 하루 ${tc.need}차시가 필요해요.</p><div class="fit-btns"><button class="btn soft small" data-act="dueLater" data-arg="${esc(b.id)}|${tc.suggest}">끝나는 날을 ${fmtMD(tc.suggest)}로 늦추기</button><button class="btn ghost small" data-act="tightAck" data-arg="${esc(b.id)}|${b.due}">괜찮아요, 목표 지켜볼게요</button></div>` : ''; })()}
     ${catchupNote(b)}
-    ${s.maxN > 1 ? `<p class="lbl">📈 ${fmtMD(b.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 1~${s.maxN}차시, 공부는 하루 한 번)</p>` : ''}
   </div>`;
 }
 

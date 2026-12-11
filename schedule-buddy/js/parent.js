@@ -10,7 +10,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck } from './bookplan.js';
+import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -339,16 +339,25 @@ const BSTAT = {
 export function bookCards(canEdit) {
   if (!state.books.length) return '';
   return state.books.map((b) => {
+    const planned = hasPlan(b);
     const p = bookPlan(b);
-    const [st, cls] = BSTAT[p.status] || BSTAT.on;
+    let st, cls, pct, left, right;
+    if (planned) { // 메인 스케줄에 넣은 교재는 차시 기준 하나로만
+      const ps = planSummary(b);
+      pct = ps.total ? Math.round((ps.done / ps.total) * 100) : 0;
+      [st, cls] = ps.done >= ps.total && ps.total ? ['완료', 'green'] : ps.late ? ['늦어짐', 'orange'] : ['목표대로', 'blue'];
+      left = `차시 ${ps.done} / ${ps.total} (${pct}%)`;
+      right = ps.done >= ps.total ? '완료!' : `하루 ${ps.maxN > 1 ? '1~' + ps.maxN : 1}차시 · ${fmtMD(b.due)}까지`;
+    } else {
+      [st, cls] = BSTAT[p.status] || BSTAT.on; pct = p.pct;
+      left = `${b.done || 0} / ${b.total}쪽 (${p.pct}%)`;
+      right = p.status === 'finished' ? '완료!' : (b.due ? `하루 ${p.perDay}쪽 · ${fmtMD(b.due)}까지` : '');
+    }
     return `
     <div class="card">
       <div class="row between"><h2>${esc(b.name)}</h2><span class="chip ${cls}">${st}</span></div>
-      <div class="bar"><div style="width:${p.pct}%"></div></div>
-      <div class="row between wrap">
-        <p class="lbl">${b.done || 0} / ${b.total}쪽 (${p.pct}%)</p>
-        <p class="lbl">${p.status === 'finished' ? '완료!' : (b.due ? `하루 ${p.perDay}쪽 · ${fmtMD(b.due)}까지` : '')}</p>
-      </div>
+      <div class="bar"><div style="width:${pct}%"></div></div>
+      <div class="row between wrap"><p class="lbl">${left}</p><p class="lbl">${right}</p></div>
       ${planSummaryHtml(b)}
       ${unitList(b)}
       ${state.ui.logBook === b.id ? `
@@ -359,7 +368,7 @@ export function bookCards(canEdit) {
         </div>` : `
         <div class="row">
           ${hasPlan(b) ? `<button class="btn soft small grow" data-act="bookTableOpen" data-arg="${esc(b.id)}">📋 일일 스케줄표</button>` : ''}
-          <button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>
+          ${planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`}
           ${canEdit ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}
           ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
         </div>`}

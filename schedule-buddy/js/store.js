@@ -111,7 +111,7 @@ export function itemsFor(date) {
     const leisure = s.type === 'leisure';
     const changed = !!(o.extra || o.start || o.any);
     items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end), note: s.note || '', changed,
-      leisure, points: leisure ? 0 : (s.points ?? 30), cam: !leisure && !!s.camCheck && isPremium(), arrive: !leisure && !!s.askArrival, status: c ? c.status : 'todo', doneAt: c && c.doneAt });
+      leisure, points: leisure ? 0 : (s.points ?? 30), cam: !leisure && !!s.camCheck && isPremium(), skind: s.kind || (leisure ? 'leisure' : /학교/.test(s.title || '') ? 'school' : 'study'), arrive: !leisure && !!s.askArrival, status: c ? c.status : 'todo', doneAt: c && c.doneAt });
   });
   state.tasks.forEach((t) => {
     if (t.date !== date) return;
@@ -127,6 +127,7 @@ export async function saveSchedule(data, id) {
   const clean = {
     title: data.title.trim(), days: data.days, start: data.start, end: data.end || '',
     alarm: data.alarm !== false, askArrival: !!data.askArrival, note: (data.note || '').trim(),
+    kind: data.kind || (data.type === 'leisure' ? 'leisure' : (data.kind === undefined && /학교/.test(data.title || '') ? 'school' : 'study')),
     type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
     updatedAt: serverTimestamp()
   };

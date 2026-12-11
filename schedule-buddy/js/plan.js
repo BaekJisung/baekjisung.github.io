@@ -161,7 +161,7 @@ export function unitList(b) {
   if (!plan.length) return '';
   const open = state.ui.unitsOpen && state.ui.unitsOpen[b.id];
   const cur = plan.findIndex((u) => u.status !== 'done');
-  const show = open ? plan : plan.filter((u, i) => i >= Math.max(0, cur - 1) && i <= cur + 1);
+  const show = open ? plan : (b.plan && b.plan.on ? [] : plan.filter((u, i) => i >= Math.max(0, cur - 1) && i <= cur + 1)); // 계획 켠 교재는 접어 두고 일일 스케줄표로 봐요
   const curUnit = plan[cur];
   return `
     <div class="units">

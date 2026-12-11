@@ -115,7 +115,7 @@ export function ttImportHandlers() {
         if (t.replace) for (const s of [...state.schedules]) await deleteSchedule(s.id);
         for (const x of list) {
           await saveSchedule({
-            title: x.title, days: x.days, start: x.start, end: x.end, note: x.note,
+            title: x.title, days: x.days, start: x.start, end: x.end, note: x.note, kind: x.kind,
             type: x.kind === 'leisure' ? 'leisure' : 'study',
             alarm: x.kind !== 'school', askArrival: x.kind === 'academy',
             points: x.kind === 'school' ? 0 : 30, camCheck: false
