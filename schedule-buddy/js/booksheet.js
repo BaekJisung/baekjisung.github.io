@@ -1,5 +1,5 @@
 // 부모 화면: 교재 계획 설정(교재 등록 화면 안)과, 메인 스케줄에서 교재 일정 바꾸기
-import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms, setBookFields } from './store.js';
+import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms } from './store.js';
 import { DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor } from './bookplan.js';
 import { warnOverlap } from './overlap.js';
 import { isPremium, premiumBadge } from './member.js';
@@ -126,10 +126,8 @@ export function planSummaryHtml(b) {
   if (!s.total) return '';
   return `<div class="plan-sum">
     <p class="lbl">차시 ${s.done} / ${s.total} 완료${s.next ? ` · 다음: <b>${fmtMD(s.next.date)}${s.next.start ? ' ' + esc(s.next.start) : ''}</b> ${esc(s.next.session.title)}` : ''}</p>
-    ${s.last ? `<p class="lbl ${s.late ? 'warn-text' : ''}">${s.late ? `⚠️ 이대로면 ${fmtMD(s.last)}에 끝나요 (목표 ${fmtMD(b.due)}보다 늦어요)` : `이대로면 ${fmtMD(s.last)}에 끝나요`}</p>` : (s.done >= s.total ? '<p class="lbl">모든 차시를 끝냈어요! 🎉</p>' : '')}
-    ${s.late && state.profile && state.profile.role === 'parent' ? `<div class="fit-btns">
-      <button class="btn primary small" data-act="fitPack" data-arg="${esc(b.id)}">하루 2차시 섞어서 ${fmtMD(b.due)}까지</button>
-      <button class="btn soft small" data-act="fitExtend" data-arg="${esc(b.id)}|${s.last}">끝나는 날을 ${fmtMD(s.last)}로</button></div>` : ''}
+    ${s.last ? `<p class="lbl ${s.late ? 'warn-text' : ''}">${s.late ? `⚠️ 이대로면 ${fmtMD(s.last)}에 끝나요 (목표 ${fmtMD(b.due)}보다 늦어요 · 공부하는 요일을 늘려 주세요)` : `이대로면 ${fmtMD(s.last)}에 끝나요`}</p>` : (s.done >= s.total ? '<p class="lbl">모든 차시를 끝냈어요! 🎉</p>' : '')}
+    ${s.maxN > 1 ? `<p class="lbl">📈 ${fmtMD(b.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 1~${s.maxN}차시, 공부는 하루 한 번)</p>` : ''}
   </div>`;
 }
 
@@ -175,8 +173,6 @@ export function bookSheetHandlers() {
   const ui = state.ui;
   const done = (msg) => { const id = ui.bookEdit.bookId; ui.bookEdit = null; toast(msg); rerender(); syncBookAlarms(); warnOverlap('bk_' + id); };
   return {
-    fitPack: async (el) => { try { await setBookFields(el.dataset.arg, { 'plan.fit': 'pack' }); toast('하루 2차시 하는 날을 섞어서 목표일에 맞췄어요'); syncBookAlarms(); } catch (e) { toast('저장하지 못했어요'); } },
-    fitExtend: async (el) => { const [id, d] = el.dataset.arg.split('|'); try { await setBookFields(id, { due: d, 'plan.fit': 'none' }); toast(`끝나는 날을 ${fmtMD(d)}로 바꿨어요`); } catch (e) { toast('저장하지 못했어요'); } },
     bookItem: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'time' }; rerender(); },
     bookWeek: (el) => { const [bookId, date] = el.dataset.arg.split('|'); ui.bookEdit = { bookId, date, opt: 'week' }; rerender(); },
     beClose: () => { ui.bookEdit = null; rerender(); },
