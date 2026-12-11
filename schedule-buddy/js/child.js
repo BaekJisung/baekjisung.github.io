@@ -33,11 +33,14 @@ export function childView() {
   const goals = state.goals.filter((g) => g.status !== 'paid');
 
   const news = childNews();
+  const kt = ui.kidTab || 'today';
+  const kdots = { today: news.missed > 0 || !!arrivalPrompt(items, today, nowM), reward: news.pts.length + news.wishes.length > 0 || state.goals.some((g) => g.status !== 'paid' && goalProgress(g).done) };
   const arrivalCard = arrivalPrompt(items, today, nowM);
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
       <h1>${esc(f.childName)}아, 오늘도 해보자</h1></div></div>
-    <div class="content">
+    <div class="content with-tabs">
+      ${kt === 'today' ? `
       ${arrivalCard}
       ${state.alarm ? `
         <div class="alarm-card ${state.alarm.leisure ? 'leisure' : ''}" role="alert">
@@ -53,16 +56,13 @@ export function childView() {
           <div><p class="alarm-sub">다음 할 일</p><p class="alarm-title">${esc(next.start)} ${esc(next.title)}</p></div></div>` : ''}
 
       ${pushCard()}
-
       <div class="card pts-card">
         <div class="row between">
           <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
           ${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}
         </div>
-        ${news.pts.length ? `<div class="news">
-          ${news.pts.map((l) => `<p>${dot(true)}${l.kind === 'bonus' ? `🎉 칭찬 포인트 <b>+${l.amount}점</b>${l.reason ? ' · ' + esc(l.reason) : ''}` : `🎁 <b>${esc(l.reason || l.title || '보상')}</b> 받았어요!`}</p>`).join('')}
-          <button class="btn soft small" data-act="seenPts">확인했어요</button></div>` : ''}
       </div>
+
 
       <div class="card">
         <div class="row between"><h2>오늘 할 일${dot(news.missed > 0, '시간이 지난 할 일이 있어요')}</h2><span class="lbl">${doneCount} / ${work.length} 완료</span></div>
@@ -79,43 +79,9 @@ export function childView() {
         ${work.length ? '<p class="lbl">완료를 누르면 부모님이 확인해요. 잘못 눌렀으면 \'확인 대기\'를 한 번 더 누르면 취소돼요.</p>' : ''}
       </div>
 
-      <button class="btn soft full" data-act="kidWeek">${ui.kidWeek ? '이번 주 일정 접기' : '📅 이번 주 일정 보기'}</button>
-      ${ui.kidWeek ? weekView(false) : ''}
 
-      ${goals.length ? `<h2 class="section-title">도전 중인 보상</h2>
-      <div class="card">${goals.map((g) => { const pr = goalProgress(g); return `
-        <div class="goal">
-          <div class="row between"><p class="big" style="font-size:17px">${esc(g.reward)}</p><p class="pct">${pr.done ? '달성!' : pr.pct + '%'}</p></div>
-          <div class="bar orange"><div style="width:${pr.pct}%"></div></div>
-          <p class="lbl">${esc(goalCond(g))} · ${esc(pr.label)}</p>
-        </div>`; }).join('')}</div>` : ''}
 
-      ${state.menu.length ? `<h2 class="section-title">포인트로 바꾸기</h2>
-      <div class="card">
-        ${state.menu.map((m) => {
-          const can = p.balance >= m.cost;
-          const asked = requested.some((l) => l.menuId === m.id);
-          return `<div class="list-item">
-            <div class="grow"><p class="big" style="font-weight:500">${esc(m.name)}</p><p class="lbl">${m.cost.toLocaleString()}점</p></div>
-            ${asked ? '<span class="chip green">부모님께 요청함</span>'
-              : can ? `<button class="btn orange small" data-act="redeem" data-arg="${esc(m.id)}">바꾸기</button>`
-              : total >= m.cost ? '<span class="lbl">부모님 확인 후 바꿀 수 있어요</span>'
-              : `<span class="lbl">${(m.cost - total).toLocaleString()}점 더 모으기</span>`}
-          </div>`; }).join('')}
-      </div>` : ''}
 
-      <div class="card">
-        <h2>갖고 싶은 것 제안하기${dot(news.wishes.length > 0, '부모님 답이 왔어요')}</h2>
-        ${news.wishes.map((w) => `<div class="list-item news-item">${dot(true)}<p class="grow">${esc(w.title)}</p><span class="chip ${w.status === 'approved' ? 'green' : 'orange'}">${w.status === 'approved' ? `OK! ${w.cost ? w.cost.toLocaleString() + '점이면 바꿀 수 있어요' : ''}` : '다음에 다시 이야기해요'}</span></div>`).join('')}
-        ${news.wishes.length ? '<button class="btn soft small" data-act="seenWish">부모님 답 확인했어요</button>' : ''}
-        <div class="row">
-          <label for="wish" class="sr">갖고 싶은 것</label>
-          <input id="wish" class="inp grow" placeholder="예: 친구랑 영화 보기" maxlength="40">
-          ${voiceSupported() ? `<button class="mic-btn" data-act="wishMic" aria-label="말로 입력">${icon.mic()}</button>` : ''}
-        </div>
-        <button class="btn soft full" data-act="wishAdd">부모님께 보내기</button>
-        ${wishes.map((w) => `<div class="list-item"><p class="grow">${esc(w.title)}</p><span class="lbl">부모님 확인 중</span></div>`).join('')}
-      </div>
 
       <div class="card">
         <h2>학원 숙제 등록하기</h2>
@@ -129,8 +95,55 @@ export function childView() {
 
       ${state.books.length ? `<h2 class="section-title">교재 진도</h2>${bookCards(false)}` : ''}
 
+      ` : ''}
+      ${kt === 'week' ? `<h2 class="section-title">이번 주 일정</h2>${weekView(false)}` : ''}
+      ${kt === 'books' ? (state.books.length ? `<h2 class="section-title">교재 진도</h2>${bookCards(false)}` : '<div class="card"><p class="lbl">아직 교재가 없어요. 부모님이 교재를 넣으면 여기에 나와요.</p></div>') : ''}
+      ${kt === 'reward' ? `      <div class="card pts-card">
+        <div class="row between">
+          <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
+          ${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}
+        </div>
+        ${news.pts.length ? `<div class="news">
+          ${news.pts.map((l) => `<p>${dot(true)}${l.kind === 'bonus' ? `🎉 칭찬 포인트 <b>+${l.amount}점</b>${l.reason ? ' · ' + esc(l.reason) : ''}` : `🎁 <b>${esc(l.reason || l.title || '보상')}</b> 받았어요!`}</p>`).join('')}
+          <button class="btn soft small" data-act="seenPts">확인했어요</button></div>` : ''}
+      </div>
+
+      ${goals.length ? `<h2 class="section-title">도전 중인 보상</h2>
+      <div class="card">${goals.map((g) => { const pr = goalProgress(g); return `
+        <div class="goal">
+          <div class="row between"><p class="big" style="font-size:17px">${esc(g.reward)}</p><p class="pct">${pr.done ? '달성!' : pr.pct + '%'}</p></div>
+          <div class="bar orange"><div style="width:${pr.pct}%"></div></div>
+          <p class="lbl">${esc(goalCond(g))} · ${esc(pr.label)}</p>
+        </div>`; }).join('')}</div>` : ''}
+      ${state.menu.length ? `<h2 class="section-title">포인트로 바꾸기</h2>
+      <div class="card">
+        ${state.menu.map((m) => {
+          const can = p.balance >= m.cost;
+          const asked = requested.some((l) => l.menuId === m.id);
+          return `<div class="list-item">
+            <div class="grow"><p class="big" style="font-weight:500">${esc(m.name)}</p><p class="lbl">${m.cost.toLocaleString()}점</p></div>
+            ${asked ? '<span class="chip green">부모님께 요청함</span>'
+              : can ? `<button class="btn orange small" data-act="redeem" data-arg="${esc(m.id)}">바꾸기</button>`
+              : total >= m.cost ? '<span class="lbl">부모님 확인 후 바꿀 수 있어요</span>'
+              : `<span class="lbl">${(m.cost - total).toLocaleString()}점 더 모으기</span>`}
+          </div>`; }).join('')}
+      </div>` : ''}
+      <div class="card">
+        <h2>갖고 싶은 것 제안하기${dot(news.wishes.length > 0, '부모님 답이 왔어요')}</h2>
+        ${news.wishes.map((w) => `<div class="list-item news-item">${dot(true)}<p class="grow">${esc(w.title)}</p><span class="chip ${w.status === 'approved' ? 'green' : 'orange'}">${w.status === 'approved' ? `OK! ${w.cost ? w.cost.toLocaleString() + '점이면 바꿀 수 있어요' : ''}` : '다음에 다시 이야기해요'}</span></div>`).join('')}
+        ${news.wishes.length ? '<button class="btn soft small" data-act="seenWish">부모님 답 확인했어요</button>' : ''}
+        <div class="row">
+          <label for="wish" class="sr">갖고 싶은 것</label>
+          <input id="wish" class="inp grow" placeholder="예: 친구랑 영화 보기" maxlength="40">
+          ${voiceSupported() ? `<button class="mic-btn" data-act="wishMic" aria-label="말로 입력">${icon.mic()}</button>` : ''}
+        </div>
+        <button class="btn soft full" data-act="wishAdd">부모님께 보내기</button>
+        ${wishes.map((w) => `<div class="list-item"><p class="grow">${esc(w.title)}</p><span class="lbl">부모님 확인 중</span></div>`).join('')}
+      </div>
+` : ''}
       ${!isStandalone() ? '<div class="card"><h2>홈 화면에 추가하기</h2><p class="lbl">아래쪽 공유 버튼을 누르고 "홈 화면에 추가"를 고르면 앱처럼 쓸 수 있어요.</p></div>' : ''}
     </div>
+    <nav class="tabbar kid">${[['today', '오늘'], ['week', '일정'], ['books', '진도'], ['reward', '보상']].map(([k, l]) => `<button class="tab ${kt === k ? 'on' : ''}" data-act="kidTab" data-arg="${k}" aria-pressed="${kt === k}">${l}${dot(kdots[k], l + ' 탭에 새 소식이 있어요')}</button>`).join('')}</nav>
     ${state.celebrate ? `
       <div class="celebrate" role="dialog" aria-label="보상 달성">
         <div class="celebrate-box">
@@ -214,7 +227,7 @@ export function childView() {
     alarmOk: () => { state.alarm = null; rerender(); },
     ...planHandlers(),
     ...unitHandlers(),
-    kidWeek: () => { ui.kidWeek = !ui.kidWeek; rerender(); },
+    kidTab: (el) => { ui.kidTab = el.dataset.arg; rerender(); window.scrollTo(0, 0); },
     arrive: async (el) => {
       const [sid, type] = el.dataset.arg.split('|');
       const it = itemsFor(ymd()).find((i) => i.id === sid); if (!it) return;
@@ -325,7 +338,7 @@ export function checkAlarms() {
       else if (nowM >= st - 10 && nowM < st && !wasFired(pre)) { setFired(pre); alarm = { sub: `${st - nowM}분 뒤에 시작해요`, title: `${i.start} ${i.title}` }; }
     }
     if (alarm) {
-      state.alarm = alarm;
+      state.alarm = alarm; state.ui.kidTab = 'today';
       chime(alarm.leisure ? 'leisure' : 'study');
       buzz(alarm.leisure ? [400, 200, 400, 200, 400] : [300, 150, 300]);
       rerender();

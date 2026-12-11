@@ -274,6 +274,7 @@ if ('serviceWorker' in navigator) {
 function showAlarmFromParams(p) {
   if (!p || !p.alarm) return;
   state.alarm = { sub: p.alarm, title: p.body || '', leisure: p.kind === 'leisure' };
+  state.ui.kidTab = 'today';
   state.highlight = p.sid || null;
   setTimeout(() => { state.highlight = null; rerender(); }, 8000);
   rerender();
