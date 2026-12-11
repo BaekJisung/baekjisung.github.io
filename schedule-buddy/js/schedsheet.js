@@ -19,7 +19,7 @@ export function schedSheet() {
       <div class="row between"><h2 style="font-size:18px">${esc(s.title)}</h2><button class="icon-btn" data-act="seClose" aria-label="닫기">✕</button></div>
       <p class="lbl">${fmtMD(d)} ${DAYS[wd]}요일 · ${it.start ? esc(it.start) + (it.end ? '~' + esc(it.end) : '') : '아무 때나'}${over ? ' · 이날만 바뀐 일정' : ''}</p>
       <div class="seg col">
-        ${[['time', '이날만 시간 바꾸기'], ['skip', '이날 쉬기'], ['move', '다른 날로 옮기기']].map(([k, l]) => `<button class="${opt === k ? 'on' : ''}" data-act="seOpt" data-arg="${k}">${l}</button>`).join('')}
+        ${[['time', '이날만 시간 바꾸기'], ['skip', '이날 쉬기 (이날 일정 취소)'], ['move', '다른 날로 옮기기']].map(([k, l]) => `<button class="${opt === k ? 'on' : ''}" data-act="seOpt" data-arg="${k}">${l}</button>`).join('')}
       </div>
       ${opt === 'time' ? `
         <div class="row"><input id="se-s" class="inp" type="time" value="${esc(it.start)}" aria-label="시작"><span>~</span><input id="se-e" class="inp" type="time" value="${esc(it.end)}" aria-label="끝"></div>` : ''}
