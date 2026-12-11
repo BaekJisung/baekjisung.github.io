@@ -184,3 +184,99 @@ export function applyToc(bf, r, unitText, text = '') {
   if (units.length || set || due) p.on = true;
   return notes;
 }
+
+// ================= 숙제 채점 =================
+const KEY_SCHEMA = {
+  type: 'OBJECT',
+  properties: { pages: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+    page: { type: 'INTEGER' },
+    answers: { type: 'ARRAY', items: { type: 'OBJECT', properties: { no: { type: 'STRING' }, answer: { type: 'STRING' } }, required: ['no', 'answer'] } }
+  }, required: ['page', 'answers'] } } },
+  required: ['pages']
+};
+// 정답지(해설지) 사진 → 쪽별·문제별 정답 (교재마다 처음 한 번만)
+export async function aiReadKey(images) {
+  const prompt = [
+    '사진은 초등학생 문제집 뒤쪽의 정답과 해설(정답지)이야.',
+    '정답지에 적힌 "몇 쪽"(문제가 있는 본문 쪽 번호)별로, 문제 번호와 정답만 읽어.',
+    '- page: 본문 쪽 번호(정수). 정답지 자체의 쪽 번호가 아니라, 정답지에 "12쪽", "12~13쪽"처럼 적힌 본문 쪽이야. 두 쪽이 묶여 있으면 문제가 있는 쪽을 각각 나눠 적어. 모르면 앞쪽 번호.',
+    '- no: 문제 번호 그대로 ("1", "2", "3-(1)", "서술형 1" 등).',
+    '- answer: 정답만 짧게 ("42", "3/4", "②", "직각삼각형"). 풀이 설명은 빼. 답이 여러 개면 쉼표로.',
+    '- 보이는 것만 적고 지어내지 마.'
+  ].join('\n');
+  const out = [];
+  for (let i = 0; i < images.length; i += 2) {
+    const r = await call({ kind: 'gen', prompt, schema: KEY_SCHEMA, images: images.slice(i, i + 2) });
+    (r.pages || []).forEach((p) => out.push(p));
+  }
+  return out;
+}
+
+const HW_SCHEMA = {
+  type: 'OBJECT',
+  properties: { pages: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+    page: { type: 'INTEGER' },
+    problems: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+      no: { type: 'STRING' }, question: { type: 'STRING' }, child: { type: 'STRING' },
+      answer: { type: 'STRING' }, explain: { type: 'STRING' }, readable: { type: 'BOOLEAN' }
+    }, required: ['no', 'child', 'answer'] } }
+  }, required: ['page', 'problems'] } } },
+  required: ['pages']
+};
+// 숙제 사진 → 쪽·문제·아이 답 + AI가 직접 푼 답
+export async function aiReadHomework(images, bookName) {
+  const prompt = [
+    `사진은 초등학생이 푼 숙제${bookName ? ` (교재: ${bookName})` : ''}야. 책장을 넘기며 찍어서 같은 쪽이 여러 번 나올 수 있어. 같은 쪽·같은 문제는 한 번만 적어.`,
+    '- page: 쪽 번호(사진 모서리의 숫자). 안 보이면 0.',
+    '- no: 문제 번호 그대로.',
+    '- question: 문제를 10자 안팎으로 아주 짧게.',
+    '- child: 아이가 손으로 쓴 답. 안 풀었으면 빈 문자열. 지우고 다시 쓴 경우 마지막 답.',
+    '- readable: 아이 글씨를 확실히 읽었으면 true, 흐리거나 애매하면 false.',
+    '- answer: 네가 직접 푼 정답(짧게). explain: 아이가 틀렸을 때만 한두 문장 풀이, 맞았으면 빈 문자열.',
+    '- 문제가 아닌 부분(개념 설명, 예시)은 빼.'
+  ].join('\n');
+  const out = [];
+  for (let i = 0; i < images.length; i += 3) {
+    const r = await call({ kind: 'gen', prompt, schema: HW_SCHEMA, images: images.slice(i, i + 3) });
+    (r.pages || []).forEach((p) => out.push(p));
+  }
+  // 같은 쪽 합치기
+  const m = new Map();
+  out.forEach((p) => { const k = p.page || 0; if (!m.has(k)) m.set(k, new Map()); (p.problems || []).forEach((q) => { const no = String(q.no || '').trim(); if (no && (!m.get(k).has(no) || (!m.get(k).get(no).child && q.child))) m.get(k).set(no, q); }); });
+  return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([page, qs]) => ({ page, problems: [...qs.values()] }));
+}
+
+// 답 비교 (정답지가 있으면 코드로 정확하게)
+export function normAns(a) {
+  return String(a || '').normalize('NFKC').replace(/\s+/g, '').replace(/[,，]/g, ',').replace(/(\d),(?=\d{3}\b)/g, '$1')
+    .replace(/[×xX＊*]/g, '×').replace(/[÷]/g, '÷').replace(/[.。]$/, '')
+    .replace(/(개|명|마리|권|장|번|살|원|자루|송이|대|척|켤레|쪽|cm|㎝|mm|㎜|km|㎞|m|kg|㎏|g|L|ℓ|mL|㎖|분|초|시간|일|도|°)$/i, '')
+    .replace(/^①$/, '1').replace(/^②$/, '2').replace(/^③$/, '3').replace(/^④$/, '4').replace(/^⑤$/, '5')
+    .toLowerCase();
+}
+const numOf = (s) => { const m = s.match(/^(-?\d+)\/(\d+)$/); if (m) return Number(m[1]) / Number(m[2]); const n = Number(s); return Number.isFinite(n) && s !== '' ? n : null; };
+export function sameAns(a, b) {
+  const x = normAns(a), y = normAns(b);
+  if (!x || !y) return false;
+  if (x === y) return true;
+  const nx = numOf(x), ny = numOf(y);
+  if (nx != null && ny != null) return Math.abs(nx - ny) < 1e-9;
+  const xs = x.split(',').sort().join(','), ys = y.split(',').sort().join(',');
+  return xs === ys;
+}
+
+// 채점 결과 만들기
+export function gradeHomework(hwPages, key) {
+  const items = [];
+  hwPages.forEach((p) => (p.problems || []).forEach((q) => {
+    const keyAns = key && key.answers && key.answers[p.page] ? key.answers[p.page][String(q.no).trim()] : undefined;
+    const correct = keyAns != null && keyAns !== '' ? keyAns : q.answer;
+    const src = keyAns != null && keyAns !== '' ? 'key' : 'ai';
+    let mark;
+    if (!String(q.child || '').trim()) mark = 'blank';
+    else if (q.readable === false) mark = sameAns(q.child, correct) ? 'ok' : 'unsure';
+    else mark = sameAns(q.child, correct) ? 'ok' : 'wrong';
+    items.push({ page: p.page, no: String(q.no), question: q.question || '', child: q.child || '', answer: correct || '', explain: mark === 'ok' ? '' : (q.explain || ''), src, mark });
+  }));
+  return items;
+}

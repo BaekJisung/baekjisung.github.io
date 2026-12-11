@@ -1,13 +1,13 @@
 // 앱 상태와 데이터 저장/불러오기
 import {
-  db, doc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp, increment, deleteField
+  db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp, increment, deleteField
 } from './firebase.js';
 import { bookItems, upcomingTimed, assignments } from './bookplan.js';
 import { ymd, addDays, toMin, daysBetween } from './util.js';
 
 export const state = {
   user: null, profile: null, family: null, members: [], invite: null,
-  schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, arrivals: {}, events: [], unsub: [],
+  schedules: [], books: [], tasks: [], comps: {}, ledger: [], menu: [], wishes: [], goals: [], checks: {}, grades: {}, keys: {}, arrivals: {}, events: [], unsub: [],
   ui: { tab: 'today', day: new Date().getDay(), form: null, bookForm: null, logBook: null, goalForm: null, menuForm: null }
 };
 
@@ -18,7 +18,7 @@ export const rerender = () => { cancelAnimationFrame(raf); raf = requestAnimatio
 
 export const fid = () => state.profile.familyId;
 const col = (name) => collection(db, 'families', fid(), name);
-const ref = (name, id) => doc(db, 'families', fid(), name, id);
+const ref = (name, id, ...rest) => doc(db, 'families', fid(), name, id, ...rest);
 const newId = (name) => doc(col(name)).id;
 
 // 부모님께 알림 보내기: 알림함에 넣어두면 알림 서버가 1분 안에 부모 폰으로 보내요
@@ -27,6 +27,9 @@ export async function notifyParent(title, body, kind = '') {
   try {
     await setDoc(ref('notify', newId('notify')), { to: 'parent', title, body, kind, createdAt: serverTimestamp(), createdAtMs: Date.now() });
   } catch (e) { console.warn('notify', e); }
+}
+export async function notifyChild(title, body) {
+  try { await setDoc(ref('notify', newId('notify')), { to: 'child', title, body, createdAt: serverTimestamp(), createdAtMs: Date.now() }); } catch (e) { console.warn('notify', e); }
 }
 const childName = () => (state.family && state.family.childName) || '아이';
 
@@ -70,6 +73,12 @@ export function subscribeData() {
     qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; });
     state.checks = m;
     rerender();
+  }, err));
+  state.unsub.push(onSnapshot(query(col('grades'), where('date', '>=', since)), (qs) => {
+    const m = {}; qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; }); state.grades = m; rerender();
+  }, err));
+  state.unsub.push(onSnapshot(col('keys'), (qs) => {
+    const m = {}; qs.docs.forEach((d) => { m[d.id] = { id: d.id, ...d.data() }; }); state.keys = m; rerender();
   }, err));
   state.unsub.push(onSnapshot(query(col('completions'), where('date', '>=', since)), (qs) => {
     const m = {};
@@ -308,11 +317,32 @@ export function goalCond(g) {
 }
 
 // ---- 숙제 확인 사진 (부모가 확인하면 지워져요) ----
-export async function saveCheck(item, date, frames, range) {
+export async function saveCheck(item, date, frames, range, hi) {
+  const pages = (hi || []).slice(0, 10);
+  // 선명한 사진은 한 장씩 따로 저장해요 (한 문서에 너무 크게 넣지 않으려고)
+  for (let n = 0; n < pages.length; n++) await setDoc(ref('checks', item.key, 'pages', 'p' + n), { img: pages[n] });
   await setDoc(ref('checks', item.key), {
-    date, title: item.title, frames: frames.slice(0, 10), range: range || '', by: state.user.uid, createdAt: serverTimestamp()
+    date, title: item.title, frames: frames.slice(0, 10), range: range || '', pages: pages.length,
+    bookId: item.kind === 'book' ? item.id : '', by: state.user.uid, createdAt: serverTimestamp()
   });
 }
+export async function loadCheckPages(key) {
+  const c = state.checks[key]; if (!c) return [];
+  if (!c.pages) return c.frames || [];
+  const out = [];
+  for (let n = 0; n < c.pages; n++) { const d = await getDoc(ref('checks', key, 'pages', 'p' + n)); if (d.exists()) out.push(d.data().img); }
+  return out;
+}
+// ---- 숙제 AI 채점 ----
+export const saveGrade = (key, data) => setDoc(ref('grades', key), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+// ---- 정답지 (교재별, 읽은 글자만 저장) ----
+export async function saveKeyPages(bookId, pages, photos) {
+  const cur = state.keys[bookId] || { answers: {} };
+  const answers = { ...(cur.answers || {}) };
+  pages.forEach((pg) => { if (!pg || !(pg.page > 0)) return; const m = { ...(answers[pg.page] || {}) }; (pg.answers || []).forEach((a) => { if (a && a.no) m[String(a.no).trim()] = String(a.answer || '').trim(); }); answers[pg.page] = m; });
+  await setDoc(ref('keys', bookId), { answers, photos: (cur.photos || 0) + photos, updatedAt: serverTimestamp() });
+}
+export const clearKey = (bookId) => deleteDoc(ref('keys', bookId));
 
 // ---- 학원 도착 / 하원 알리기 ----
 export const arrivalKey = (date, sid, type) => `${date}_${sid}_${type}`;

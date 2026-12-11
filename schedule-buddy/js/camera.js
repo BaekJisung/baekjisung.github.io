@@ -14,7 +14,7 @@ export function openCamera({ title, onSend, onSkip }) {
   document.body.appendChild(wrap);
   document.body.style.overflow = 'hidden';
 
-  let stream = null, timer = null, rec = null, frames = [], range = '', lastSig = null, scanning = false;
+  let stream = null, timer = null, rec = null, frames = [], hi = [], range = '', lastSig = null, scanning = false;
   const canvas = document.createElement('canvas');
   const small = document.createElement('canvas'); small.width = 32; small.height = 24;
 
@@ -79,11 +79,12 @@ export function openCamera({ title, onSend, onSkip }) {
     return g;
   }
   function diff(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; }
-  function grab(video) {
-    const h = Math.round((video.videoHeight / video.videoWidth) * W) || 360;
-    canvas.width = W; canvas.height = h;
-    canvas.getContext('2d').drawImage(video, 0, 0, W, h);
-    return canvas.toDataURL('image/jpeg', 0.6);
+  function grab(video, w = W, q = 0.6) {
+    const ww = Math.min(w, Math.max(W, video.videoWidth || w));
+    const h = Math.round((video.videoHeight / video.videoWidth) * ww) || 360;
+    canvas.width = ww; canvas.height = h;
+    canvas.getContext('2d').drawImage(video, 0, 0, ww, h);
+    return canvas.toDataURL('image/jpeg', q);
   }
 
   let stillSince = 0;
@@ -103,6 +104,7 @@ export function openCamera({ title, onSend, onSkip }) {
   }
   function capture(video) {
     frames.push(grab(video));
+    hi.push(grab(video, 1280, 0.72)); // AI 채점용 선명한 사진
     try { navigator.vibrate && navigator.vibrate(15); } catch (e) { /* 미지원 */ }
     drawStrip();
     const g = wrap.querySelector('#cam-guide');
@@ -150,10 +152,10 @@ export function openCamera({ title, onSend, onSkip }) {
         onError: () => { rec = null; b.classList.remove('listening'); b.textContent = '말로 범위 말하기'; }
       });
     } else if (c === 'back') { screenLive(); }
-    else if (c === 'del') { frames.splice(Number(b.dataset.i), 1); screenReview(); }
+    else if (c === 'del') { frames.splice(Number(b.dataset.i), 1); hi.splice(Number(b.dataset.i), 1); screenReview(); }
     else if (c === 'send') {
       b.disabled = true; b.textContent = '보내는 중…';
-      try { await onSend({ frames, range }); close(); }
+      try { await onSend({ frames, hi, range }); close(); }
       catch (err) { console.error(err); b.disabled = false; b.textContent = '다시 보내기'; }
     }
   });

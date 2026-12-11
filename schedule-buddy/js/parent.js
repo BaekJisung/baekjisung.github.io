@@ -3,6 +3,7 @@ import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, delet
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable } from './timetable.js';
+import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
@@ -39,6 +40,8 @@ export function parentView(ctx) {
     <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
     ${bookSheet()}
     ${schedSheet()}
+    ${gradeView()}
+    ${keySheet()}
     ${showTabs ? (() => { const bd = parentBadges(); return `<nav class="tabbar">${tabs.map(([k, l]) => `<button class="tab ${ui.tab === k ? 'on' : ''}" data-act="tab" data-arg="${k}" aria-pressed="${ui.tab === k}">${l}${dot(bd[k] > 0, l + ' 탭에 확인할 것이 ' + bd[k] + '개 있어요')}</button>`).join('')}</nav>`; })() : ''}`;
 
   const handlers = {
@@ -73,6 +76,7 @@ export function parentView(ctx) {
     ...bookSheetHandlers(),
     ...overlapHandlers(),
     ...schedSheetHandlers(),
+    ...gradeHandlers(),
     ...planFormHandlers(readBookForm),
     schedView: (el) => { ui.schedView = el.dataset.arg; rerender(); },
     alarmOk: () => { state.alarm = null; rerender(); },
@@ -152,7 +156,8 @@ function photoRow(i) {
   const c = state.checks[i.key];
   if (!c || !c.frames || !c.frames.length) return '<p class="lbl">사진 없이 완료했어요</p>';
   return `<div class="thumbs">${c.frames.slice(0, 4).map((f, n) => `<button class="thumb" data-act="photo" data-arg="${esc(i.key)}" data-n="${n}" aria-label="숙제 사진 ${n + 1} 크게 보기"><img src="${f}" alt=""></button>`).join('')}${c.frames.length > 4 ? `<button class="thumb more" data-act="photo" data-arg="${esc(i.key)}" data-n="4">+${c.frames.length - 4}</button>` : ''}</div>
-    ${c.range ? `<p class="lbl">“${esc(c.range)}”</p>` : ''}`;
+    ${c.range ? `<p class="lbl">“${esc(c.range)}”</p>` : ''}
+    ${gradeRow(i)}`;
 }
 
 async function quickTask() {
@@ -344,6 +349,7 @@ export function bookCards(canEdit) {
         <div class="row">
           ${hasPlan(b) ? `<button class="btn soft small grow" data-act="bookTableOpen" data-arg="${esc(b.id)}">📋 일일 스케줄표</button>` : ''}
           <button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>
+          ${canEdit ? `<button class="btn ghost small" data-act="keyOpen" data-arg="${esc(b.id)}">🔑 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}
           ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
         </div>`}
     </div>`;
