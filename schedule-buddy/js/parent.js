@@ -2,10 +2,11 @@
 import { state, rerender, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
+import { bookTable } from './timetable.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck } from './bookplan.js';
+import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -341,11 +342,12 @@ export function bookCards(canEdit) {
           <button class="btn primary" data-act="logSave" data-arg="${esc(b.id)}">저장</button>
         </div>` : `
         <div class="row">
+          ${hasPlan(b) ? `<button class="btn soft small grow" data-act="bookTableOpen" data-arg="${esc(b.id)}">📋 일일 스케줄표</button>` : ''}
           <button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>
           ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
         </div>`}
     </div>`;
-  }).join('');
+  }).join('') + bookTable();
 }
 
 function progTab() {

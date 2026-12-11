@@ -1,4 +1,5 @@
 // 달력·가족 일정, 한 주 보기, 교재 단원별 계획 화면
+import { weekTimetable, ttHandlers } from './timetable.js';
 import { state, rerender, itemsFor, eventsOn, saveEvent, deleteEvent, unitPlan } from './store.js';
 import { esc, toast, DAYS, ymd, addDays, parseYmd, fmtMD, icon } from './util.js';
 import { listen, voiceSupported } from './voice.js';
@@ -7,34 +8,7 @@ import { listen, voiceSupported } from './voice.js';
 function weekStart(date) { const d = parseYmd(date); const wd = (d.getDay() + 6) % 7; return addDays(date, -wd); } // 월요일 시작
 
 export function weekView(editable) {
-  const ws = state.ui.weekStart || weekStart(ymd());
-  const days = [...Array(7)].map((_, i) => addDays(ws, i));
-  const today = ymd();
-  return `
-    <div class="row between week-nav">
-      <button class="icon-btn" data-act="weekPrev" aria-label="지난주">‹</button>
-      <p class="big">${fmtMD(days[0])} ~ ${fmtMD(days[6])}</p>
-      <button class="icon-btn" data-act="weekNext" aria-label="다음 주">›</button>
-    </div>
-    <div class="card week">
-      ${days.map((d) => {
-        const items = itemsFor(d);
-        const evs = eventsOn(d);
-        const wd = parseYmd(d).getDay();
-        return `<div class="week-day ${d === today ? 'today' : ''}">
-          <div class="week-label ${wd === 0 ? 'sun' : ''}"><b>${DAYS[wd]}</b><span>${parseYmd(d).getDate()}</span></div>
-          <div class="week-items">
-            ${evs.map((e) => `<span class="wchip event">${esc(e.title)}${(e.skipDates || []).includes(d) ? ' · 쉼' : ''}</span>`).join('')}
-            ${items.map((i) => editable && i.kind === 'schedule' && i.status === 'todo'
-              ? `<button class="wchip ${i.leisure ? 'leisure' : ''}" data-act="schedItem" data-arg="${esc(i.id)}|${d}">${esc(i.start || '')} ${esc(i.title)}</button>`
-              : editable && i.kind === 'book' && i.status === 'todo'
-              ? `<button class="wchip book" data-act="bookItem" data-arg="${esc(i.id)}|${d}">${esc(i.start || '')} 📘 ${esc(i.title)}</button>`
-              : `<span class="wchip ${i.leisure ? 'leisure' : ''} ${i.kind === 'book' ? 'book' : ''} ${i.status !== 'todo' && !i.leisure ? 'done' : ''}">${esc(i.start || '')} ${i.kind === 'book' ? '📘 ' : ''}${esc(i.title)}</span>`).join('')}
-            ${!items.length && !evs.length ? '<span class="lbl">일정 없음</span>' : ''}
-          </div></div>`;
-      }).join('')}
-    </div>
-    ${editable ? '<p class="lbl center">일정을 누르면 그날만 바꿀 수 있어요. 매주 바꾸려면 요일별 화면에서 고쳐요.</p>' : ''}`;
+  return weekTimetable(editable);
 }
 
 // ---------- 달력 ----------
@@ -143,6 +117,7 @@ let rec = null;
 export function planHandlers() {
   const ui = state.ui;
   return {
+    ...ttHandlers(),
     weekPrev: () => { ui.weekStart = addDays(ui.weekStart || weekStart(ymd()), -7); rerender(); },
     weekNext: () => { ui.weekStart = addDays(ui.weekStart || weekStart(ymd()), 7); rerender(); },
     calPrev: () => { const [y, m] = (ui.calMonth || ymd().slice(0, 7)).split('-').map(Number); const d = new Date(y, m - 2, 1); ui.calMonth = ymd(d).slice(0, 7); rerender(); },
