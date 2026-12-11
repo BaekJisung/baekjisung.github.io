@@ -67,13 +67,15 @@ export function computeAssign(b, fit) {
   const map = {};
   let idx = b.sessDone || 0;
   const evSkip = skipEvents();
-  let d = state.comps[`${today}_bk_${b.id}`] ? addDays(today, 1) : today; // 오늘 것을 이미 했으면 내일부터
+  let d = today;
   if (b.plan.startDate && d < b.plan.startDate) d = b.plan.startDate;
+  // 이미 한 날(오늘 것을 했거나, 앞날 것을 미리 한 날)은 빼고 나눠요
+  const free = (x) => isStudyDay(b, x, evSkip) && !state.comps[`${x}_bk_${b.id}`];
   // 끝날 날짜 안에 다 못 하면, 하루 한 번 공부의 분량을 고르게 늘려요 (속도에 따라 하루 최대 분량이 달라요)
   const maxN = maxPerDay(b);
   if (fit === 'pack' && b.due && b.due >= d && maxN > 1) {
     const days = [];
-    for (let x = d, g = 0; x <= b.due && g < 800; x = addDays(x, 1), g++) if (isStudyDay(b, x, evSkip)) days.push(x);
+    for (let x = d, g = 0; x <= b.due && g < 800; x = addDays(x, 1), g++) if (free(x)) days.push(x);
     const left = sessions.length - idx;
     if (days.length && left > days.length) {
       if (left <= days.length * maxN) {
@@ -85,7 +87,7 @@ export function computeAssign(b, fit) {
       }
       // 최대 분량으로도 모자라면 최대 분량씩 하고 끝나는 날이 늦어져요
       for (let guard = 0; idx < sessions.length && guard < 800; guard++, d = addDays(d, 1)) {
-        if (!isStudyDay(b, d, evSkip)) continue;
+        if (!free(d)) continue;
         const n = Math.min(maxN, sessions.length - idx);
         map[d] = { idx, n, session: joinS(sessions.slice(idx, idx + n)), ...timeFor(b, d) }; idx += n;
       }
@@ -93,7 +95,7 @@ export function computeAssign(b, fit) {
     }
   }
   for (let guard = 0; idx < sessions.length && guard < 600; guard++, d = addDays(d, 1)) {
-    if (!isStudyDay(b, d, evSkip)) continue;
+    if (!free(d)) continue;
     map[d] = { idx, n: 1, session: sessions[idx], ...timeFor(b, d) };
     idx++;
   }
@@ -114,7 +116,7 @@ export const joinS = (list) => (list.length === 1 ? list[0] : { unit: list[0].un
 
 export function assignments(b) {
   const today = ymd();
-  const sig = JSON.stringify([b.plan, b.over, b.units, b.total, b.due, b.sessDone, state.events.map((e) => e.skipDates), today, Object.keys(state.comps).filter((k) => k.includes('_bk_' + b.id)).length]);
+  const sig = JSON.stringify([b.plan, b.over, b.units, b.total, b.due, b.sessDone, state.events.map((e) => e.skipDates), today, Object.keys(state.comps).filter((k) => k.includes('_bk_' + b.id)).sort().join()]);
   const c = memo.get(b.id);
   if (c && c.sig === sig) return c.map;
   const map = computeAssign(b, 'pack'); // 목표일에 맞춰 하루 분량을 저절로 늘려요
@@ -144,6 +146,24 @@ export function planSummary(b) {
 }
 
 // 교재 차시를 그날 할 일로
+// 미리 할 수 있는 다음 날 (오늘 것이 남아 있으면 오늘 것부터)
+export function nextAhead(b) {
+  if (!hasPlan(b)) return null;
+  const today = ymd(); const a = assignments(b);
+  if (a[today]) return null;
+  const d = Object.keys(a).filter((x) => x > today).sort()[0];
+  return d ? { date: d, ...a[d] } : null;
+}
+// 앞날 것을 미리 해서 부모 확인을 기다리는 교재
+export function earlyItems() {
+  const today = ymd(); const out = [];
+  Object.entries(state.comps).forEach(([k, c]) => {
+    const d = k.slice(0, 10);
+    if (!k.includes('_bk_') || d <= today || c.status !== 'done') return;
+    const it = bookItems(d).find((i) => i.key === k); if (it) out.push({ ...it, date: d });
+  });
+  return out.sort((a, b) => (a.date < b.date ? -1 : 1));
+}
 export function bookItems(date) {
   const out = [];
   const today = ymd();

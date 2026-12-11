@@ -528,3 +528,5 @@ button.tt-b { cursor: pointer; }
 .free-add { margin: 18px 0 6px; opacity: .8; }
 .free-line p { margin: 0; }
 .free-line .lbl { margin-top: 4px; }
+.bt-early { display: block; font-size: 10px; color: #1F6FEB; line-height: 1; }
+.bt-undo { background: none; border: 0; padding: 0; font-size: inherit; cursor: pointer; }

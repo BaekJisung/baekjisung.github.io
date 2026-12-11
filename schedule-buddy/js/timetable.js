@@ -150,7 +150,7 @@ export function bookTableRows(b) {
     if (!k.endsWith('_bk_' + b.id)) return;
     const list = sessions.slice(c.sessionIdx, c.sessionIdx + (c.n || 1));
     const s = list.length ? joinS(list) : {};
-    rows.push({ date: c.date || k.slice(0, 10), unit: s.unit ?? -1, todo: s.cell || c.sessionTitle || '', full: s.title || '', done: c.status, n: c.n });
+    rows.push({ date: c.date || k.slice(0, 10), unit: s.unit ?? -1, todo: s.cell || c.sessionTitle || '', full: s.title || '', done: c.status, n: c.n, early: c.early, key: k });
   });
   const a = assignments(b);
   Object.entries(a).forEach(([d, x]) => { if (!rows.some((r) => r.date === d)) rows.push({ date: d, unit: x.session.unit, todo: x.session.cell || shortTitle(x.session, { ...b, units }), full: x.session.title, done: null, n: x.n }); });
@@ -167,7 +167,7 @@ export function bookTableRows(b) {
   return { rows, units };
 }
 
-export function bookTable() {
+export function bookTable(child) {
   const id = state.ui.bookTable;
   const b = id && state.books.find((x) => x.id === id);
   if (!b) return '';
@@ -196,9 +196,9 @@ export function bookTable() {
             <td>${md(r.date)}</td><td class="${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''}">${DAYS[wd]}</td>
             ${span[i] > 0 ? `<td class="bt-unit" rowspan="${span[i]}">${esc(u ? u.name : '')}</td>` : ''}
             <td>${esc(r.todo)}${end ? ` <b class="bt-end">→ 끝</b>` : ''}</td>
-            <td class="bt-chk">${r.done === 'approved' ? '✅' : r.done === 'done' ? '☑️' : '☐'}</td></tr>`;
+            <td class="bt-chk">${r.done === 'approved' ? '✅' : r.done === 'done' ? (child && r.date > ymd() ? `<button class="bt-undo" data-act="undo" data-arg="${esc(r.key)}" aria-label="미리 한 것 취소">☑️</button>` : '☑️') : '☐'}${r.early ? '<span class="bt-early">미리</span>' : ''}</td></tr>`;
         }).join('')}</tbody></table>
-      <p class="lbl">☑️ 완료(부모님 확인 전) · ✅ 확인 완료</p>` : ''}
+      <p class="lbl">☑️ 완료(부모님 확인 전) · ✅ 확인 완료 · '미리'는 그날 것을 앞당겨 한 거예요${child ? '. 미리 한 ☑️를 누르면 취소돼요' : ''}</p>` : ''}
     </div></div>`;
 }
 

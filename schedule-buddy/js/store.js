@@ -187,7 +187,7 @@ export async function markDone(item, date) {
   if (item.kind === 'book') {
     await setDoc(ref('completions', item.key), {
       date, bookId: item.id, title: item.title, sessionIdx: item.sessionIdx, sessionTitle: item.sessionTitle || item.title.split(' · ').slice(1).join(' · '), sessionFull: item.full || '',
-      start: item.start || '', end: item.end || '', page: item.page || 0, n: item.n || 1, status: 'done', by: state.user.uid, doneAt: serverTimestamp()
+      start: item.start || '', end: item.end || '', page: item.page || 0, n: item.n || 1, status: 'done', by: state.user.uid, doneAt: serverTimestamp(), ...(date > ymd() ? { early: ymd() } : {})
     });
     const b = state.books.find((x) => x.id === item.id);
     const upd = { sessDone: increment(item.n || 1) };

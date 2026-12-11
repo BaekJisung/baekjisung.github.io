@@ -15,11 +15,11 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary } from './bookplan.js';
+import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
-import { esc, toast, DAYS, ymd, addDays, fmtMD, icon, isStandalone } from './util.js';
+import { esc, toast, DAYS, ymd, addDays, fmtMD, parseYmd, icon, isStandalone } from './util.js';
 import { listen, voiceSupported, parseSchedule } from './voice.js';
 
 const STATUS = {
@@ -64,10 +64,10 @@ export function parentView(ctx) {
     tab: (el) => { ui.tab = el.dataset.arg; rerender(); window.scrollTo(0, 0); },
     day: (el) => { ui.day = Number(el.dataset.arg); rerender(); },
     approve: async (el) => {
-      const item = itemsFor(ymd()).find((i) => i.key === el.dataset.arg);
+      const item = itemsFor(ymd()).find((i) => i.key === el.dataset.arg) || earlyItems().find((i) => i.key === el.dataset.arg);
       if (!item) return;
       el.disabled = true;
-      try { await approve(item, ymd()); toast('확인했어요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); el.disabled = false; }
+      try { await approve(item, item.date || ymd()); toast('확인했어요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); el.disabled = false; }
     },
     delTask: async (el) => { if (confirm('이 할 일을 지울까요?')) { try { await deleteTask(el.dataset.arg); } catch (e) { toast('지우지 못했어요'); } } },
     quickTask: () => quickTask(),
@@ -166,6 +166,10 @@ function todayTab() {
           ${i.kind === 'schedule' && i.status === 'todo' ? `<button class="btn ghost small" data-act="schedItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
         </div>`).join('') : '<p class="lbl">오늘은 정해진 일정이 없어요. 스케줄 탭에서 요일별 일정을 넣어보세요.</p>'}
     </div>
+    ${(() => { const ex = earlyItems(); return ex.length ? `<div class="card"><h2>⏩ 미리 한 교재</h2>
+      ${ex.map((i) => `<div class="list-item subj" style="--c:${strongOf(i)}"><div class="time">${DAYS[parseYmd(i.date).getDay()]} ${esc(fmtMD(i.date).replace('월 ', '/').replace('일', ''))}</div>
+        <div class="grow"><p class="big">${esc(i.title)}</p><p class="lbl">그날 할 분량을 미리 했어요</p>${photoRow(i)}</div>
+        <button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button></div>`).join('')}</div>` : ''; })()}
     ${arrivalLog()}
     <div class="card">
       <h2>오늘 숙제·할 일 추가</h2>
@@ -406,13 +410,14 @@ export function bookCards(canEdit) {
         </div>` : `
         <div class="row">
           ${hasPlan(b) ? `<button class="btn soft small grow" data-act="bookTableOpen" data-arg="${esc(b.id)}">📋 일일 스케줄표</button>` : ''}
+          ${!canEdit && planned ? (() => { const nx = nextAhead(b); return nx ? `<button class="btn soft small grow" data-act="done" data-arg="${esc(nx.date + '_bk_' + b.id)}">⏩ 미리 했어요 · ${DAYS[parseYmd(nx.date).getDay()]} ${esc(nx.session.cell || nx.session.short || '')}</button>` : ''; })() : ''}
           <button class="btn soft small grow" data-act="histOpen" data-arg="${esc(b.id)}">📖 공부 기록</button>
           ${planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`}
           ${canEdit ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}
           ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
         </div>`}
     </div>`;
-  }).join('') + bookTable();
+  }).join('') + bookTable(!canEdit);
 }
 
 function progTab() {

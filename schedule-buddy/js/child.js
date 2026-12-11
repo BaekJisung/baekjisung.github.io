@@ -175,7 +175,8 @@ export function childView() {
     startTicker();
   };
 
-  const find = (key) => itemsFor(ymd()).find((i) => i.key === key);
+  const dateOf = (key) => (/^\d{4}-\d{2}-\d{2}_/.test(key || '') ? key.slice(0, 10) : ymd());
+  const find = (key) => itemsFor(dateOf(key)).find((i) => i.key === key) || itemsFor(ymd()).find((i) => i.key === key);
   const micTo = (inputId, el) => {
     if (rec) { rec.stop(); return; }
     const inp = document.getElementById(inputId);
@@ -197,13 +198,14 @@ export function childView() {
       const finish = async (anchor) => {
         confettiFrom(anchor, 70); yay(); buzz([20, 40, 20]);
         if (it.points) floatText(anchor, `+${it.points}점`);
-        await markDone(it, ymd());
-        toast(it.points ? `잘했어! +${it.points}점 (부모님 확인 대기)` : '잘했어! 부모님께 알렸어요');
+        const d = dateOf(it.key) > ymd() ? dateOf(it.key) : ymd();
+        await markDone(it, d);
+        toast(d > ymd() ? `미리 했구나, 대단해! ${it.points ? `+${it.points}점 ` : ''}(부모님 확인 대기)` : it.points ? `잘했어! +${it.points}점 (부모님 확인 대기)` : '잘했어! 부모님께 알렸어요');
       };
       if (it.cam) {
         openCamera({
           title: it.title,
-          onSend: async ({ frames, hi, range }) => { await saveCheck(it, ymd(), frames, range, hi); await finish(null); },
+          onSend: async ({ frames, hi, range }) => { await saveCheck(it, dateOf(it.key) > ymd() ? dateOf(it.key) : ymd(), frames, range, hi); await finish(null); },
           onSkip: async () => { try { await finish(null); } catch (e) { console.error(e); toast('저장하지 못했어요'); } }
         });
         return;
@@ -213,7 +215,7 @@ export function childView() {
     },
     undo: async (el) => {
       const it = find(el.dataset.arg); if (!it) return;
-      try { await undoDone(it); toast('완료를 취소했어요'); } catch (e) { console.error(e); toast('취소하지 못했어요'); }
+      try { await undoDone(it); toast('완료를 취소했어요'); rerender(); } catch (e) { console.error(e); toast('취소하지 못했어요'); }
     },
     redeem: async (el) => {
       const m = state.menu.find((x) => x.id === el.dataset.arg); if (!m) return;

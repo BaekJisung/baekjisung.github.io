@@ -1,7 +1,7 @@
 // 빨간 점: 부모·아이가 확인해야 할 것이 있을 때
 import { state, itemsFor, goalProgress } from './store.js';
 import { upcomingOverlaps } from './overlap.js';
-import { hasPlan, planSummary } from './bookplan.js';
+import { hasPlan, planSummary, earlyItems } from './bookplan.js';
 import { ymd, toMin } from './util.js';
 
 export const dot = (on, label = '확인할 것이 있어요') => (on ? `<span class="rdot" role="status" aria-label="${label}"></span>` : '');
@@ -9,7 +9,7 @@ export const dot = (on, label = '확인할 것이 있어요') => (on ? `<span cl
 // 부모 탭별
 export function parentBadges() {
   const today = itemsFor(ymd());
-  const waiting = today.filter((i) => i.status === 'done' && !i.leisure).length;
+  const waiting = today.filter((i) => i.status === 'done' && !i.leisure).length + earlyItems().length;
   const overlaps = upcomingOverlaps().length;
   const requested = state.ledger.filter((l) => l.kind === 'spend' && l.status === 'requested').length;
   const goals = state.goals.filter((g) => g.status !== 'paid' && goalProgress(g).done).length;
