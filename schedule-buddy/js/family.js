@@ -126,7 +126,7 @@ export function myScheduleCard() {
 }
 // 나의 일정 전체 (앞으로 30일)
 export function myAllSheet() {
-  if (!state.ui.myAll) return '';
+  if (!state.ui.myAll || state.ui.pev || state.ui.ride) return ''; // 일정을 고치는 동안은 잠깐 숨겼다가, 닫으면 다시 보여요
   const days = [...Array(30)].map((_, i) => addDays(ymd(), i));
   const body = days.map((d) => { const xs = myItems(d); return xs.length ? `<p class="my-day">${d === ymd() ? '오늘 · ' : d === addDays(ymd(), 1) ? '내일 · ' : ''}${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}</p>${xs.map(myRow).join('')}` : ''; }).join('');
   return `<div class="sheet-back" data-act="myAllClose"></div>

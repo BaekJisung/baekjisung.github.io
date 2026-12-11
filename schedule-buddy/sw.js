@@ -1,6 +1,6 @@
 // 앱 화면 파일을 저장해 두었다가, 인터넷이 느리거나 끊겼을 때 대신 보여줘요.
 // 항상 최신 파일을 먼저 가져오고(network-first), 실패할 때만 저장본을 써요.
-const CACHE = 'schedule-buddy-v58';
+const CACHE = 'schedule-buddy-v59';
 const SHELL = ['./', './index.html', './css/app.css', './js/app.js', './js/firebase.js', './js/store.js', './js/util.js', './js/voice.js', './js/parent.js', './js/child.js', './js/fx.js', './js/rewards.js', './js/camera.js', './js/push.js', './js/plan.js', './js/bookplan.js', './js/booksheet.js', './js/overlap.js', './js/ai.js', './js/schedsheet.js', './js/badges.js', './js/timetable.js', './js/grade.js', './js/member.js', './js/ttimport.js', './js/catchup.js', './js/family.js', './js/timer.js', './js/review.js', './js/onboard.js', './js/history.js', './js/splash.js', './js/pevents.js', './manifest.webmanifest', './icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
