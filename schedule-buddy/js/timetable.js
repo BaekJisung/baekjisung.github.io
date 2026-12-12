@@ -128,14 +128,17 @@ export function weekTimetable(editable) {
     </div>
     <div class="mini-seg big tt-mode">${[['3', '3일씩 크게'], ['7', '한 주 전체']].map(([k, l]) => `<button class="${(ui.ttMode || '3') === k ? 'on' : ''}" data-act="ttMode" data-arg="${k}">${l}</button>`).join('')}</div>
     <div class="card tt-card">${timetableGrid(editable, false, ws, n)}
-      <div class="row"><button class="btn soft grow" data-act="ttBig">⤢ 한 주 크게 보기</button>${three ? '' : `<button class="btn soft grow" data-act="ttPdfAsk" data-arg="${ws}">📄 주간 시간표 다운받기</button>`}</div></div>
+      <div class="row"><button class="btn soft grow" data-act="ttBig">⤢ 한 주 크게 보기</button>${three ? '' : `<button class="btn soft grow" data-act="ttPdfAsk" data-arg="${ws}">📤 주간 시간표 내보내기</button>`}</div></div>
     ${ui.pdf ? `<div class="sheet-back" data-act="ttPdfClose"></div><div class="sheet" role="dialog" aria-label="PDF">
-      <div class="row between"><h2 style="font-size:18px">📄 주간 시간표 다운받기</h2><button class="icon-btn" data-act="ttPdfClose" aria-label="닫기">✕</button></div>
+      <div class="row between"><h2 style="font-size:18px">📤 주간 시간표 내보내기</h2><button class="icon-btn" data-act="ttPdfClose" aria-label="닫기">✕</button></div>
       ${ui.pdf.ask ? `<p class="lbl">어떤 시간표를 받을까요?</p>
         <button class="share-opt" data-act="ttPdf" data-arg="week|${esc(ui.pdf.ask)}"><b>📅 이번 주 시간표 (${fmtMD(ui.pdf.ask)} ~ ${fmtMD(addDays(ui.pdf.ask, 6))})</b><span>지금 보고 있는 주의 모든 일정이에요. 그 주에만 바꾼 일정, 하루만 일정, 교재·할 일까지 들어가요.</span></button>
         <button class="share-opt" data-act="ttPdf" data-arg="weekly|${esc(ui.pdf.ask)}"><b>🔁 매주 반복 시간표</b><span>날짜 없이 월~일 매주 반복하는 일정만 담아요. 냉장고에 붙여 두기 좋아요.</span></button>`
-      : ui.pdf.busy ? '<p class="grade-row"><span class="spin dark"></span> PDF를 만들고 있어요…</p>' : ui.pdf.err ? `<p class="lbl warn-text">${esc(ui.pdf.err)}</p>`
-        : `<p class="lbl">${esc(ui.pdf.name)}</p><button class="btn primary full big-btn" data-act="ttPdfShare">저장하거나 보내기</button><p class="lbl">'파일에 저장'을 고르면 폰에 PDF로 저장돼요. 카카오톡이나 메일로 바로 보낼 수도 있어요.</p>`}
+      : ui.pdf.busy ? '<p class="grade-row"><span class="spin dark"></span> 시간표를 만들고 있어요…</p>' : ui.pdf.err ? `<p class="lbl warn-text">${esc(ui.pdf.err)}</p>`
+        : `<p class="lbl">시간표가 준비됐어요.</p>
+          <button class="btn primary full big-btn" data-act="ttPdfShare" data-arg="img">📤 사진으로 내보내기</button>
+          <p class="lbl">공유 창에서 메시지나 카카오톡을 고르면 바로 보낼 수 있고, '이미지 저장'을 누르면 사진첩에 들어가요.</p>
+          <button class="btn soft full" data-act="ttPdfShare" data-arg="pdf">PDF로 내보내기</button>`}
     </div>` : ''}
     <p class="lbl center">칸을 누르면 크게 볼 수 있어요.${editable ? ' 거기서 그날만 바꿀 수도 있어요.' : ''}</p>
     ${ttInfoSheet(editable)}
@@ -249,8 +252,8 @@ export function ttHandlers() {
     ttPdfAsk: (el) => { ui.pdf = { ask: el.dataset.arg }; rerender(); },
     ttPdf: (el) => { const [mode, ws] = el.dataset.arg.split('|'); makeWeekPdf(ws, mode === 'weekly'); },
     ttPdfClose: () => { ui.pdf = null; rerender(); },
-    ttPdfShare: async () => {
-      const f = ui.pdf && ui.pdf.file; if (!f) return;
+    ttPdfShare: async (el) => {
+      const f = ui.pdf && (el.dataset.arg === 'pdf' ? ui.pdf.file : ui.pdf.img); if (!f) return;
       try {
         if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: f.name });
         else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
@@ -307,10 +310,11 @@ async function makeWeekPdf(ws, weekly = false) {
     const w = canvas.width * r, h = canvas.height * r;
     pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (pw - w) / 2, m, w, h);
     const name = weekly ? `${childName()}_매주시간표.pdf` : `${childName()}_주간시간표_${ws}.pdf`;
-    ui.pdf = { name, file: new File([pdf.output('blob')], name, { type: 'application/pdf' }) };
+    const jpg = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.92));
+    ui.pdf = { name, file: new File([pdf.output('blob')], name, { type: 'application/pdf' }), img: new File([jpg], name.replace(/\.pdf$/, '.jpg'), { type: 'image/jpeg' }) };
   } catch (e) {
     console.error(e);
-    ui.pdf = { err: 'PDF를 만들지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.' };
+    ui.pdf = { err: '시간표를 만들지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.' };
   }
   rerender(); // 화면 밖에 그린 시간표 정보를 지금 화면 것으로 되돌려요
 }
