@@ -2,7 +2,7 @@
 import {
   db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp, increment, deleteField
 } from './firebase.js';
-import { bookItems, upcomingTimed, assignments } from './bookplan.js';
+import { bookItems, upcomingTimed, assignments, linkOf, hostOn, linkIds } from './bookplan.js';
 import { isPremium } from './member.js';
 import { ymd, addDays, toMin, daysBetween } from './util.js';
 
@@ -134,6 +134,10 @@ export function itemsFor(date) {
   const wd = new Date(date + 'T00:00:00').getDay();
   const items = [];
   const skipDay = state.events.some((e) => (e.skipDates || []).includes(date));
+  // 스케줄에 붙인 교재는 따로 줄을 만들지 않고 그 스케줄 안에 들어가요 (포인트는 교재 것)
+  const bks = bookItems(date);
+  const hostOf = (bi) => { const b = state.books.find((x) => x.id === bi.id); const H = b ? hostOn(b, date) : null; return H ? H.id : ''; };
+  const used = new Set();
   state.schedules.forEach((s) => {
     const o = (s.over || {})[date] || {};
     if (o.skip) return; // 이날만 쉬기
@@ -147,15 +151,21 @@ export function itemsFor(date) {
     const c = state.comps[key];
     const leisure = s.type === 'leisure';
     const changed = !!(o.extra || o.start || o.any);
-    items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end), note: s.note || '', changed,
-      leisure, points: leisure ? 0 : (s.points ?? 30), cam: !leisure && !!s.camCheck && isPremium(), skind: s.kind || (leisure ? 'leisure' : /학교/.test(s.title || '') ? 'school' : 'study'), arrive: !leisure && !!s.askArrival, status: c ? c.status : 'todo', doneAt: c && c.doneAt });
+    const books = leisure ? [] : bks.filter((bi) => hostOf(bi) === s.id);
+    books.forEach((bi) => used.add(bi.key));
+    const bst = books.length ? (books.every((bi) => bi.status === 'approved') ? 'approved' : books.every((bi) => bi.status !== 'todo') ? 'done' : 'todo') : '';
+    items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end),
+      note: books.length ? books.map((bi) => '📘 ' + bi.title).join('\n') + (s.note ? '\n' + s.note : '') : (s.note || ''), changed,
+      leisure, points: leisure ? 0 : books.length ? books.reduce((n, bi) => n + (bi.points || 0), 0) : (s.points ?? 30), cam: !leisure && (!!s.camCheck || books.some((bi) => bi.cam)) && isPremium(),
+      skind: s.kind || (leisure ? 'leisure' : /학교/.test(s.title || '') ? 'school' : 'study'), arrive: !leisure && !!s.askArrival,
+      status: books.length ? bst : (c ? c.status : 'todo'), doneAt: c && c.doneAt, ...(books.length ? { books } : {}) });
   });
   state.tasks.forEach((t) => {
     if (t.date !== date) return;
     items.push({ kind: 'task', id: t.id, key: t.id, title: t.title, start: t.time || '', end: '', note: t.note || '',
       leisure: false, points: t.points ?? 20, cam: t.camCheck !== false && isPremium(), status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
   });
-  bookItems(date).forEach((x) => items.push(x));
+  bks.forEach((x) => { if (!used.has(x.key)) items.push(x); });
   return items.sort((a, b) => toMin(a.start) - toMin(b.start));
 }
 
@@ -202,6 +212,13 @@ export const deleteTask = (id) => deleteDoc(ref('tasks', id));
 
 // ---- 완료 / 승인 ----
 export async function markDone(item, date) {
+  if (item.books && item.books.length) {
+    // 교재가 붙은 스케줄: 교재마다 완료(포인트도 교재 것), 스케줄은 표시만
+    for (const bi of item.books) if (bi.status === 'todo') await markDone({ ...bi, quiet: true }, date);
+    await setDoc(ref('completions', item.key), { date, scheduleId: item.id, title: item.title, status: 'done', by: state.user.uid, doneAt: serverTimestamp() });
+    notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title} · ${item.books.map((bi) => bi.title).join(', ')}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, 'done_book');
+    return;
+  }
   if (item.points > 0) {
     await setDoc(ref('ledger', 'pt_' + item.key), {
       kind: 'earn', amount: item.points, status: 'pending', reason: item.title, date, by: state.user.uid, createdAt: serverTimestamp(), createdAtMs: Date.now()
@@ -223,16 +240,33 @@ export async function markDone(item, date) {
   } else {
     await updateDoc(ref('tasks', item.id), { status: 'done', doneAt: serverTimestamp(), doneBy: state.user.uid });
   }
-  notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, item.kind === 'book' ? 'done_book' : 'done');
+  if (!item.quiet) notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, item.kind === 'book' ? 'done_book' : 'done');
 }
 export async function undoDone(item) {
+  if (item.books && item.books.length) {
+    for (const bi of item.books) if (bi.status === 'done') await undoDone(bi);
+    await deleteCheck(item.key); await deleteDoc(ref('completions', item.key)).catch(() => {});
+    return;
+  }
   await deleteCheck(item.key);
   if (item.points > 0) await deleteDoc(ref('ledger', 'pt_' + item.key)).catch(() => {});
   if (item.kind === 'book') { await deleteDoc(ref('completions', item.key)); await updateDoc(ref('books', item.id), { sessDone: increment(-(item.n || 1)) }); }
   else if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
   else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
 }
+// 교재를 스케줄에 붙이기 / 떼기
+export async function setBookLink(bookId, sid, on) {
+  const b = state.books.find((x) => x.id === bookId); if (!b) return;
+  const cur = linkIds(b);
+  const next = on ? [...new Set([...cur, sid])] : cur.filter((x) => x !== sid);
+  await updateDoc(ref('books', bookId), { 'plan.links': next, 'plan.link': deleteField() });
+}
 export async function approve(item, date) {
+  if (item.books && item.books.length) {
+    for (const bi of item.books) if (bi.status === 'done') await approve(bi, date);
+    await setDoc(ref('completions', item.key), { date, title: item.title, status: 'approved', approvedBy: state.user.uid, approvedAt: serverTimestamp() }, { merge: true });
+    return;
+  }
   // 숙제 사진(선명한·작은)은 7일 동안 두었다가 지워요 (cleanupOldChecks)
   if (item.points > 0) {
     await setDoc(ref('ledger', 'pt_' + item.key), {

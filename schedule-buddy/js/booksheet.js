@@ -1,6 +1,6 @@
 // 부모 화면: 교재 계획 설정(교재 등록 화면 안)과, 메인 스케줄에서 교재 일정 바꾸기
 import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms, setBookFields } from './store.js';
-import { DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt } from './bookplan.js';
+import { linkIds, DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt } from './bookplan.js';
 import { warnOverlap } from './overlap.js';
 import { catchupNote } from './catchup.js';
 import { isPremium, premiumBadge } from './member.js';
@@ -41,7 +41,17 @@ export function planFormSection(bf) {
       <button class="toggle ${plan.on ? 'on' : ''}" data-act="bfPlanOn" aria-pressed="${!!plan.on}">${plan.on ? '켜짐' : '꺼짐'}</button></div>
     ${plan.on ? `
       <div class="field"><label for="bf-startdate">언제부터 시작할까요?</label><input id="bf-startdate" class="inp" type="date" value="${esc(plan.startDate || ymd())}"></div>
-      <div class="field"><label>요일마다 언제 할까요?</label>
+      ${(() => { const hosts = state.schedules.filter((x) => x.type !== 'leisure' && x.kind !== 'school' && (!x.until || x.range));
+        const titles = [...new Set(hosts.map((x) => x.title))].sort();
+        const ids = linkIds({ plan }).filter((id) => hosts.some((x) => x.id === id));
+        const on = (t) => hosts.filter((x) => x.title === t).every((x) => ids.includes(x.id));
+        const days = (t) => [...new Set(hosts.filter((x) => x.title === t).flatMap((x) => x.days))].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join('·');
+        const picked = titles.filter(on);
+        return `<div class="field"><label>언제 할까요?</label><div class="row wrap">
+          <button class="chip-sel ${!ids.length ? 'on' : ''}" data-act="bfLink" data-arg="">직접 시간 정하기</button>
+          ${titles.map((t) => `<button class="chip-sel ${on(t) ? 'on' : ''}" data-act="bfLink" data-arg="${esc(t)}">📌 ${esc(t)} 시간에 <span class="lbl">${days(t)}</span></button>`).join('')}</div>
+          ${ids.length ? `<p class="lbl link-note">${picked.map((t) => `'${esc(t)}'`).join(', ')} 일정이 있는 날 그 시간에 해요. 시간표에는 그 일정 칸 하나로 보이고, 포인트는 이 교재 포인트로 줘요.</p>` : ''}</div>`; })()}
+      ${linkIds({ plan }).some((id) => state.schedules.some((x) => x.id === id)) ? '' : `<div class="field"><label>요일마다 언제 할까요?</label>
         <div class="weekrules">
           ${[1, 2, 3, 4, 5, 6, 0].map((wd) => { const r = plan.week[wd] || { mode: 'off' }; return `
             <div class="wr">
@@ -51,7 +61,7 @@ export function planFormSection(bf) {
             </div>`; }).join('')}
         </div>
         <button class="link-btn" data-act="bfCopyMon">월요일 설정을 화~금에 똑같이</button>
-      </div>
+      </div>`}
       <div class="grid2">
         <div class="field"><label for="bf-points">하루 분량 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 30)}"></div>
         <div class="field"><label>완료 확인 ${premiumBadge}</label>${isPremium()
@@ -80,6 +90,15 @@ export function planFormHandlers(readAll) {
     bfExtra: (el) => { readAll(); const p = bf().plan; const x = el.dataset.arg; p.extras = p.extras.includes(x) ? p.extras.filter((y) => y !== x) : [...p.extras, x]; rerender(); },
     bfExtraAdd: () => { readAll(); const v = document.getElementById('bf-extra').value.trim(); if (v && !bf().plan.extras.includes(v)) bf().plan.extras.push(v); rerender(); },
     bfPlanOn: () => { readAll(); bf().plan.on = !bf().plan.on; rerender(); },
+    bfLink: (el) => {
+      readAll(); const p = bf().plan; const t = el.dataset.arg;
+      const cur = linkIds({ plan: p }); delete p.link;
+      if (!t) { p.links = []; rerender(); return; }
+      const sids = state.schedules.filter((x) => x.title === t && x.type !== 'leisure' && (!x.until || x.range)).map((x) => x.id);
+      const all = sids.every((id) => cur.includes(id));
+      p.links = all ? cur.filter((id) => !sids.includes(id)) : [...new Set([...cur, ...sids])];
+      rerender();
+    },
     bfMode: (el) => {
       readAll();
       const [wd, mode] = el.dataset.arg.split('|');

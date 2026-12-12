@@ -56,12 +56,30 @@ export const amt = (b, x) => (pageMode(b) ? `${Math.round(x * Math.max(1, (b.pla
 
 const skipEvents = () => new Set(state.events.flatMap((e) => e.skipDates || []));
 
+// 스케줄에 붙인 교재: 그 스케줄이 있는 날·시간에 해요
+// 한 교재를 여러 일정에 붙일 수 있어요 (예: 요일마다 시간이 다른 '수학' 일정들)
+export const linkIds = (b) => (b && b.plan ? (Array.isArray(b.plan.links) ? b.plan.links : b.plan.link ? [b.plan.link] : []) : []);
+export const linksOf = (b) => linkIds(b).map((id) => state.schedules.find((s) => s.id === id)).filter(Boolean);
+export const linkOf = (b) => linksOf(b)[0] || null;
+// 그날 이 교재를 품는 일정
+export const hostOn = (b, d) => linksOf(b).find((s) => schedDay(s, d)) || null;
+export function schedDay(s, d) {
+  const o = (s.over || {})[d] || {};
+  if (o.skip) return null;
+  if (!o.extra) {
+    if (!(s.days || []).includes(parseYmd(d).getDay())) return null;
+    if (s.startDate && d < s.startDate) return null;
+    if (s.until && d > s.until) return null;
+  }
+  return { start: o.any ? '' : (o.start || s.start || ''), end: o.any ? '' : (o.start ? (o.end || '') : (s.end || '')) };
+}
 export function isStudyDay(b, d, evSkip) {
   const o = (b.over || {})[d];
   if (o && o.skip) return false;
   if (o && o.extra) return true;
   if ((evSkip || skipEvents()).has(d)) return false;
   if (b.plan.startDate && d < b.plan.startDate) return false;
+  if (linksOf(b).length) return !!hostOn(b, d);
   const r = (b.plan.week || {})[parseYmd(d).getDay()];
   return !!r && r.mode !== 'off';
 }
@@ -69,6 +87,7 @@ export function timeFor(b, d) {
   const o = (b.over || {})[d] || {};
   if (o.any) return { start: '', end: '' };
   if (o.start) return { start: o.start, end: o.end || '' };
+  if (linksOf(b).length) { const H = hostOn(b, d); return (H && schedDay(H, d)) || { start: '', end: '' }; }
   const r = (b.plan.week || {})[parseYmd(d).getDay()] || {};
   return r.mode === 'time' ? { start: r.start || '', end: r.end || '' } : { start: '', end: '' };
 }
@@ -131,7 +150,7 @@ export const joinS = (list) => (list.length === 1 ? list[0] : { unit: list[0].un
 
 export function assignments(b) {
   const today = ymd();
-  const sig = JSON.stringify([b.plan, b.over, b.units, b.total, b.due, b.sessDone, state.events.map((e) => e.skipDates), today, Object.keys(state.comps).filter((k) => k.includes('_bk_' + b.id)).sort().join()]);
+  const sig = JSON.stringify([linksOf(b).map((L) => [L.id, L.days, L.start, L.end, L.startDate, L.until, L.over]), b.plan, b.over, b.units, b.total, b.due, b.sessDone, state.events.map((e) => e.skipDates), today, Object.keys(state.comps).filter((k) => k.includes('_bk_' + b.id)).sort().join()]);
   const c = memo.get(b.id);
   if (c && c.sig === sig) return c.map;
   const map = computeAssign(b, 'pack'); // 목표일에 맞춰 하루 분량을 저절로 늘려요
@@ -243,7 +262,7 @@ export function upcomingTimed(days = 14) {
   const out = {};
   for (let i = 0; i < days; i++) {
     const d = addDays(ymd(), i);
-    const list = bookItems(d).filter((x) => x.start && x.status === 'todo').map((x) => ({ id: 'bk_' + x.id, title: x.title, start: x.start, end: x.end || '' }));
+    const list = bookItems(d).filter((x) => x.start && x.status === 'todo' && !linkOf(state.books.find((b) => b.id === x.id))) // 스케줄에 붙인 교재는 스케줄 알림으로 울려요.map((x) => ({ id: 'bk_' + x.id, title: x.title, start: x.start, end: x.end || '' }));
     if (list.length) out[d] = list;
   }
   return out;

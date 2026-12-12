@@ -646,3 +646,5 @@ input[type=date].inp, input[type=time].inp { min-width: 0; width: 100%; max-widt
 .tt-off-lbl b { font-size: 18px; }
 .tt-off-lbl i { font-style: normal; font-weight: 600; font-size: 10px; background: #FED7AA; border-radius: 999px; padding: 2px 4px; white-space: nowrap; max-width: 100%; overflow: hidden; }
 .tt.big .tt-off-lbl { font-size: 14px; }
+.tt-bk { display: block; font-size: 10px; line-height: 1.2; opacity: .8; margin-top: 2px; word-break: keep-all; overflow: hidden; max-height: 2.4em; }
+.tt.big .tt-bk { font-size: 12px; }

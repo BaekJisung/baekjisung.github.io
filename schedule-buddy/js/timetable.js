@@ -77,7 +77,7 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
     const same = segs.every((g) => g.s === x.s && g.e === x.e);
     const tm = same ? `${esc(i.start)}~${esc(i.end || '')}` : '';
     const label = (top, h, left, width, cls, bg) => `<button class="tt-b ${cls} ${done ? 'done' : ''}" data-act="ttInfo" data-arg="${bi}" style="top:${top}px;height:${h}px;left:calc(${left}% + 1px);width:calc(${width}% - 2px);background:${bg}" aria-label="${esc(i.title)}">
-      <span class="tt-t">${done ? '✓ ' : ''}${esc(name)}</span>${showTime && tm && h > H * 1.6 ? `<span class="tt-h">${tm}</span>` : ''}</button>`;
+      <span class="tt-t">${done ? '✓ ' : ''}${esc(name)}</span>${i.books && h > H * 1.4 ? `<span class="tt-bk">📘${esc(i.books.map((b) => b.title.split(' · ')[0]).join(', '))}</span>` : ''}${showTime && tm && h > H * 1.6 ? `<span class="tt-h">${tm}</span>` : ''}</button>`;
     if (segs.length === 1) {
       return label(yOf(x.s), Math.max(H * 0.9, hOf(x.s, x.e) - 2), ((x.k + x.lane / x.n) / N) * 100, (1 / x.n / N) * 100, '', colorOf(i));
     }

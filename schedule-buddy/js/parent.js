@@ -1,6 +1,6 @@
 // 부모 화면
 import { kidPushOff } from './store.js';
-import { ALARM_OPTS, alarmList } from './store.js';
+import { ALARM_OPTS, alarmList, setBookLink } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { linkIds, autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -88,7 +88,7 @@ export function parentView(ctx) {
       if (q.start || q.date) toast('내용을 확인하고 추가를 눌러 주세요');
     }),
     newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '', type: 'study', points: 30, camCheck: false }; rerender(); },
-    editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days], once: s.range ? '' : (s.until || ''), range: !!s.range, rangeFrom: s.range ? (s.startDate || ymd()) : '', rangeTo: s.range ? s.until : '' }; rerender(); } },
+    editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days], once: s.range ? '' : (s.until || ''), range: !!s.range, rangeFrom: s.range ? (s.startDate || ymd()) : '', rangeTo: s.range ? s.until : '', linkBooks: state.books.filter((b) => linkIds(b).includes(s.id)).map((b) => b.id) }; rerender(); } },
     ...formHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
     editBook: (el) => { const b = state.books.find((x) => x.id === el.dataset.arg); if (b) { ui.bookForm = JSON.parse(JSON.stringify({ ...b, createdAt: null, updatedAt: null })); if (b.plan && !b.plan.week) ui.bookForm.plan.week = DEFAULT_WEEK(); rerender(); } },
@@ -344,7 +344,10 @@ function scheduleForm() {
         <div class="field"><label for="f-end">끝</label><input id="f-end" type="time" class="inp" value="${esc(fm.end)}"></div>
       </div>
       <div class="field"><label for="f-note">메모 (선택)</label><input id="f-note" class="inp" value="${esc(fm.note || '')}" placeholder="예: 교재 챙기기" maxlength="60"></div>
-      ${fm.type !== 'leisure' ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 30)}"></div>` : ''}
+      ${fm.type !== 'leisure' && state.books.some((b) => b.plan && b.plan.on) ? (() => { const lb = fm.linkBooks || []; return `<div class="field"><label>이 시간에 할 교재 <span class="opt">(여러 권 고를 수 있어요)</span></label>
+        <div class="row wrap">${state.books.filter((b) => b.plan && b.plan.on).map((b) => `<button class="chip-sel ${lb.includes(b.id) ? 'on' : ''}" data-act="formBook" data-arg="${esc(b.id)}" aria-pressed="${lb.includes(b.id)}">📘 ${esc(b.name)}</button>`).join('')}</div>
+        ${lb.length ? '<p class="lbl">고른 교재는 이 일정 시간에 해요. 그날 분량이 이 일정 안에 같이 보이고, 포인트는 교재 포인트로 줘요.</p>' : ''}</div>`; })() : ''}
+      ${fm.type !== 'leisure' && !(fm.linkBooks || []).length ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 30)}"></div>` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>시작할 때 도착했는지 아이에게 묻기<br><span class="lbl">학원처럼 가는 곳이면 켜주세요. 아이가 누르면 부모님께 알림이 가요</span></span>
         <button class="toggle ${fm.askArrival ? 'on' : ''}" data-act="formArrive" aria-pressed="${!!fm.askArrival}">${fm.askArrival ? '켜짐' : '꺼짐'}</button></div>` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>완료할 때 카메라로 숙제 확인 ${premiumBadge}<br><span class="lbl">숙제처럼 확인이 필요한 일정에 켜주세요</span></span>
@@ -390,6 +393,7 @@ function formHandlers() {
     formAlarm: () => { const fm = readForm(); fm.alarm = fm.alarm === false; rerender(); },
     formAlarmAt: (el) => { const fm = readForm(); const m = Number(el.dataset.arg); const l = alarmList(fm); fm.alarmAt = l.includes(m) ? l.filter((x) => x !== m) : [...l, m]; fm.alarm = fm.alarmAt.length > 0; rerender(); },
     formOnce: (el) => { const fm = readForm(); const a = el.dataset.arg; fm.once = a === '1' ? (fm.once || ymd()) : ''; fm.range = a === 'r'; if (fm.range) { fm.rangeFrom = fm.rangeFrom || ymd(); if (fm.days.length <= 1) fm.days = [0, 1, 2, 3, 4, 5, 6]; } rerender(); },
+    formBook: (el) => { const fm = readForm(); const id = el.dataset.arg; const l = fm.linkBooks || []; fm.linkBooks = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]; rerender(); },
     formType: (el) => { const fm = readForm(); fm.type = el.dataset.arg; rerender(); },
     formCam: () => { const fm = readForm(); fm.camCheck = !fm.camCheck; rerender(); },
     formArrive: () => { const fm = readForm(); fm.askArrival = !fm.askArrival; rerender(); },
@@ -442,7 +446,13 @@ function formHandlers() {
       if (fm.end && fm.end <= fm.start) return fail('끝나는 시간이 시작 시간보다 늦어야 해요.');
       if (fm.type === 'leisure' && !fm.end) return fail('여가 시간은 끝나는 시간을 꼭 정해주세요. 끝나기 전에 알려줘요.');
       if (el) el.disabled = true;
-      try { const sid = await saveSchedule(fm, fm.id); toast('저장했어요'); if (sid) warnOverlap('sc_' + sid); state.ui.day = fm.days.includes(state.ui.day) ? state.ui.day : fm.days[0]; state.ui.form = null; state.ui.tab = 'sched'; rerender(); }
+      try { const sid = await saveSchedule(fm, fm.id);
+        const want = fm.type === 'leisure' ? [] : (fm.linkBooks || []);
+        for (const b of state.books) {
+          const has = linkIds(b).includes(sid);
+          if (want.includes(b.id) !== has) await setBookLink(b.id, sid, want.includes(b.id));
+        }
+        toast(want.length ? `저장했어요 · 교재 ${want.length}권을 붙였어요` : '저장했어요'); if (sid) warnOverlap('sc_' + sid); state.ui.day = fm.days.includes(state.ui.day) ? state.ui.day : fm.days[0]; state.ui.form = null; state.ui.tab = 'sched'; rerender(); }
       catch (e) { console.error(e); if (el) el.disabled = false; fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },
     formDelete: async () => {
