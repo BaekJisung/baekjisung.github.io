@@ -275,7 +275,7 @@ function micInto(sel, btn, onFinal) {
 // ---------- 스케줄 ----------
 function schedTab() {
   const v = state.ui.schedView || 'day';
-  const seg = `<div class="seg">${[['day', '반복 일정 입력'], ['week', '주간 스케줄표'], ['cal', '달력']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="schedView" data-arg="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+  const seg = `<div class="seg">${[['day', '일정 입력'], ['week', '주간 스케줄표'], ['cal', '달력']].map(([k, l]) => `<button class="${v === k ? 'on' : ''}" data-act="schedView" data-arg="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
   const imp = '<button class="btn soft full ti-open" data-act="tiOpen">📷 시간표 사진으로 한 번에 넣기</button>';
   if (v === 'week') return seg + weekView(true) + imp;
   if (v === 'cal') return seg + calendarView(true);
@@ -290,7 +290,7 @@ function dayView() {
   return `
     <div class="daybar">${DAYS.map((n, i) => `<button class="day ${i === d ? 'on' : ''} ${i === 0 ? 'sun' : ''}" data-act="day" data-arg="${i}" aria-pressed="${i === d}">${n}</button>`).join('')}</div>
     <div class="card">
-      <h2>${DAYS[d]}요일 일정</h2>
+      <h2>${DAYS[d]}요일 반복 일정</h2>
       ${list.length ? list.map((s) => `
         <div class="list-item">
           <div class="time">${esc(s.start)}<span class="lbl">${esc(s.end)}</span></div>
@@ -299,7 +299,7 @@ function dayView() {
         </div>`).join('') : (weeklyBookRows(d) ? '' : '<p class="lbl">아직 일정이 없어요.</p>')}
       ${weeklyBookRows(d)}
     </div>
-    ${once.length ? `<div class="card"><h2>하루만 하는 일정</h2>${once.map((s) => `
+    ${once.length ? `<div class="card"><h2>특정일만 하는 일정 <span class="lbl" style="font-weight:500">(매주 반복 아님)</span></h2>${once.map((s) => `
         <div class="list-item">
           <div class="time">${esc(fmtMD(s.until))}<span class="lbl">${DAYS[parseYmd(s.until).getDay()]} ${esc(s.start)}</span></div>
           <div class="grow"><p class="big">${esc(s.title)}${((s.over || {})[s.until] || {}).skip ? ' <span class="chip orange">이날 쉬기로 바꿈</span>' : ''}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${esc(s.start)}~${esc(s.end || '')} · ${alarmText(s)}</p></div>
