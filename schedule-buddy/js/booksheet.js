@@ -226,9 +226,9 @@ export function weeklyBookRows(wd) {
   const next = (() => { let d = ymd(); for (let i = 0; i < 7; i++) { if (parseYmd(d).getDay() === wd) return d; d = addDays(d, 1); } return ymd(); })();
   return state.books.filter((b) => hasPlan(b) && b.plan.week && b.plan.week[wd] && b.plan.week[wd].mode !== 'off').map((b) => {
     const r = b.plan.week[wd];
-    return `<button class="list-item clickable" data-act="bookWeek" data-arg="${esc(b.id)}|${next}">
+    return `<div class="list-item">
       <div class="time">${r.mode === 'time' ? esc(r.start) + `<span class="lbl">${esc(r.end || '')}</span>` : '언제든'}</div>
-      <div class="grow"><p class="big">📘 ${esc(b.name)}</p><p class="lbl">교재 계획 · 그날 회차가 자동으로 들어가요</p></div><span class="lbl">수정</span></button>`;
+      <div class="grow"><p class="big">📘 ${esc(b.name)}</p><p class="lbl">교재 계획 · 그날 회차가 자동으로 들어가요</p></div><button class="edit-pill" data-act="bookWeek" data-arg="${esc(b.id)}|${next}">수정</button></div>`;
   }).join('');
 }
 

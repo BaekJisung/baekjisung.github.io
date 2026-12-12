@@ -630,3 +630,6 @@ button.tt-b { cursor: pointer; }
 .pev-hint { word-break: keep-all; background: var(--blue-soft); color: var(--blue-dark); font-size: 15px; padding: 12px 14px; border-radius: 12px; gap: 10px; align-items: center; }
 .pev-hint b { font-weight: 800; }
 #pev-date, #pev-time { min-width: 0; width: 100%; box-sizing: border-box; }
+.edit-pill { flex: 0 0 auto; border: 1px solid var(--line, #E5E7EB); background: #fff; color: var(--blue-dark); font: inherit; font-size: 14px; font-weight: 700; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
+.edit-pill:active { background: var(--blue-soft); }
+.seg button { white-space: nowrap; letter-spacing: -0.3px; }
