@@ -123,7 +123,7 @@ function myRow(it) {
   // 왼쪽: 시간과 알림 / 가운데 2줄: 무엇·누구, 어디 / 오른쪽: 담당
   return `<button class="my-row ride ${it.mine ? 'mine' : ''} ${x.clash ? 'clash' : ''}" data-act="rideOpen" data-arg="${esc(x.key)}">
     <span class="my-left"><b class="my-time">${esc(x.at)}</b><span class="my-alarm">🔔 ${x.lead}분 전</span></span>
-    <span class="grow"><b class="ell">${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'} ${esc(x.kid.emoji || x.kid.name)}</b>
+    <span class="grow"><b class="ell">🚗 픽드랍 · ${esc(x.kid.emoji || '')}${esc(x.kid.name)}</b>
       <span class="ell">${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}${x.clash ? ' ⚠️' : ''}</span></span>
     <span class="my-who">${st}</span></button>`;
 }
