@@ -14,12 +14,21 @@ const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 6
 export function weekStartOf(date) { const d = parseYmd(date); return addDays(date, -((d.getDay() + 6) % 7)); }
 
 // 한 주 시간표
-export function timetableGrid(editable, big = false, startDate = null, nDays = 7) {
+// 매주 반복되는 일정만 (하루만 일정·이날만 바꾼 것·할 일·교재는 빼고)
+function weeklyItems(d) {
+  const wd = parseYmd(d).getDay();
+  return state.schedules.filter((s) => (s.days || []).includes(wd) && !s.until).map((s) => {
+    const leisure = s.type === 'leisure';
+    return { key: 'w_' + s.id + '_' + wd, kind: 'schedule', id: s.id, title: s.title, start: s.start, end: s.end || '', leisure, note: s.note || '',
+      skind: s.kind || (leisure ? 'leisure' : /학교/.test(s.title || '') ? 'school' : 'study'), status: 'todo' };
+  });
+}
+export function timetableGrid(editable, big = false, startDate = null, nDays = 7, opts = {}) {
   const ws = startDate || state.ui.weekStart || weekStartOf(ymd());
   const days = [...Array(nDays)].map((_, i) => addDays(ws, i));
   const N = days.length;
-  const today = ymd();
-  const per = days.map((d) => itemsFor(d));
+  const today = opts.weekly ? '' : ymd();
+  const per = days.map((d) => (opts.weekly ? weeklyItems(d) : itemsFor(d)));
   const timed = per.flat().filter((i) => i.start);
   let lo = 14 * 60, hi = 21 * 60 + 30;
   if (timed.length) {
@@ -29,7 +38,7 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
   }
   const H = big ? 40 : 32; // 30분 칸 높이: 네 글자 이름이 두 줄로 보이게
   const slots = Math.max(1, (hi - lo) / 30);
-  const skip = new Set(state.events.flatMap((e) => e.skipDates || []));
+  const skip = new Set(opts.weekly ? [] : state.events.flatMap((e) => e.skipDates || []));
   const anyRow = per.some((l) => l.some((i) => !i.start));
 
   // 하루씩 칸 배치(겹치면 옆으로 나란히)
@@ -95,7 +104,7 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
   return `<div class="tt ${big ? 'big' : ''} ${N < 7 ? 'few' : ''}" style="--h:${H}px">
     <div class="tt-grid" style="grid-template-columns:${big ? 64 : 38}px repeat(${N}, minmax(${big ? 92 : 40}px, 1fr))">
       <div class="tt-hd tt-corner">시간</div>
-      ${days.map((d) => { const wd = parseYmd(d).getDay(); return `<div class="tt-hd ${d === today ? 'today' : ''} ${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''}">${DAYS[wd]}<span>${parseYmd(d).getDate()}</span>${skip.has(d) ? '<em>쉼</em>' : ''}</div>`; }).join('')}
+      ${days.map((d) => { const wd = parseYmd(d).getDay(); return `<div class="tt-hd ${d === today ? 'today' : ''} ${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''}">${DAYS[wd]}${opts.weekly ? '' : `<span>${parseYmd(d).getDate()}</span>`}${skip.has(d) ? '<em>쉼</em>' : ''}</div>`; }).join('')}
       ${anyRow ? `<div class="tt-time any">시간<br>미정</div>${days.map((d, k) => `<div class="tt-any">${per[k].filter((i) => !i.start).map((i) => `<span class="tt-chip ${i.status !== 'todo' ? 'done' : ''}" style="background:${colorOf(i)}">${i.status !== 'todo' ? '✓ ' : ''}${esc(keyOf(i))}</span>`).join('')}</div>`).join('')}` : ''}
       <div class="tt-times" style="height:${slots * H}px">${[...Array(slots)].map((_, k) => `<div class="${k === 0 ? 'first' : ''}" style="height:${H}px" data-t="${(lo + k * 30) % 60 === 0 || big ? hm(lo + k * 30) : ''}"></div>`).join('')}</div>
       <div class="tt-days" style="height:${slots * H}px;grid-column:2 / span ${N}">
@@ -119,10 +128,13 @@ export function weekTimetable(editable) {
     </div>
     <div class="mini-seg big tt-mode">${[['3', '3일씩 크게'], ['7', '한 주 전체']].map(([k, l]) => `<button class="${(ui.ttMode || '3') === k ? 'on' : ''}" data-act="ttMode" data-arg="${k}">${l}</button>`).join('')}</div>
     <div class="card tt-card">${timetableGrid(editable, false, ws, n)}
-      <div class="row"><button class="btn soft grow" data-act="ttBig">⤢ 한 주 크게 보기</button><button class="btn soft grow" data-act="ttPdf" data-arg="${three ? weekStartOf(ws) : ws}">📄 PDF로 저장</button></div></div>
+      <div class="row"><button class="btn soft grow" data-act="ttBig">⤢ 한 주 크게 보기</button>${three ? '' : `<button class="btn soft grow" data-act="ttPdfAsk" data-arg="${ws}">📄 주간 시간표 다운받기</button>`}</div></div>
     ${ui.pdf ? `<div class="sheet-back" data-act="ttPdfClose"></div><div class="sheet" role="dialog" aria-label="PDF">
-      <div class="row between"><h2 style="font-size:18px">📄 주간 시간표 PDF</h2><button class="icon-btn" data-act="ttPdfClose" aria-label="닫기">✕</button></div>
-      ${ui.pdf.busy ? '<p class="grade-row"><span class="spin dark"></span> PDF를 만들고 있어요…</p>' : ui.pdf.err ? `<p class="lbl warn-text">${esc(ui.pdf.err)}</p>`
+      <div class="row between"><h2 style="font-size:18px">📄 주간 시간표 다운받기</h2><button class="icon-btn" data-act="ttPdfClose" aria-label="닫기">✕</button></div>
+      ${ui.pdf.ask ? `<p class="lbl">어떤 시간표를 받을까요?</p>
+        <button class="share-opt" data-act="ttPdf" data-arg="week|${esc(ui.pdf.ask)}"><b>📅 이번 주 시간표 (${fmtMD(ui.pdf.ask)} ~ ${fmtMD(addDays(ui.pdf.ask, 6))})</b><span>지금 보고 있는 주의 모든 일정이에요. 그 주에만 바꾼 일정, 하루만 일정, 교재·할 일까지 들어가요.</span></button>
+        <button class="share-opt" data-act="ttPdf" data-arg="weekly|${esc(ui.pdf.ask)}"><b>🔁 매주 반복 시간표</b><span>날짜 없이 월~일 매주 반복하는 일정만 담아요. 냉장고에 붙여 두기 좋아요.</span></button>`
+      : ui.pdf.busy ? '<p class="grade-row"><span class="spin dark"></span> PDF를 만들고 있어요…</p>' : ui.pdf.err ? `<p class="lbl warn-text">${esc(ui.pdf.err)}</p>`
         : `<p class="lbl">${esc(ui.pdf.name)}</p><button class="btn primary full big-btn" data-act="ttPdfShare">저장하거나 보내기</button><p class="lbl">'파일에 저장'을 고르면 폰에 PDF로 저장돼요. 카카오톡이나 메일로 바로 보낼 수도 있어요.</p>`}
     </div>` : ''}
     <p class="lbl center">칸을 누르면 크게 볼 수 있어요.${editable ? ' 거기서 그날만 바꿀 수도 있어요.' : ''}</p>
@@ -234,7 +246,8 @@ export function ttHandlers() {
   const ui = state.ui;
   return {
     ttBig: () => { ui.ttBig = true; rerender(); },
-    ttPdf: (el) => makeWeekPdf(el.dataset.arg),
+    ttPdfAsk: (el) => { ui.pdf = { ask: el.dataset.arg }; rerender(); },
+    ttPdf: (el) => { const [mode, ws] = el.dataset.arg.split('|'); makeWeekPdf(ws, mode === 'weekly'); },
     ttPdfClose: () => { ui.pdf = null; rerender(); },
     ttPdfShare: async () => {
       const f = ui.pdf && ui.pdf.file; if (!f) return;
@@ -274,14 +287,14 @@ const loadScript = (src) => new Promise((ok, no) => {
   if ([...document.scripts].some((x) => x.src === src)) return ok();
   const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el);
 });
-async function makeWeekPdf(ws) {
+async function makeWeekPdf(ws, weekly = false) {
   const ui = state.ui;
   ui.pdf = { busy: true }; rerender();
   try {
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
     await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
     const box = document.createElement('div'); box.className = 'pdf-box';
-    box.innerHTML = `<h1>${esc(childName())} 주간 시간표</h1><p class="pdf-sub">${fmtMD(ws)} ~ ${fmtMD(addDays(ws, 6))}</p>${timetableGrid(false, true, ws, 7)}<p class="pdf-foot">스케줄 버디</p>`;
+    box.innerHTML = `<h1>${esc(childName())} ${weekly ? '매주 시간표' : '주간 시간표'}</h1><p class="pdf-sub">${weekly ? '매주 반복하는 일정' : `${fmtMD(ws)} ~ ${fmtMD(addDays(ws, 6))}`}</p>${timetableGrid(false, true, ws, 7, { weekly })}<p class="pdf-foot">스케줄 버디</p>`;
     document.body.appendChild(box);
     await new Promise((r) => setTimeout(r, 50));
     const canvas = await window.html2canvas(box, { scale: 2, backgroundColor: '#ffffff' });
@@ -293,7 +306,7 @@ async function makeWeekPdf(ws) {
     const r = Math.min((pw - m * 2) / canvas.width, (ph - m * 2) / canvas.height);
     const w = canvas.width * r, h = canvas.height * r;
     pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (pw - w) / 2, m, w, h);
-    const name = `${childName()}_주간시간표_${ws}.pdf`;
+    const name = weekly ? `${childName()}_매주시간표.pdf` : `${childName()}_주간시간표_${ws}.pdf`;
     ui.pdf = { name, file: new File([pdf.output('blob')], name, { type: 'application/pdf' }) };
   } catch (e) {
     console.error(e);
