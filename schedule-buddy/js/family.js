@@ -144,7 +144,7 @@ export function myScheduleCard() {
   const group = (d, label) => { const xs = myItems(d); return `<p class="my-day">${label} · ${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}</p>${xs.length ? xs.map(myRow).join('') : '<p class="lbl my-empty">일정이 없어요</p>'}`; };
   return `<div class="card my-card">
     <div class="row between"><h2>📅 ${esc(myTitle())} 일정</h2>
-      <button class="mic-sq" data-act="${voiceSupported() ? 'pevMic' : 'pevNew'}" aria-label="일정 넣기 (말하거나 직접 적기)">${voiceSupported() ? icon.mic('#fff', 34) : '✏️'}</button></div>
+      <button class="mic-sq" data-act="${voiceSupported() ? 'pevMic' : 'pevNew'}" aria-label="일정 넣기 (말하거나 직접 적기)">${voiceSupported() ? icon.mic('#fff', 30) : '✏️'}<span class="mic-sq-tx">일정 추가</span></button></div>
     ${group(today, '오늘')}
     ${group(tmr, '내일')}
     <p class="lbl">픽업·드랍은 가족 모두의 일정이 보여요. 내가 맡은 건 파란색이에요.</p>

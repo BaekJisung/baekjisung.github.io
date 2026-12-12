@@ -623,6 +623,7 @@ button.tt-b { cursor: pointer; }
 .my-who .chip.blue { color: var(--blue-dark); }
 .my-who .chip.gray { color: #4B5563; }
 
-.mic-sq { width: 76px; height: 76px; flex: 0 0 76px; border: 0; border-radius: 20px; background: var(--blue); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 30px; box-shadow: 0 4px 12px rgba(37,99,235,.25); }
+.mic-sq { width: 76px; height: 76px; flex: 0 0 76px; border: 0; border-radius: 20px; background: var(--blue); display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; cursor: pointer; font-size: 30px; box-shadow: 0 4px 12px rgba(37,99,235,.25); }
 .mic-sq:active { transform: scale(.96); }
 .my-card > .row.between:first-child { align-items: center; }
+.mic-sq-tx { color: #fff; font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; }
