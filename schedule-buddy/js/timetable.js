@@ -73,25 +73,16 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
       return label(yOf(x.s), Math.max(H * 0.9, hOf(x.s, x.e) - 2), ((x.k + x.lane / x.n) / N) * 100, (1 / x.n / N) * 100, '', colorOf(i));
     }
     // 이어진 칸: 날마다 조각을 그리고, 이름은 가장 넓게 혼자 있는 구간에 한 번만 써요
-    // 계단 모양도 둥글게: 튀어나온 모서리는 둥글게, 안쪽으로 꺾인 모서리는 작은 곡선 조각으로 채워요
+    // 계단 모양: 날마다 원래 칸 모양(둥근 모서리)을 지키고, 맞닿는 부분만 이어 붙여요
     const R = 6;
-    const bot = (g) => yOf(g.s) + hOf(g.s, g.e) - 2;
     const pieces = segs.map((g, j) => {
       const first = j === 0, last = j === segs.length - 1;
       const pv = segs[j - 1], nx = segs[j + 1];
-      const tl = first || g.s < pv.s, tr = last || g.s < nx.s, bl = first || g.e > pv.e, br = last || g.e > nx.e;
+      // 날마다 원래 칸처럼 네 모서리를 둥글게 두고, 옆 날과 높이가 똑같이 맞닿는 모서리만 붙여요
+      const tl = first || g.s !== pv.s, tr = last || g.s !== nx.s, bl = first || g.e !== pv.e, br = last || g.e !== nx.e;
       const rad = `${tl ? R : 0}px ${tr ? R : 0}px ${br ? R : 0}px ${bl ? R : 0}px`;
       const left = ((g.k + g.lane / g.n) / N) * 100, width = (1 / g.n / N) * 100;
       return `<button class="tt-b tt-seg ${done ? 'done' : ''}" data-act="ttInfo" data-arg="${bi}" tabindex="-1" aria-hidden="true" style="top:${yOf(g.s)}px;height:${hOf(g.s, g.e) - 2}px;left:calc(${left}% + ${first ? 1 : -1}px);width:calc(${width}% + ${first || last ? 0 : 2}px);border-radius:${rad};background:${colorOf(i)}"></button>`;
-    }).join('') + segs.slice(0, -1).map((a, j) => {
-      const b2 = segs[j + 1]; const x = (b2.k / N) * 100; const col = colorOf(i);
-      const fil = (top, side, at) => `<span class="tt-fil ${done ? 'done' : ''}" aria-hidden="true" style="top:${top}px;left:calc(${x}% ${side === 'L' ? '- ' + R + 'px' : '+ 0px'});width:${R}px;height:${R}px;background:radial-gradient(circle at ${at}, transparent ${R - 0.5}px, ${col} ${R}px)"></span>`;
-      let out = '';
-      if (a.s < b2.s) out += fil(yOf(b2.s) - R, 'R', '100% 0');
-      else if (a.s > b2.s) out += fil(yOf(a.s) - R, 'L', '0 0');
-      if (a.e > b2.e) out += fil(bot(b2), 'R', '100% 100%');
-      else if (a.e < b2.e) out += fil(bot(a), 'L', '0 100%');
-      return out;
     }).join('');
     let run = [], best = [];
     segs.forEach((g) => { if (g.n === 1) { run.push(g); if (run.length > best.length) best = [...run]; } else run = []; });
