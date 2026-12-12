@@ -639,3 +639,5 @@ button.tt-b { cursor: pointer; }
 .range-note { margin: -4px 0 8px; }
 input[type=date].inp, input[type=time].inp { min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; -webkit-appearance: none; appearance: none; }
 .grid2 > * { min-width: 0; }
+.special-btn { margin-top: 10px; font-weight: 700; }
+.special-btn .lbl { font-weight: 500; margin-left: 4px; }

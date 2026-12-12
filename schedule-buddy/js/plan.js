@@ -29,6 +29,7 @@ export function calendarView(editable) {
   const selEvents = eventsOn(sel);
   const monthEvents = state.events.filter((e) => e.end >= `${ym}-01` && e.start <= `${ym}-31`).sort((a, b) => a.start.localeCompare(b.start));
   return `
+    ${editable ? '<button class="btn soft full special-btn" data-act="evNew">+ Special Day <span class="lbl">(여행·쉬는 날)</span></button>' : ''}
     <div class="row between week-nav">
       <button class="icon-btn" data-act="calPrev" aria-label="지난달">‹</button>
       <p class="big">${y}년 ${m}월</p>
@@ -50,7 +51,7 @@ export function calendarView(editable) {
       </div>
     </div>
     <div class="card">
-      <div class="row between"><h2>${fmtMD(sel)} ${DAYS[parseYmd(sel).getDay()]}요일</h2>${editable ? '<button class="btn soft small" data-act="evNew">+ 가족 일정</button>' : ''}</div>
+      <div class="row between"><h2>${fmtMD(sel)} ${DAYS[parseYmd(sel).getDay()]}요일</h2></div>
       ${selEvents.map((e) => `<div class="list-item"><span class="dot orange"></span><div class="grow"><p class="big">${esc(e.title)}</p><p class="lbl">${fmtMD(e.start)} ~ ${fmtMD(e.end)} · ${policyLabel(e)}</p></div>
         ${editable ? `<button class="btn ghost small" data-act="evDel" data-arg="${esc(e.id)}">지우기</button>` : ''}</div>`).join('')}
       ${selItems.map((i) => `<div class="list-item"><div class="time">${esc(i.start || '언제든')}</div><p class="grow" style="margin:0">${i.kind === 'book' ? '📘 ' : ''}${esc(i.title)}</p>${i.leisure ? '<span class="chip purple">놀이</span>' : ''}${editable && i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${sel}">변경</button>` : ''}${editable && i.kind === 'schedule' && i.status === 'todo' ? `<button class="btn ghost small" data-act="schedItem" data-arg="${esc(i.id)}|${sel}">변경</button>` : ''}</div>`).join('')}
