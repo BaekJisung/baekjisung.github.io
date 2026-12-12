@@ -13,7 +13,7 @@ import { wrongCard, wrongView, reviewSheet, reportView, reviewHandlers } from '.
 import { onboardCard, onboardHandlers } from './onboard.js';
 import { historyView, historyHandlers } from './history.js';
 import { peventSheet, peventHandlers, cutDate } from './pevents.js';
-import { myScheduleCard, myAllSheet, myHandlers, rideSheet } from './family.js';
+import { myScheduleCard, myAllSheet, myHandlers, rideSheet, roleAskCard } from './family.js';
 import { ringKid } from './util.js';
 import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from './member.js';
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
@@ -49,7 +49,7 @@ export function parentView(ctx) {
   const html = `
     ${showTabs ? `<div class="top kid-top" style="--k:${esc(kidDoc().color || '#2563EB')}"><div><p class="lbl">부모용 · ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
       <button class="kid-chip" data-act="goHome" aria-label="아이 고르는 첫 화면으로">${esc(kidDoc().emoji || '🙂')} <b>${esc(childName())}</b>의 공부 <span class="kid-chip-arrow">⌄</span>${otherKidAlert() ? '<span class="rdot"></span>' : ''}</button></div>
-      <button class="my-all-btn" data-act="myAllOpen">📅 나의 일정</button></div>` : ''}
+      <button class="my-all-btn" data-act="myAllOpen">📅 전체 일정</button></div>` : ''}
     <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
     ${bookSheet()}
     ${schedSheet()}
@@ -159,6 +159,7 @@ function todayTab() {
     ${onboardCard()}
     ${overlapCard()}
     ${kidPushCard()}
+    ${roleAskCard()}
     ${myScheduleCard()}
     ${freeParentLine()}
     <div class="row"><button class="btn soft grow" data-act="reportOpen">📊 이번 주 리포트</button><button class="btn soft grow" data-act="histOpen" data-arg="all">📖 공부 기록</button></div>

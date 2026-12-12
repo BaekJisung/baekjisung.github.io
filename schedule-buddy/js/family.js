@@ -61,6 +61,17 @@ function kidSummary(k) {
 // ---------- 이동(픽업·드랍) 일정 ----------
 export const parentsList = () => state.members.filter((m) => m.role === 'parent');
 export const parentName = (uid) => { const m = state.members.find((x) => x.id === uid); return m ? (m.nick || m.name || '부모') : '부모'; };
+// 화면에 보일 이름: 나는 '나', 다른 보호자는 호칭(엄마·아빠…)
+export const whoName = (uid) => (state.user && uid === state.user.uid ? '나' : parentName(uid));
+export const ROLES = ['엄마', '아빠', '할머니', '할아버지'];
+// 호칭을 아직 안 정한 보호자에게 한 번 묻는 칸
+export function roleAskCard() {
+  const me = state.members.find((m) => m.id === state.user.uid);
+  if (!me || me.role !== 'parent' || me.nick) return '';
+  return `<div class="card role-ask"><h2>👋 나는 누구인가요?</h2><p class="lbl">고르면 다른 보호자 화면과 알림에 이렇게 보여요. 내 화면에는 '나'로 보여요.</p>
+    <div class="chips role-chips">${ROLES.map((r) => `<button class="chip" data-act="roleSet" data-arg="${r}">${r}</button>`).join('')}</div>
+    <div class="row"><input id="role-etc" class="inp grow" maxlength="10" placeholder="직접 적기 (예: 이모)"><button class="btn soft small" data-act="roleSet" data-arg="">저장</button></div></div>`;
+}
 export const rideKey = (d, kid, sid, type) => `${d}_${kid}_${sid}_${type}`;
 export function ridesOn(d) {
   const out = [];
@@ -99,29 +110,30 @@ function myRow(it) {
     const e = it.e;
     return `<button class="my-row ${it.mine ? 'mine' : ''}" data-act="pevEdit" data-arg="${esc(e.id)}">
       <span class="my-time">${esc(e.time || '종일')}</span>
-      <span class="grow"><b>${esc(e.title)}</b><span class="lbl">🔔 ${leadTx(e.lead ?? 30)}${e.shared ? (it.mine ? ' · 가족 공유' : ' · ' + esc(parentName(e.uid)) + ' 일정') : ''}</span></span></button>`;
+      <span class="grow"><b class="ell">${esc(e.title)}</b><span class="lbl">🔔 ${leadTx(e.lead ?? 30)}${e.shared ? (it.mine ? ' · 가족 공유' : ' · ' + esc(whoName(e.uid)) + ' 일정') : ''}</span></span></button>`;
   }
   const x = it.x;
-  const st = x.status === 'me' ? `<span class="chip green">${esc(parentName(x.who))} ✓</span>`
-    : x.status === 'asked' ? `<span class="chip orange">${esc(parentName(x.who))}에게 부탁함</span>`
+  const st = x.status === 'me' ? `<span class="chip green">${esc(whoName(x.who))} ✓</span>`
+    : x.status === 'asked' ? `<span class="chip orange">${esc(whoName(x.who))}에게 부탁함</span>`
     : x.status === 'declined' ? '<span class="chip orange">다시 정해야 해요</span>'
-    : `<span class="chip ${it.mine ? 'blue' : 'gray'}">${x.who ? esc(parentName(x.who)) : '부모님 모두'}</span>`;
+    : `<span class="chip ${it.mine ? 'blue' : 'gray'}">${x.who ? esc(whoName(x.who)) : '부모님 모두'}</span>`;
+  // 1줄: 무엇·누구 / 2줄: 어디 / 3줄: 담당·알림
   return `<button class="my-row ride ${it.mine ? 'mine' : ''} ${x.clash ? 'clash' : ''}" data-act="rideOpen" data-arg="${esc(x.key)}">
     <span class="my-time">${esc(x.at)}</span>
-    <span class="grow"><b>${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'}</b> ${esc(x.kid.emoji || '')} ${esc(x.kid.name)} ${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}
-      <span class="lbl">${it.mine ? '<b class="my-tag">내 차례</b> · ' : ''}${x.lead}분 전 알림${x.clash ? ' · ⚠️ 같은 사람이 비슷한 시간에 두 곳' : ''}</span></span>
-    ${st}</button>`;
+    <span class="grow"><b class="ell">${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'} · ${esc(x.kid.emoji || '')}${esc(x.kid.name)}</b>
+      <span class="ell">${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}</span>
+      <span class="lbl ell">${st} ${x.lead}분 전 알림${x.clash ? ' · ⚠️ 시간 겹침' : ''}</span></span></button>`;
 }
 export function myScheduleCard() {
   const today = ymd(), tmr = addDays(today, 1);
   const group = (d, label) => { const xs = myItems(d); return `<p class="my-day">${label} · ${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}</p>${xs.length ? xs.map(myRow).join('') : '<p class="lbl my-empty">일정이 없어요</p>'}`; };
   return `<div class="card my-card">
-    <div class="row between"><h2>📅 내 일정</h2>
+    <div class="row between"><h2>📅 나의 일정</h2>
       ${voiceSupported() ? `<button class="btn primary small" data-act="pevMic">${icon.mic()} 말로 넣기</button>` : ''}</div>
     ${group(today, '오늘')}
     ${group(tmr, '내일')}
     <div class="row between my-foot"><button class="link-btn" data-act="pevNew">직접 적어서 넣기</button><button class="link-btn" data-act="myAllOpen">전체 보기 ›</button></div>
-    <p class="lbl">픽업·드랍은 가족 모두의 일정이 보여요. 내가 맡은 건 파란색이에요. 누르면 내가 갈지, 다른 보호자에게 부탁할지 정할 수 있어요.</p>
+    <p class="lbl">픽업·드랍은 가족 모두의 일정이 보여요. 내가 맡은 건 파란색이에요.</p>
   </div>`;
 }
 // 나의 일정 전체 (앞으로 30일)
@@ -131,7 +143,7 @@ export function myAllSheet() {
   const body = days.map((d) => { const xs = myItems(d); return xs.length ? `<p class="my-day">${d === ymd() ? '오늘 · ' : d === addDays(ymd(), 1) ? '내일 · ' : ''}${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}</p>${xs.map(myRow).join('')}` : ''; }).join('');
   return `<div class="sheet-back" data-act="myAllClose"></div>
     <div class="sheet tall" role="dialog" aria-label="나의 일정">
-      <div class="row between"><h2 style="font-size:18px">📅 나의 일정</h2><button class="icon-btn" data-act="myAllClose" aria-label="닫기">✕</button></div>
+      <div class="row between"><h2 style="font-size:18px">📅 전체 일정</h2><button class="icon-btn" data-act="myAllClose" aria-label="닫기">✕</button></div>
       <p class="lbl">앞으로 30일 동안의 내 일정과 가족 픽업·드랍이에요.</p>
       ${body || '<p class="lbl">앞으로 30일 동안 일정이 없어요.</p>'}
       <button class="btn soft full" data-act="pevNew">+ 내 일정 넣기</button>
@@ -140,7 +152,7 @@ export function myAllSheet() {
 // 아이 화면(부모)에서도 쓰는 동작
 export function myHandlers() {
   const h = familyHandlers(); const out = {};
-  Object.keys(h).filter((k) => /^ride|^myAll/.test(k)).forEach((k) => { out[k] = h[k]; });
+  Object.keys(h).filter((k) => /^ride|^myAll|^roleSet$/.test(k)).forEach((k) => { out[k] = h[k]; });
   return out;
 }
 export { rideSheet };
@@ -150,7 +162,7 @@ export function familyHome() {
   const now = new Date();
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p><h1>우리 가족</h1></div>
-      <div class="row top-btns"><button class="my-all-btn" data-act="myAllOpen">📅 나의 일정</button><button class="icon-btn" data-act="famSettings" aria-label="가족 설정">⚙️</button></div></div>
+      <div class="row top-btns"><button class="my-all-btn" data-act="myAllOpen">📅 전체 일정</button><button class="icon-btn" data-act="famSettings" aria-label="가족 설정">⚙️</button></div></div>
     <div class="content">
       ${state.kids.length ? `<div class="kid-grid">${state.kids.map((k) => { const s = kidSummary(k); return `
         <button class="kid-card" data-act="pickKid" data-arg="${esc(k.id)}" style="--k:${esc(k.color || '#2563EB')}">
@@ -161,6 +173,7 @@ export function familyHome() {
         </button>`; }).join('')}</div>` : '<div class="card"><h2>아이를 추가해 주세요</h2><p class="lbl">아이마다 일정·교재·보상을 따로 관리해요.</p></div>'}
       <button class="btn soft full" data-act="kidAddOpen">+ 아이 추가</button>
       ${state.kids.length ? '<button class="btn ghost full ring-btn" data-act="ringKid">🔔 아이 폰 소리 울리기 <span class="lbl">(무음이어도 울려요 · 나의 찾기)</span></button>' : ''}
+      ${roleAskCard()}
       ${myScheduleCard()}
     </div>
     ${kidAddSheet()}
@@ -202,9 +215,9 @@ function rideSheet() {
         <p class="lbl">${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}요일</p>
         <p class="ride-big">${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'} · ${esc(x.at)}</p>
         <p>${esc(kid.emoji || '')} ${esc(kid.name)} ${x.type === 'drop' ? '→' : '←'} <b>${esc(x.s.title)}</b></p>
-        ${askedMe ? `<p class="ride-ask">🙏 ${esc(parentName(x.doc.askedBy))}님이 부탁했어요</p>` : ''}
-        ${x.status === 'me' ? `<p class="ride-ask">✓ ${esc(parentName(x.doc.by))}님이 가기로 했어요</p>` : ''}
-        ${x.status === 'declined' ? `<p class="ride-ask">${esc(parentName(x.doc.declinedBy))}님이 못 간대요</p>` : ''}
+        ${askedMe ? `<p class="ride-ask">🙏 ${esc(whoName(x.doc.askedBy))}가 부탁했어요</p>` : ''}
+        ${x.status === 'me' ? `<p class="ride-ask">✓ ${x.doc.by === state.user.uid ? '내가 가기로 했어요' : esc(whoName(x.doc.by)) + '가 가기로 했어요'}</p>` : ''}
+        ${x.status === 'declined' ? `<p class="ride-ask">${x.doc.declinedBy === state.user.uid ? '내가 못 간다고 했어요' : esc(whoName(x.doc.declinedBy)) + '가 못 간대요'}</p>` : ''}
       </div>
       <button class="btn primary full big-btn" data-act="rideMe">내가 갈게</button>
       ${askedMe ? '<button class="btn soft full" data-act="rideNo">못 가요</button>' : ''}
@@ -245,7 +258,7 @@ function famSettingsSheet() {
         ${NOTI_CATS.map(([k, l, d]) => { const on = !(me.mute || {})[k]; return `<div class="row between noti-row"><span>${l}${d ? `<br><span class="lbl">${d}</span>` : ''}</span><button class="toggle ${on ? 'on' : ''}" data-act="muteSet" data-arg="${k}" aria-pressed="${on}">${on ? '켜짐' : '꺼짐'}</button></div>`; }).join('')}
         <p class="lbl">나한테만 적용돼요. 다른 보호자는 각자 정해요. 바꾸면 5분 안에 반영돼요.</p></div>
       <div class="field"><label>픽업·드랍 기본 담당자</label>
-        <div class="mini-seg big">${ps.map((m) => `<button class="${state.family.driver === m.id ? 'on' : ''}" data-act="driverSet" data-arg="${esc(m.id)}">${esc(m.nick || m.name || '보호자')}</button>`).join('')}<button class="${!state.family.driver ? 'on' : ''}" data-act="driverSet" data-arg="">모두</button></div>
+        <div class="mini-seg big">${ps.map((m) => `<button class="${state.family.driver === m.id ? 'on' : ''}" data-act="driverSet" data-arg="${esc(m.id)}">${esc(m.id === state.user.uid ? '나' : (m.nick || m.name || '보호자'))}</button>`).join('')}<button class="${!state.family.driver ? 'on' : ''}" data-act="driverSet" data-arg="">모두</button></div>
         <p class="lbl">알림은 기본 담당자에게 먼저 가요. 받은 사람이 다른 보호자에게 부탁할 수 있어요.</p></div>
       <div class="field"><label>보호자 (${ps.length}명)</label>
         ${ps.map((m) => `<p class="lbl">• ${esc(m.nick || m.name || '보호자')}${m.id === state.user.uid ? ' (나)' : ''}</p>`).join('')}
@@ -313,6 +326,11 @@ export function familyHandlers() {
     },
     rideDay: (el) => { ui.rideDay = el.dataset.arg; rerender(); },
     myAllOpen: () => { ui.myAll = true; rerender(); },
+    roleSet: async (el) => {
+      const v = el.dataset.arg || (document.getElementById('role-etc') || {}).value?.trim();
+      if (!v) { toast('호칭을 골라 주세요'); return; }
+      try { await setDoc(doc(db, 'families', fid(), 'members', state.user.uid), { nick: v }, { merge: true }); toast(`${v}(으)로 정했어요`); } catch (e) { toast('저장하지 못했어요'); }
+    },
     ringKid: () => ringKid(),
     myAllClose: () => { ui.myAll = false; rerender(); },
     rideOpen: (el) => { ui.ride = el.dataset.arg; rerender(); },

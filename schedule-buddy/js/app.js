@@ -4,7 +4,7 @@ import {
   doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot, serverTimestamp, Timestamp
 } from './firebase.js';
 import { state, setRenderer, rerender, clearSubs, subscribeFamily, selectKid, addKid, cleanupOldChecks } from './store.js';
-import { familyHome, watchSummaries, stopSummaries, EMOJIS, KID_COLORS } from './family.js';
+import { familyHome, watchSummaries, stopSummaries, EMOJIS, KID_COLORS, ROLES } from './family.js';
 import { splashView, splashSeen, markSplash } from './splash.js';
 import { watchPevents, stopPevents } from './pevents.js';
 import { esc, toast, deviceName, isIOS, isStandalone, icon } from './util.js';
@@ -109,11 +109,18 @@ async function parentSignIn() {
 }
 
 let setupEmoji = EMOJIS[0];
+let setupRole = '';
 function viewParentSetup() {
   const name = state.user.displayName ? esc(state.user.displayName) + '님, ' : '';
   show(`
     <div class="top"><div><p class="lbl">처음 설정</p><h1>${name}반가워요</h1></div></div>
     <div class="content">
+      <div class="card">
+        <h2>나는 누구인가요?</h2>
+        <p class="lbl">다른 보호자 화면과 알림에 이렇게 보여요. 내 화면에는 '나'로 보여요.</p>
+        <div class="chips role-chips">${ROLES.map((r) => `<button class="chip ${setupRole === r ? 'on' : ''}" data-act="srole" data-arg="${r}">${r}</button>`).join('')}</div>
+        <input id="srole-etc" class="inp" maxlength="10" placeholder="직접 적기 (예: 이모)" value="${ROLES.includes(setupRole) ? '' : esc(setupRole)}">
+      </div>
       <div class="card">
         <h2>첫 아이를 알려주세요</h2>
         <div class="field"><label for="cname">아이 이름 (앱에서 부를 이름)</label>
@@ -132,13 +139,16 @@ function viewParentSetup() {
       <button class="link-btn" data-act="logout">다른 계정으로 로그인</button>
     </div>`, {
     create: createFamily, logout: () => signOut(auth), pjoin: joinAsParent,
-    semoji: (el) => { const v = $app.querySelector('#cname').value; setupEmoji = el.dataset.arg; viewParentSetup(); $app.querySelector('#cname').value = v; }
+    semoji: (el) => { const v = $app.querySelector('#cname').value; setupEmoji = el.dataset.arg; viewParentSetup(); $app.querySelector('#cname').value = v; },
+    srole: (el) => { const v = $app.querySelector('#cname').value, c = $app.querySelector('#pcode').value; setupRole = el.dataset.arg; viewParentSetup(); $app.querySelector('#cname').value = v; $app.querySelector('#pcode').value = c; }
   });
 }
 
+const myRole = () => ($app.querySelector('#srole-etc')?.value.trim()) || setupRole;
 async function createFamily() {
   const name = $app.querySelector('#cname').value.trim();
   const err = $app.querySelector('#err');
+  if (!myRole()) { err.textContent = '엄마인지 아빠인지 먼저 골라 주세요.'; err.hidden = false; return; }
   if (!name) { err.textContent = '아이 이름을 적어주세요.'; err.hidden = false; return; }
   const btn = $app.querySelector('[data-act=create]'); btn.disabled = true;
   try {
@@ -146,7 +156,7 @@ async function createFamily() {
     const fref = doc(collection(db, 'families'));
     await setDoc(fref, { ownerUid: uid, driver: uid, createdAt: serverTimestamp() });
     await setDoc(doc(db, 'families', fref.id, 'members', uid), {
-      role: 'parent', name: state.user.displayName || '부모', device: deviceName(), joinedAt: serverTimestamp()
+      role: 'parent', nick: myRole(), name: state.user.displayName || '부모', device: deviceName(), joinedAt: serverTimestamp()
     });
     await setDoc(doc(db, 'users', uid), { familyId: fref.id, role: 'parent', updatedAt: serverTimestamp() });
     state.profile = { familyId: fref.id, role: 'parent' };
@@ -163,6 +173,7 @@ async function joinAsParent() {
   const code = ($app.querySelector('#pcode').value || '').trim();
   const err = $app.querySelector('#perr');
   const fail = (m) => { err.textContent = m; err.hidden = false; };
+  if (!myRole()) return fail('위에서 엄마인지 아빠인지 먼저 골라 주세요.');
   if (!/^\d{6}$/.test(code)) return fail('숫자 6자리를 넣어주세요.');
   try {
     const inv = await getDoc(doc(db, 'invites', code));
@@ -172,7 +183,7 @@ async function joinAsParent() {
     if (d.usedBy) return fail('이미 쓴 숫자예요.');
     if (d.expiresAt.toMillis() < Date.now()) return fail('시간이 지난 숫자예요.');
     const uid = state.user.uid;
-    await setDoc(doc(db, 'families', d.familyId, 'members', uid), { role: 'parent', code, name: state.user.displayName || '보호자', device: deviceName(), joinedAt: serverTimestamp() });
+    await setDoc(doc(db, 'families', d.familyId, 'members', uid), { role: 'parent', code, nick: myRole(), name: state.user.displayName || '보호자', device: deviceName(), joinedAt: serverTimestamp() });
     await updateDoc(doc(db, 'invites', code), { usedBy: uid, usedAt: serverTimestamp() });
     await setDoc(doc(db, 'users', uid), { familyId: d.familyId, role: 'parent', updatedAt: serverTimestamp() });
     await loadProfile();

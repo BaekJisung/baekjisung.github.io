@@ -601,3 +601,14 @@ button.tt-b { cursor: pointer; }
 .pdf-box .pdf-sub { font-size: 16px; color: #4B5563; margin: 4px 0 14px; }
 .pdf-box .pdf-foot { font-size: 12px; color: #9CA3AF; text-align: right; margin-top: 8px; }
 .pdf-box .tt { overflow: visible; }
+/* 나의 일정 줄을 3줄 안에 */
+.my-row .ell { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.my-row .lbl .chip { font-size: 11px; padding: 2px 8px; margin-right: 4px; }
+.my-row { padding: 9px 12px; }
+.role-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.role-chips .chip { border: 1px solid var(--line, #E5E7EB); background: #fff; border-radius: 999px; padding: 9px 16px; font: inherit; font-size: 15px; cursor: pointer; }
+.role-chips .chip.on { background: var(--blue-soft); color: var(--blue-dark); border-color: transparent; font-weight: 700; }
+.role-ask .row { margin-top: 4px; }
+.my-row .lbl .chip { background: #fff; border-radius: 999px; font-weight: 700; }
+.my-row .lbl .chip.orange { background: #FFF1E0; color: #B45309; }
+.my-row .lbl .chip.green { background: #E7F6EC; color: #166534; }
