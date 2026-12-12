@@ -627,3 +627,6 @@ button.tt-b { cursor: pointer; }
 .mic-sq:active { transform: scale(.96); }
 .my-card > .row.between:first-child { align-items: center; }
 .mic-sq-tx { color: #fff; font-size: 12px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.pev-hint { word-break: keep-all; background: var(--blue-soft); color: var(--blue-dark); font-size: 15px; padding: 12px 14px; border-radius: 12px; gap: 10px; align-items: center; }
+.pev-hint b { font-weight: 800; }
+#pev-date, #pev-time { min-width: 0; width: 100%; box-sizing: border-box; }
