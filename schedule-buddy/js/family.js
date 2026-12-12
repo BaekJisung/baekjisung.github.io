@@ -63,6 +63,8 @@ export const parentsList = () => state.members.filter((m) => m.role === 'parent'
 export const parentName = (uid) => { const m = state.members.find((x) => x.id === uid); return m ? (m.nick || m.name || '부모') : '부모'; };
 // 화면에 보일 이름: 나는 '나', 다른 보호자는 호칭(엄마·아빠…)
 export const whoName = (uid) => (state.user && uid === state.user.uid ? '나' : parentName(uid));
+// 좁은 칸용: 역할(엄마·아빠)이 없으면 이름 첫 단어만 (예: eunji lee → eunji)
+const shortWho = (uid) => { const n = whoName(uid); return n.length > 5 ? n.split(/\s+/)[0].slice(0, 6) : n; };
 export const ROLES = ['엄마', '아빠', '할머니', '할아버지'];
 // 호칭을 아직 안 정한 보호자에게 한 번 묻는 칸
 export function roleAskCard() {
@@ -111,17 +113,17 @@ function myRow(it) {
     return `<button class="my-row ${it.mine ? 'mine' : ''}" data-act="pevEdit" data-arg="${esc(e.id)}">
       <span class="my-left"><b class="my-time">${esc(e.time || '종일')}</b><span class="my-alarm">🔔 ${leadTx(e.lead ?? 30)}</span></span>
       <span class="grow"><b class="ell">${esc(e.title)}</b>${e.shared ? `<span class="lbl ell">${it.mine ? '가족과 같이 봐요' : '가족 공유 일정'}</span>` : ''}</span>
-      <span class="my-who"><span class="chip ${it.mine ? 'blue' : 'gray'}">${esc(whoName(e.uid))}</span></span></button>`;
+      <span class="my-who"><span class="chip ${it.mine ? 'blue' : 'gray'}">${esc(shortWho(e.uid))}</span></span></button>`;
   }
   const x = it.x;
-  const st = x.status === 'me' ? `<span class="chip green">${esc(whoName(x.who))} ✓</span>`
-    : x.status === 'asked' ? `<span class="chip orange">${esc(whoName(x.who))}에게 부탁함</span>`
+  const st = x.status === 'me' ? `<span class="chip green">${esc(shortWho(x.who))} ✓</span>`
+    : x.status === 'asked' ? `<span class="chip orange">${esc(shortWho(x.who))}에게<br>부탁함</span>`
     : x.status === 'declined' ? '<span class="chip orange">다시 정해야 해요</span>'
-    : `<span class="chip ${it.mine ? 'blue' : 'gray'}">${x.who ? esc(whoName(x.who)) : '부모님 모두'}</span>`;
+    : `<span class="chip ${it.mine ? 'blue' : 'gray'}">${x.who ? esc(shortWho(x.who)) : '부모님<br>모두'}</span>`;
   // 왼쪽: 시간과 알림 / 가운데 2줄: 무엇·누구, 어디 / 오른쪽: 담당
   return `<button class="my-row ride ${it.mine ? 'mine' : ''} ${x.clash ? 'clash' : ''}" data-act="rideOpen" data-arg="${esc(x.key)}">
     <span class="my-left"><b class="my-time">${esc(x.at)}</b><span class="my-alarm">🔔 ${x.lead}분 전</span></span>
-    <span class="grow"><b class="ell">${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'} · ${esc(x.kid.emoji || '')}${esc(x.kid.name)}</b>
+    <span class="grow"><b class="ell">${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'} ${esc(x.kid.emoji || x.kid.name)}</b>
       <span class="ell">${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}${x.clash ? ' ⚠️' : ''}</span></span>
     <span class="my-who">${st}</span></button>`;
 }
