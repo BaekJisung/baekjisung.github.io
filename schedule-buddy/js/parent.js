@@ -48,7 +48,7 @@ export function parentView(ctx) {
   const now = new Date();
   const html = `
     ${showTabs ? `<div class="top kid-top" style="--k:${esc(kidDoc().color || '#2563EB')}"><div><p class="lbl">부모용 · ${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
-      <button class="kid-chip" data-act="goHome" aria-label="아이 고르는 첫 화면으로">${esc(kidDoc().emoji || '🙂')} <b>${esc(childName())}</b>의 공부 <span class="kid-chip-arrow">⌄</span>${otherKidAlert() ? '<span class="rdot"></span>' : ''}</button></div>
+      <button class="kid-chip" data-act="goHome" aria-label="아이 고르는 첫 화면으로">${esc(kidDoc().emoji || '🙂')} <b>${esc(childName())}</b>의 스케줄 <span class="kid-chip-arrow">⌄</span>${otherKidAlert() ? '<span class="rdot"></span>' : ''}</button></div>
       <button class="my-all-btn" data-act="myAllOpen">📅 ${esc(myTitle())} 전체 일정</button></div>` : ''}
     <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
     ${bookSheet()}
