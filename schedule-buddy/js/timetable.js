@@ -1,7 +1,7 @@
 // 주간 계획표(시간표 모양)와 교재 일일 스케줄표
-import { state, itemsFor, rerender } from './store.js';
+import { state, itemsFor, rerender, childName } from './store.js';
 import { hasPlan, sessionsOf, assignments, joinS, DEFAULT_WEEK } from './bookplan.js';
-import { esc, DAYS, ymd, addDays, parseYmd, fmtMD, toMin } from './util.js';
+import { esc, DAYS, ymd, addDays, parseYmd, fmtMD, toMin, toast } from './util.js';
 
 const PAL = ['#FCE4D6', '#E2D3F2', '#DDEBF7', '#FFF2CC', '#E2EFDA', '#F8CBAD', '#D9E1F2', '#FBE5D6', '#EADCF8', '#DEEAF6'];
 const LEISURE = '#A9D08E';
@@ -73,10 +73,25 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
       return label(yOf(x.s), Math.max(H * 0.9, hOf(x.s, x.e) - 2), ((x.k + x.lane / x.n) / N) * 100, (1 / x.n / N) * 100, '', colorOf(i));
     }
     // 이어진 칸: 날마다 조각을 그리고, 이름은 가장 넓게 혼자 있는 구간에 한 번만 써요
+    // 계단 모양도 둥글게: 튀어나온 모서리는 둥글게, 안쪽으로 꺾인 모서리는 작은 곡선 조각으로 채워요
+    const R = 6;
+    const bot = (g) => yOf(g.s) + hOf(g.s, g.e) - 2;
     const pieces = segs.map((g, j) => {
       const first = j === 0, last = j === segs.length - 1;
+      const pv = segs[j - 1], nx = segs[j + 1];
+      const tl = first || g.s < pv.s, tr = last || g.s < nx.s, bl = first || g.e > pv.e, br = last || g.e > nx.e;
+      const rad = `${tl ? R : 0}px ${tr ? R : 0}px ${br ? R : 0}px ${bl ? R : 0}px`;
       const left = ((g.k + g.lane / g.n) / N) * 100, width = (1 / g.n / N) * 100;
-      return `<button class="tt-b tt-seg ${first ? 'f' : ''} ${last ? 'l' : ''} ${done ? 'done' : ''}" data-act="ttInfo" data-arg="${bi}" tabindex="-1" aria-hidden="true" style="top:${yOf(g.s)}px;height:${hOf(g.s, g.e) - 2}px;left:calc(${left}% + ${first ? 1 : -1}px);width:calc(${width}% + ${first || last ? 0 : 2}px);background:${colorOf(i)}"></button>`;
+      return `<button class="tt-b tt-seg ${done ? 'done' : ''}" data-act="ttInfo" data-arg="${bi}" tabindex="-1" aria-hidden="true" style="top:${yOf(g.s)}px;height:${hOf(g.s, g.e) - 2}px;left:calc(${left}% + ${first ? 1 : -1}px);width:calc(${width}% + ${first || last ? 0 : 2}px);border-radius:${rad};background:${colorOf(i)}"></button>`;
+    }).join('') + segs.slice(0, -1).map((a, j) => {
+      const b2 = segs[j + 1]; const x = (b2.k / N) * 100; const col = colorOf(i);
+      const fil = (top, side, at) => `<span class="tt-fil ${done ? 'done' : ''}" aria-hidden="true" style="top:${top}px;left:calc(${x}% ${side === 'L' ? '- ' + R + 'px' : '+ 0px'});width:${R}px;height:${R}px;background:radial-gradient(circle at ${at}, transparent ${R - 0.5}px, ${col} ${R}px)"></span>`;
+      let out = '';
+      if (a.s < b2.s) out += fil(yOf(b2.s) - R, 'R', '100% 0');
+      else if (a.s > b2.s) out += fil(yOf(a.s) - R, 'L', '0 0');
+      if (a.e > b2.e) out += fil(bot(b2), 'R', '100% 100%');
+      else if (a.e < b2.e) out += fil(bot(a), 'L', '0 100%');
+      return out;
     }).join('');
     let run = [], best = [];
     segs.forEach((g) => { if (g.n === 1) { run.push(g); if (run.length > best.length) best = [...run]; } else run = []; });
@@ -113,7 +128,12 @@ export function weekTimetable(editable) {
     </div>
     <div class="mini-seg big tt-mode">${[['3', '3일씩 크게'], ['7', '한 주 전체']].map(([k, l]) => `<button class="${(ui.ttMode || '3') === k ? 'on' : ''}" data-act="ttMode" data-arg="${k}">${l}</button>`).join('')}</div>
     <div class="card tt-card">${timetableGrid(editable, false, ws, n)}
-      <button class="btn soft full" data-act="ttBig">⤢ 한 주 크게 보기</button></div>
+      <div class="row"><button class="btn soft grow" data-act="ttBig">⤢ 한 주 크게 보기</button><button class="btn soft grow" data-act="ttPdf" data-arg="${three ? weekStartOf(ws) : ws}">📄 PDF로 저장</button></div></div>
+    ${ui.pdf ? `<div class="sheet-back" data-act="ttPdfClose"></div><div class="sheet" role="dialog" aria-label="PDF">
+      <div class="row between"><h2 style="font-size:18px">📄 주간 시간표 PDF</h2><button class="icon-btn" data-act="ttPdfClose" aria-label="닫기">✕</button></div>
+      ${ui.pdf.busy ? '<p class="grade-row"><span class="spin dark"></span> PDF를 만들고 있어요…</p>' : ui.pdf.err ? `<p class="lbl warn-text">${esc(ui.pdf.err)}</p>`
+        : `<p class="lbl">${esc(ui.pdf.name)}</p><button class="btn primary full big-btn" data-act="ttPdfShare">저장하거나 보내기</button><p class="lbl">'파일에 저장'을 고르면 폰에 PDF로 저장돼요. 카카오톡이나 메일로 바로 보낼 수도 있어요.</p>`}
+    </div>` : ''}
     <p class="lbl center">칸을 누르면 크게 볼 수 있어요.${editable ? ' 거기서 그날만 바꿀 수도 있어요.' : ''}</p>
     ${ttInfoSheet(editable)}
     ${ui.ttBig ? `<div class="ovl" role="dialog" aria-label="주간 계획표">
@@ -223,6 +243,15 @@ export function ttHandlers() {
   const ui = state.ui;
   return {
     ttBig: () => { ui.ttBig = true; rerender(); },
+    ttPdf: (el) => makeWeekPdf(el.dataset.arg),
+    ttPdfClose: () => { ui.pdf = null; rerender(); },
+    ttPdfShare: async () => {
+      const f = ui.pdf && ui.pdf.file; if (!f) return;
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: f.name });
+        else { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); }
+      } catch (e) { if (e && e.name !== 'AbortError') toast('저장하지 못했어요'); }
+    },
     ttMode: (el) => { ui.ttMode = el.dataset.arg; rerender(); },
     tt3Prev: () => { ui.ttStart = addDays(ui.ttStart || ymd(), -3); rerender(); },
     tt3Next: () => { ui.ttStart = addDays(ui.ttStart || ymd(), 3); rerender(); },
@@ -247,4 +276,37 @@ export function ttHandlers() {
     bookTableOpen: (el) => { ui.bookTable = el.dataset.arg; rerender(); },
     btClose: () => { ui.bookTable = null; rerender(); }
   };
+}
+
+// 주간 시간표를 PDF로: 화면 밖에 크게 그려서 사진으로 찍은 다음 PDF 한 장에 담아요
+const loadScript = (src) => new Promise((ok, no) => {
+  if ([...document.scripts].some((x) => x.src === src)) return ok();
+  const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el);
+});
+async function makeWeekPdf(ws) {
+  const ui = state.ui;
+  ui.pdf = { busy: true }; rerender();
+  try {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const box = document.createElement('div'); box.className = 'pdf-box';
+    box.innerHTML = `<h1>${esc(childName())} 주간 시간표</h1><p class="pdf-sub">${fmtMD(ws)} ~ ${fmtMD(addDays(ws, 6))}</p>${timetableGrid(false, true, ws, 7)}<p class="pdf-foot">스케줄 버디</p>`;
+    document.body.appendChild(box);
+    await new Promise((r) => setTimeout(r, 50));
+    const canvas = await window.html2canvas(box, { scale: 2, backgroundColor: '#ffffff' });
+    box.remove();
+    const { jsPDF } = window.jspdf;
+    const land = canvas.width > canvas.height; // 가로로 넓으면 A4 가로로
+    const pdf = new jsPDF({ orientation: land ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+    const pw = land ? 297 : 210, ph = land ? 210 : 297, m = 8;
+    const r = Math.min((pw - m * 2) / canvas.width, (ph - m * 2) / canvas.height);
+    const w = canvas.width * r, h = canvas.height * r;
+    pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', (pw - w) / 2, m, w, h);
+    const name = `${childName()}_주간시간표_${ws}.pdf`;
+    ui.pdf = { name, file: new File([pdf.output('blob')], name, { type: 'application/pdf' }) };
+  } catch (e) {
+    console.error(e);
+    ui.pdf = { err: 'PDF를 만들지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.' };
+  }
+  rerender(); // 화면 밖에 그린 시간표 정보를 지금 화면 것으로 되돌려요
 }
