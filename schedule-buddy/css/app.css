@@ -612,3 +612,13 @@ button.tt-b { cursor: pointer; }
 .my-row .lbl .chip { background: #fff; border-radius: 999px; font-weight: 700; }
 .my-row .lbl .chip.orange { background: #FFF1E0; color: #B45309; }
 .my-row .lbl .chip.green { background: #E7F6EC; color: #166534; }
+/* 나의 일정 2줄: 왼쪽 시간·알림, 가운데 내용, 오른쪽 담당 */
+.my-left { display: flex; flex-direction: column; align-items: flex-start; min-width: 54px; }
+.my-left .my-time { min-width: 0; }
+.my-alarm { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.my-who { flex: 0 0 auto; max-width: 84px; text-align: right; }
+.my-who .chip { display: inline-block; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; line-height: 1.25; white-space: normal; word-break: keep-all; text-align: center; background: #fff; }
+.my-who .chip.orange { background: #FFF1E0; color: #B45309; }
+.my-who .chip.green { background: #E7F6EC; color: #166534; }
+.my-who .chip.blue { color: var(--blue-dark); }
+.my-who .chip.gray { color: #4B5563; }

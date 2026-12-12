@@ -109,20 +109,21 @@ function myRow(it) {
   if (it.kind === 'pev') {
     const e = it.e;
     return `<button class="my-row ${it.mine ? 'mine' : ''}" data-act="pevEdit" data-arg="${esc(e.id)}">
-      <span class="my-time">${esc(e.time || '종일')}</span>
-      <span class="grow"><b class="ell">${esc(e.title)}</b><span class="lbl">🔔 ${leadTx(e.lead ?? 30)}${e.shared ? (it.mine ? ' · 가족 공유' : ' · ' + esc(whoName(e.uid)) + ' 일정') : ''}</span></span></button>`;
+      <span class="my-left"><b class="my-time">${esc(e.time || '종일')}</b><span class="my-alarm">🔔 ${leadTx(e.lead ?? 30)}</span></span>
+      <span class="grow"><b class="ell">${esc(e.title)}</b>${e.shared ? `<span class="lbl ell">${it.mine ? '가족과 같이 봐요' : '가족 공유 일정'}</span>` : ''}</span>
+      <span class="my-who"><span class="chip ${it.mine ? 'blue' : 'gray'}">${esc(whoName(e.uid))}</span></span></button>`;
   }
   const x = it.x;
   const st = x.status === 'me' ? `<span class="chip green">${esc(whoName(x.who))} ✓</span>`
     : x.status === 'asked' ? `<span class="chip orange">${esc(whoName(x.who))}에게 부탁함</span>`
     : x.status === 'declined' ? '<span class="chip orange">다시 정해야 해요</span>'
     : `<span class="chip ${it.mine ? 'blue' : 'gray'}">${x.who ? esc(whoName(x.who)) : '부모님 모두'}</span>`;
-  // 1줄: 무엇·누구 / 2줄: 어디 / 3줄: 담당·알림
+  // 왼쪽: 시간과 알림 / 가운데 2줄: 무엇·누구, 어디 / 오른쪽: 담당
   return `<button class="my-row ride ${it.mine ? 'mine' : ''} ${x.clash ? 'clash' : ''}" data-act="rideOpen" data-arg="${esc(x.key)}">
-    <span class="my-time">${esc(x.at)}</span>
+    <span class="my-left"><b class="my-time">${esc(x.at)}</b><span class="my-alarm">🔔 ${x.lead}분 전</span></span>
     <span class="grow"><b class="ell">${x.type === 'drop' ? '🚗 데려다주기' : '🏠 데리러 가기'} · ${esc(x.kid.emoji || '')}${esc(x.kid.name)}</b>
-      <span class="ell">${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}</span>
-      <span class="lbl ell">${st} ${x.lead}분 전 알림${x.clash ? ' · ⚠️ 시간 겹침' : ''}</span></span></button>`;
+      <span class="ell">${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}${x.clash ? ' ⚠️' : ''}</span></span>
+    <span class="my-who">${st}</span></button>`;
 }
 export function myScheduleCard() {
   const today = ymd(), tmr = addDays(today, 1);
