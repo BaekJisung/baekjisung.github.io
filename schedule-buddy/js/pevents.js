@@ -99,7 +99,7 @@ export function peventSheet() {
   return `<div class="sheet-back" data-act="pevClose"></div>
     <div class="sheet" role="dialog" aria-label="내 일정">
       <div class="row between"><h2 style="font-size:18px">${f.id ? '일정 고치기' : '📅 내 일정 넣기'}</h2><button class="icon-btn" data-act="pevClose" aria-label="닫기">✕</button></div>
-      ${f.listening ? '<p class="grade-row"><span class="spin dark"></span> 듣고 있어요… 다 말하면 잠깐 기다려 주세요</p>' : ''}
+      ${f.listening ? '<p class="grade-row"><span class="spin dark"></span> 듣고 있어요… 말하거나, 아래 칸에 직접 적어도 돼요</p>' : ''}
       ${f.heard ? `<p class="lbl">“${esc(f.heard)}”</p>` : ''}
       <div class="field"><label for="pev-title">무슨 일정?</label><input id="pev-title" class="inp" value="${esc(f.title || '')}" placeholder="예: 치과 예약" maxlength="40"></div>
       <div class="grid2"><div class="field"><label for="pev-date">날짜</label><input id="pev-date" class="inp" type="date" value="${esc(f.date || ymd())}"></div>
@@ -109,11 +109,13 @@ export function peventSheet() {
       <button class="ti-replace ${f.shared ? 'on' : ''}" data-act="pevShare">${f.shared ? '☑' : '☐'} 다른 보호자와 같이 보기 (알림도 같이)</button>
       <button class="btn primary full big-btn" data-act="pevSave">저장</button>
       ${f.id ? '<button class="btn ghost full" data-act="pevDel">이 일정 지우기</button>' : ''}
-      ${voiceSupported() && !f.id ? `<button class="btn soft full" data-act="pevMic">${icon.mic()} 다시 말하기</button>` : ''}
+      ${voiceSupported() && !f.id ? `<button class="btn soft full" data-act="pevMic">${icon.mic('#2563EB')} ${f.heard ? '다시 말하기' : '말로 넣기'}</button>` : ''}
     </div>`;
 }
 
 let rec = null;
+// 듣는 중에 칸을 눌러 직접 적기 시작하면 듣기를 멈춰요
+document.addEventListener('focusin', (e) => { if (rec && state.ui.pev && /^pev-/.test(e.target.id || '')) { state.ui.pev.typed = true; document.querySelector('.sheet .grade-row')?.remove(); rec.stop(); } });
 function readF() {
   const f = state.ui.pev; const g = (id) => document.getElementById(id);
   if (f && g('pev-title')) { f.title = g('pev-title').value; f.date = g('pev-date').value; f.time = g('pev-time').value; }
@@ -131,7 +133,8 @@ export function peventHandlers() {
       rec = listen({
         onText: (x) => { ui.pev.heard = x; const p = document.querySelector('.sheet .lbl'); if (p && ui.pev.listening) p.textContent = `“${x}”`; },
         onEnd: (x) => {
-          rec = null; const txt = x || ui.pev.heard || '';
+          rec = null; readF(); const txt = x || ui.pev.heard || '';
+          if (ui.pev.typed) { ui.pev.listening = false; ui.pev.typed = false; rerender(); return; }
           const p = parseEvent(txt);
           ui.pev = { ...ui.pev, listening: false, heard: txt, title: p.title || ui.pev.title || '', date: p.date || ui.pev.date || ymd(), time: p.time || ui.pev.time || '', lead: p.leadSaid ? p.lead : (ui.pev.lead ?? 30) };
           rerender();
