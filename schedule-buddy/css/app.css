@@ -633,3 +633,4 @@ button.tt-b { cursor: pointer; }
 .edit-pill { flex: 0 0 auto; border: 1px solid var(--line, #E5E7EB); background: #fff; color: var(--blue-dark); font: inherit; font-size: 14px; font-weight: 700; padding: 8px 14px; border-radius: 999px; cursor: pointer; }
 .edit-pill:active { background: var(--blue-soft); }
 .seg button { white-space: nowrap; letter-spacing: -0.3px; }
+.tt-btns .btn { white-space: nowrap; font-size: 15px; padding-left: 8px; padding-right: 8px; min-width: 0; }

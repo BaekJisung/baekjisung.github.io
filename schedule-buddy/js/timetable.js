@@ -128,7 +128,7 @@ export function weekTimetable(editable) {
     </div>
     <div class="mini-seg big tt-mode">${[['3', '3일씩 크게'], ['7', '한 주 전체']].map(([k, l]) => `<button class="${(ui.ttMode || '3') === k ? 'on' : ''}" data-act="ttMode" data-arg="${k}">${l}</button>`).join('')}</div>
     <div class="card tt-card">${timetableGrid(editable, false, ws, n)}
-      <div class="row"><button class="btn soft grow" data-act="ttBig">⤢ 한 주 크게 보기</button>${three ? '' : `<button class="btn soft grow" data-act="ttPdfAsk" data-arg="${ws}">📤 주간 시간표 내보내기</button>`}</div></div>
+      <div class="row tt-btns"><button class="btn soft grow" data-act="ttBig">⤢ 크게 보기</button>${three ? '' : `<button class="btn soft grow" data-act="ttPdfAsk" data-arg="${ws}">📤 시간표 내보내기</button>`}</div></div>
     ${ui.pdf ? `<div class="sheet-back" data-act="ttPdfClose"></div><div class="sheet" role="dialog" aria-label="PDF">
       <div class="row between"><h2 style="font-size:18px">📤 주간 시간표 내보내기</h2><button class="icon-btn" data-act="ttPdfClose" aria-label="닫기">✕</button></div>
       ${ui.pdf.ask ? `<p class="lbl">어떤 시간표를 받을까요?</p>

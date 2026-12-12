@@ -177,6 +177,10 @@ export async function saveSchedule(data, id) {
     updatedAt: serverTimestamp()
   };
   if (id) { await updateDoc(ref('schedules', id), clean); return id; }
+  // 이름·시작 시간·날짜(또는 요일)가 똑같은 일정이 이미 있으면 새로 만들지 않고 그걸 고쳐요 (두 번 저장돼 겹치는 걸 막아요)
+  const same = state.schedules.find((s) => s.title === clean.title && s.start === clean.start && (s.until || '') === clean.until
+    && (clean.until ? true : (s.days || []).some((d) => clean.days.includes(d))));
+  if (same) { await updateDoc(ref('schedules', same.id), clean); return same.id; }
   const nid = newId('schedules');
   await setDoc(ref('schedules', nid), { startDate: ymd(), ...clean, createdAt: serverTimestamp() });
   return nid;

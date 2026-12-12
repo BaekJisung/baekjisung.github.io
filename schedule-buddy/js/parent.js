@@ -227,7 +227,12 @@ export function parseQuick(text) {
   return { date: date || '', start: p.start || '', end: p.start ? (said2 ? p.end : '') : '', title: (p.title || '').replace(/^(오늘|내일)\s*/, '').trim() };
 }
 const normalizeTimes = (t) => ` ${t} `.replace(/(열두|열한|열|아홉|여덟|일곱|여섯|다섯|네|세|두|한)\s?시/g, '0:00').replace(/(\d{1,2})\s?시/g, '$1:00');
+let quickBusy = false;
 async function quickTask() {
+  if (quickBusy) return; quickBusy = true;
+  try { await quickTask_(); } finally { quickBusy = false; }
+}
+async function quickTask_() {
   const g = (id) => document.getElementById(id);
   const inp = g('qtask');
   const date = g('qdate').value || ymd(), start = g('qstart').value, end = g('qend').value;
@@ -416,7 +421,8 @@ function formHandlers() {
         if (!rec) { fm._listening = false; rerender(); }
       }, 50);
     },
-    formSave: async () => {
+    formSave: async (el) => {
+      if (el && el.disabled) return;
       const fm = readForm();
       const err = document.getElementById('f-err');
       const fail = (m) => { err.textContent = m; err.hidden = false; };
@@ -426,8 +432,9 @@ function formHandlers() {
       if (!fm.start) return fail('시작 시간을 정해주세요.');
       if (fm.end && fm.end <= fm.start) return fail('끝나는 시간이 시작 시간보다 늦어야 해요.');
       if (fm.type === 'leisure' && !fm.end) return fail('여가 시간은 끝나는 시간을 꼭 정해주세요. 끝나기 전에 알려줘요.');
+      if (el) el.disabled = true;
       try { const sid = await saveSchedule(fm, fm.id); toast('저장했어요'); if (sid) warnOverlap('sc_' + sid); state.ui.day = fm.days.includes(state.ui.day) ? state.ui.day : fm.days[0]; state.ui.form = null; state.ui.tab = 'sched'; rerender(); }
-      catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+      catch (e) { console.error(e); if (el) el.disabled = false; fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },
     formDelete: async () => {
       const fm = state.ui.form;
