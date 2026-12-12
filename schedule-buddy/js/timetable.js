@@ -108,7 +108,8 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
       ${anyRow ? `<div class="tt-time any">시간<br>미정</div>${days.map((d, k) => `<div class="tt-any">${per[k].filter((i) => !i.start).map((i) => `<span class="tt-chip ${i.status !== 'todo' ? 'done' : ''}" style="background:${colorOf(i)}">${i.status !== 'todo' ? '✓ ' : ''}${esc(keyOf(i))}</span>`).join('')}</div>`).join('')}` : ''}
       <div class="tt-times" style="height:${slots * H}px">${[...Array(slots)].map((_, k) => `<div class="${k === 0 ? 'first' : ''}" style="height:${H}px" data-t="${(lo + k * 30) % 60 === 0 || big ? hm(lo + k * 30) : ''}"></div>`).join('')}</div>
       <div class="tt-days" style="height:${slots * H}px;grid-column:2 / span ${N}">
-        ${days.map((d) => `<div class="tt-col ${d === today ? 'today' : ''} ${skip.has(d) ? 'off' : ''}"></div>`).join('')}
+        ${days.map((d) => { const ev = skip.has(d) ? state.events.find((e) => (e.skipDates || []).includes(d)) : null;
+          return `<div class="tt-col ${d === today ? 'today' : ''} ${ev ? 'off' : ''}">${ev ? `<div class="tt-off-lbl"><b>🌴</b><span>${esc(ev.title || '쉬는 날')}</span><i>공부 쉼</i></div>` : ''}</div>`; }).join('')}
         <div class="tt-layer">${blockHtml}</div>
       </div>
     </div>

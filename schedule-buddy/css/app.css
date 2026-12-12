@@ -641,3 +641,8 @@ input[type=date].inp, input[type=time].inp { min-width: 0; width: 100%; max-widt
 .grid2 > * { min-width: 0; }
 .special-btn { margin-top: 10px; font-weight: 700; }
 .special-btn .lbl { font-weight: 500; margin-left: 4px; }
+.tt-col.off { background-color: #FFF4E5; background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(234,145,40,.08) 8px 16px); }
+.tt-off-lbl { position: sticky; top: 8px; margin: 10px 3px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; color: #9A3412; font-size: 12px; font-weight: 700; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+.tt-off-lbl b { font-size: 18px; }
+.tt-off-lbl i { font-style: normal; font-weight: 600; font-size: 10px; background: #FED7AA; border-radius: 999px; padding: 2px 4px; white-space: nowrap; max-width: 100%; overflow: hidden; }
+.tt.big .tt-off-lbl { font-size: 14px; }

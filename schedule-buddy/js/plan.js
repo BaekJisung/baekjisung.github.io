@@ -57,7 +57,7 @@ export function calendarView(editable) {
       ${selItems.map((i) => `<div class="list-item"><div class="time">${esc(i.start || '언제든')}</div><p class="grow" style="margin:0">${i.kind === 'book' ? '📘 ' : ''}${esc(i.title)}</p>${i.leisure ? '<span class="chip purple">놀이</span>' : ''}${editable && i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${sel}">변경</button>` : ''}${editable && i.kind === 'schedule' && i.status === 'todo' ? `<button class="btn ghost small" data-act="schedItem" data-arg="${esc(i.id)}|${sel}">변경</button>` : ''}</div>`).join('')}
       ${!selEvents.length && !selItems.length ? '<p class="lbl">이날은 일정이 없어요.</p>' : ''}
     </div>
-    ${monthEvents.length ? `<div class="card"><h2>이번 달 가족 일정</h2>${monthEvents.map((e) => `<div class="list-item"><p class="time" style="width:90px">${fmtMD(e.start)}~${parseYmd(e.end).getDate()}일</p><div class="grow"><p class="big">${esc(e.title)}</p><p class="lbl">${policyLabel(e)}</p></div></div>`).join('')}</div>` : ''}
+    ${monthEvents.length ? `<div class="card"><h2>이번 달 Special Day</h2>${monthEvents.map((e) => `<div class="list-item"><p class="time" style="width:90px">${fmtMD(e.start)}~${parseYmd(e.end).getDate()}일</p><div class="grow"><p class="big">${esc(e.title)}</p><p class="lbl">${policyLabel(e)}</p></div></div>`).join('')}</div>` : ''}
     ${editable && ui.evForm ? eventSheet() : ''}`;
 }
 
@@ -81,8 +81,8 @@ function eventSheet() {
   const chip = (on) => `class="chip-sel ${on ? 'on' : ''}" aria-pressed="${on}"`;
   return `
     <div class="sheet-back" data-act="evClose"></div>
-    <div class="sheet" role="dialog" aria-label="가족 일정 등록">
-      <div class="row between"><h2 style="font-size:18px">가족 일정 등록</h2><button class="icon-btn" data-act="evClose" aria-label="닫기">✕</button></div>
+    <div class="sheet" role="dialog" aria-label="Special Day 등록">
+      <div class="row between"><h2 style="font-size:18px">Special Day 등록</h2><button class="icon-btn" data-act="evClose" aria-label="닫기">✕</button></div>
       <div class="field"><label for="ev-title">일정 이름</label>
         <div class="row"><input id="ev-title" class="inp grow" value="${esc(f.title)}" placeholder="예: 제주 가족여행" maxlength="30">
         ${voiceSupported() ? `<button class="mic-btn" data-act="evMic" aria-label="말로 입력">${icon.mic()}</button>` : ''}</div></div>
@@ -143,7 +143,7 @@ export function planHandlers() {
       try {
         const r = await saveEvent(f);
         ui.evForm = null;
-        toast(f.policy === 'keep' ? '가족 일정을 등록했어요' : `스케줄을 다시 짰어요${Object.keys(r.shifts).length ? ' · 교재 종료일을 미뤘어요' : ''}`);
+        toast(f.policy === 'keep' ? 'Special Day를 등록했어요' : `스케줄을 다시 짰어요${Object.keys(r.shifts).length ? ' · 교재 종료일을 미뤘어요' : ''}`);
         rerender();
       } catch (e) { console.error(e); el.disabled = false; fail('저장하지 못했어요.'); }
     },
