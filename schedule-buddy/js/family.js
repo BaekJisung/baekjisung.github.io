@@ -107,6 +107,16 @@ function myItems(d) {
   const rides = ridesOn(d).map((x) => ({ t: x.at, kind: 'ride', x, mine: x.who === me }));
   return [...ev, ...rides].sort((a, b) => (a.t ? toMin(a.t) : -1) - (b.t ? toMin(b.t) : -1));
 }
+// 픽드랍 그림: 데리러 가기 🏠 / 데려다주기는 공부 📚, 놀이 ⚾, 잘 모르면 🚗
+const STUDY_RE = /학원|학교|수업|공부|과외|교실|레슨|강의|교습|숙제|구몬|눈높이|학습|수학|영어|국어|과학|논술|독서|코딩|피아노|미술|태권도|수영|발레|바이올린|센터/;
+const PLAY_RE = /놀기|놀이|놀러|친구|파티|생일|키즈카페|놀이터|캠프|영화|게임/;
+function rideIcon(x) {
+  if (x.type !== 'drop') return '🏠';
+  const t = x.s.title || '';
+  if (x.s.type === 'leisure' || PLAY_RE.test(t)) return '⚾';
+  if (x.s.kind === 'school' || STUDY_RE.test(t)) return '📚';
+  return '🚗';
+}
 function myRow(it) {
   if (it.kind === 'pev') {
     const e = it.e;
@@ -123,7 +133,7 @@ function myRow(it) {
   // 왼쪽: 시간과 알림 / 가운데 2줄: 무엇·누구, 어디 / 오른쪽: 담당
   return `<button class="my-row ride ${it.mine ? 'mine' : ''} ${x.clash ? 'clash' : ''}" data-act="rideOpen" data-arg="${esc(x.key)}">
     <span class="my-left"><b class="my-time">${esc(x.at)}</b><span class="my-alarm">🔔 ${x.lead}분 전</span></span>
-    <span class="grow"><b class="ell">🚗 픽드랍 · ${esc(x.kid.emoji || '')}${esc(x.kid.name)}</b>
+    <span class="grow"><b class="ell">${rideIcon(x)} 픽드랍 · ${esc(x.kid.emoji || '')}${esc(x.kid.name)}</b>
       <span class="ell">${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}${x.clash ? ' ⚠️' : ''}</span></span>
     <span class="my-who">${st}</span></button>`;
 }
