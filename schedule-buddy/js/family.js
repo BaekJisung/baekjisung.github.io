@@ -64,6 +64,8 @@ export const parentName = (uid) => { const m = state.members.find((x) => x.id ==
 // 화면에 보일 이름: 나는 '나', 다른 보호자는 호칭(엄마·아빠…)
 export const whoName = (uid) => (state.user && uid === state.user.uid ? '나' : parentName(uid));
 // 좁은 칸용: 역할(엄마·아빠)이 없으면 이름 첫 단어만 (예: eunji lee → eunji)
+// 내 역할(아빠·엄마)이 있으면 "아빠의 일정", 없으면 "나의 일정"
+export const myTitle = () => { const m = state.user && state.members.find((x) => x.id === state.user.uid); return m && m.nick ? `${m.nick}의` : '나의'; };
 const shortWho = (uid) => { const n = whoName(uid); return n.length > 5 ? n.split(/\s+/)[0].slice(0, 6) : n; };
 export const ROLES = ['엄마', '아빠', '할머니', '할아버지'];
 // 호칭을 아직 안 정한 보호자에게 한 번 묻는 칸
@@ -141,7 +143,7 @@ export function myScheduleCard() {
   const today = ymd(), tmr = addDays(today, 1);
   const group = (d, label) => { const xs = myItems(d); return `<p class="my-day">${label} · ${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}</p>${xs.length ? xs.map(myRow).join('') : '<p class="lbl my-empty">일정이 없어요</p>'}`; };
   return `<div class="card my-card">
-    <div class="row between"><h2>📅 나의 일정</h2>
+    <div class="row between"><h2>📅 ${esc(myTitle())} 일정</h2>
       ${voiceSupported() ? `<button class="btn primary small" data-act="pevMic">${icon.mic()} 말로 넣기</button>` : ''}</div>
     ${group(today, '오늘')}
     ${group(tmr, '내일')}
@@ -155,8 +157,8 @@ export function myAllSheet() {
   const days = [...Array(30)].map((_, i) => addDays(ymd(), i));
   const body = days.map((d) => { const xs = myItems(d); return xs.length ? `<p class="my-day">${d === ymd() ? '오늘 · ' : d === addDays(ymd(), 1) ? '내일 · ' : ''}${fmtMD(d)} ${DAYS[parseYmd(d).getDay()]}</p>${xs.map(myRow).join('')}` : ''; }).join('');
   return `<div class="sheet-back" data-act="myAllClose"></div>
-    <div class="sheet tall" role="dialog" aria-label="나의 일정">
-      <div class="row between"><h2 style="font-size:18px">📅 전체 일정</h2><button class="icon-btn" data-act="myAllClose" aria-label="닫기">✕</button></div>
+    <div class="sheet tall" role="dialog" aria-label="${esc(myTitle())} 전체 일정">
+      <div class="row between"><h2 style="font-size:18px">📅 ${esc(myTitle())} 전체 일정</h2><button class="icon-btn" data-act="myAllClose" aria-label="닫기">✕</button></div>
       <p class="lbl">앞으로 30일 동안의 내 일정과 가족 픽업·드랍이에요.</p>
       ${body || '<p class="lbl">앞으로 30일 동안 일정이 없어요.</p>'}
       <button class="btn soft full" data-act="pevNew">+ 내 일정 넣기</button>
@@ -175,7 +177,7 @@ export function familyHome() {
   const now = new Date();
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p><h1>우리 가족</h1></div>
-      <div class="row top-btns"><button class="my-all-btn" data-act="myAllOpen">📅 전체 일정</button><button class="icon-btn" data-act="famSettings" aria-label="가족 설정">⚙️</button></div></div>
+      <div class="row top-btns"><button class="my-all-btn" data-act="myAllOpen">📅 ${esc(myTitle())} 전체 일정</button><button class="icon-btn" data-act="famSettings" aria-label="가족 설정">⚙️</button></div></div>
     <div class="content">
       ${state.kids.length ? `<div class="kid-grid">${state.kids.map((k) => { const s = kidSummary(k); return `
         <button class="kid-card" data-act="pickKid" data-arg="${esc(k.id)}" style="--k:${esc(k.color || '#2563EB')}">
