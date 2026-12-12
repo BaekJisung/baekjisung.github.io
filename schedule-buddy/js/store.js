@@ -176,11 +176,12 @@ export async function saveSchedule(data, id) {
     type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
     updatedAt: serverTimestamp()
   };
-  if (id) { await updateDoc(ref('schedules', id), clean); return id; }
+  // 하루만 하는 일정을 다시 저장하면 '이날 쉬기' 같은 그날 변경은 지워요 (저장한 그대로 다시 살아나게)
+  if (id) { await updateDoc(ref('schedules', id), clean.until ? { ...clean, over: deleteField() } : clean); return id; }
   // 이름·시작 시간·날짜(또는 요일)가 똑같은 일정이 이미 있으면 새로 만들지 않고 그걸 고쳐요 (두 번 저장돼 겹치는 걸 막아요)
   const same = state.schedules.find((s) => s.title === clean.title && s.start === clean.start && (s.until || '') === clean.until
     && (clean.until ? true : (s.days || []).some((d) => clean.days.includes(d))));
-  if (same) { await updateDoc(ref('schedules', same.id), clean); return same.id; }
+  if (same) { await updateDoc(ref('schedules', same.id), clean.until ? { ...clean, over: deleteField() } : clean); return same.id; }
   const nid = newId('schedules');
   await setDoc(ref('schedules', nid), { startDate: ymd(), ...clean, createdAt: serverTimestamp() });
   return nid;

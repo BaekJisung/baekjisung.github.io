@@ -302,7 +302,7 @@ function dayView() {
     ${once.length ? `<div class="card"><h2>하루만 하는 일정</h2>${once.map((s) => `
         <div class="list-item">
           <div class="time">${esc(fmtMD(s.until))}<span class="lbl">${DAYS[parseYmd(s.until).getDay()]} ${esc(s.start)}</span></div>
-          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${esc(s.start)}~${esc(s.end || '')} · ${alarmText(s)}</p></div>
+          <div class="grow"><p class="big">${esc(s.title)}${((s.over || {})[s.until] || {}).skip ? ' <span class="chip orange">이날 쉬기로 바꿈</span>' : ''}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${esc(s.start)}~${esc(s.end || '')} · ${alarmText(s)}</p></div>
           <button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button>
         </div>`).join('')}</div>` : ''}
     <button class="btn primary full" data-act="newSched">${icon.mic('#fff', 18)} 일정 추가 (말로도 가능)</button>
