@@ -634,3 +634,8 @@ button.tt-b { cursor: pointer; }
 .edit-pill:active { background: var(--blue-soft); }
 .seg button { white-space: nowrap; letter-spacing: -0.3px; }
 .tt-btns .btn { white-space: nowrap; font-size: 15px; padding-left: 8px; padding-right: 8px; min-width: 0; }
+.tag-range { color: #0F766E; font-weight: 700; }
+.tag-range.ended { color: var(--muted); }
+.range-note { margin: -4px 0 8px; }
+input[type=date].inp, input[type=time].inp { min-width: 0; width: 100%; max-width: 100%; box-sizing: border-box; -webkit-appearance: none; appearance: none; }
+.grid2 > * { min-width: 0; }

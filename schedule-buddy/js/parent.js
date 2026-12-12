@@ -88,7 +88,7 @@ export function parentView(ctx) {
       if (q.start || q.date) toast('내용을 확인하고 추가를 눌러 주세요');
     }),
     newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '', type: 'study', points: 30, camCheck: false }; rerender(); },
-    editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days], once: s.until || '' }; rerender(); } },
+    editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days], once: s.range ? '' : (s.until || ''), range: !!s.range, rangeFrom: s.range ? (s.startDate || ymd()) : '', rangeTo: s.range ? s.until : '' }; rerender(); } },
     ...formHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
     editBook: (el) => { const b = state.books.find((x) => x.id === el.dataset.arg); if (b) { ui.bookForm = JSON.parse(JSON.stringify({ ...b, createdAt: null, updatedAt: null })); if (b.plan && !b.plan.week) ui.bookForm.plan.week = DEFAULT_WEEK(); rerender(); } },
@@ -285,8 +285,8 @@ function schedTab() {
 const alarmText = (s) => { const l = alarmList(s); return l.length ? '알림 ' + l.map((m) => (m ? m + '분 전' : '정각')).join('·') : '알림 꺼짐'; };
 function dayView() {
   const d = state.ui.day;
-  const list = state.schedules.filter((s) => s.days && s.days.includes(d) && !s.until).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
-  const once = state.schedules.filter((s) => s.until && s.until >= ymd()).sort((a, b) => (a.until + a.start).localeCompare(b.until + b.start));
+  const list = state.schedules.filter((s) => s.days && s.days.includes(d) && (!s.until || s.range)).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+  const once = state.schedules.filter((s) => s.until && !s.range && s.until >= ymd()).sort((a, b) => (a.until + a.start).localeCompare(b.until + b.start));
   return `
     <div class="daybar">${DAYS.map((n, i) => `<button class="day ${i === d ? 'on' : ''} ${i === 0 ? 'sun' : ''}" data-act="day" data-arg="${i}" aria-pressed="${i === d}">${n}</button>`).join('')}</div>
     <div class="card">
@@ -294,7 +294,7 @@ function dayView() {
       ${list.length ? list.map((s) => `
         <div class="list-item">
           <div class="time">${esc(s.start)}<span class="lbl">${esc(s.end)}</span></div>
-          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${alarmText(s)}${s.type !== 'leisure' && (s.points ?? 30) ? ' · ' + (s.points ?? 30) + '점' : ''}${s.askArrival ? ' · 도착 묻기' : ''}</p></div>
+          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.range ? `<b class="tag-range ${s.until < ymd() ? 'ended' : ''}">${s.startDate.slice(5).replace('-', '/').replace(/^0/, '')}~${s.until.slice(5).replace('-', '/').replace(/^0/, '')}${s.until < ymd() ? ' 끝남' : ''}</b> · ` : ''}${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${alarmText(s)}${s.type !== 'leisure' && (s.points ?? 30) ? ' · ' + (s.points ?? 30) + '점' : ''}${s.askArrival ? ' · 도착 묻기' : ''}</p></div>
           <button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button>
         </div>`).join('') : (weeklyBookRows(d) ? '' : '<p class="lbl">아직 일정이 없어요.</p>')}
       ${weeklyBookRows(d)}
@@ -330,11 +330,14 @@ function scheduleForm() {
       <div class="field"><label for="f-title">일정 이름</label><input id="f-title" class="inp" value="${esc(fm.title)}" placeholder="예: 수학 학원" maxlength="40"></div>
       <div class="field"><label>언제 하나요?</label>
         <div class="seg">
-          <button class="${!fm.once ? 'on' : ''}" data-act="formOnce" data-arg="" aria-pressed="${!fm.once}">매주 반복</button>
+          <button class="${!fm.once && !fm.range ? 'on' : ''}" data-act="formOnce" data-arg="" aria-pressed="${!fm.once && !fm.range}">매주 반복</button>
+          <button class="${fm.range ? 'on' : ''}" data-act="formOnce" data-arg="r" aria-pressed="${!!fm.range}">기간 반복</button>
           <button class="${fm.once ? 'on' : ''}" data-act="formOnce" data-arg="1" aria-pressed="${!!fm.once}">하루만</button>
         </div></div>
       ${fm.once ? `<div class="field"><label for="f-date">날짜</label><input id="f-date" type="date" class="inp" value="${esc(fm.once)}"></div>`
-        : `<div class="field"><label>반복 요일</label>
+        : `${fm.range ? `<div class="grid2"><div class="field"><label for="f-rfrom">시작일</label><input id="f-rfrom" type="date" class="inp" value="${esc(fm.rangeFrom || ymd())}"></div>
+          <div class="field"><label for="f-rto">종료일</label><input id="f-rto" type="date" class="inp" value="${esc(fm.rangeTo || '')}"></div></div>
+          <p class="lbl range-note">종료일이 지나면 시간표와 알림에서 저절로 빠져요.</p>` : ''}<div class="field"><label>반복 요일</label>
         <div class="daybar">${DAYS.map((n, i) => `<button class="day ${fm.days.includes(i) ? 'on' : ''} ${i === 0 ? 'sun' : ''}" data-act="formDay" data-arg="${i}" aria-pressed="${fm.days.includes(i)}">${n}</button>`).join('')}</div></div>`}
       <div class="grid2">
         <div class="field"><label for="f-start">시작</label><input id="f-start" type="time" class="inp" value="${esc(fm.start)}"></div>
@@ -374,6 +377,7 @@ function readForm() {
   if (g('f-title')) {
     fm.title = g('f-title').value; fm.start = g('f-start').value; fm.end = g('f-end').value; fm.note = g('f-note').value;
     if (g('f-date')) fm.once = g('f-date').value || fm.once;
+    if (g('f-rfrom')) { fm.rangeFrom = g('f-rfrom').value; fm.rangeTo = g('f-rto').value; }
     if (g('f-points')) fm.points = g('f-points').value;
   }
   return fm;
@@ -385,7 +389,7 @@ function formHandlers() {
     formDay: (el) => { const fm = readForm(); const d = Number(el.dataset.arg); fm.days = fm.days.includes(d) ? fm.days.filter((x) => x !== d) : [...fm.days, d].sort(); rerender(); },
     formAlarm: () => { const fm = readForm(); fm.alarm = fm.alarm === false; rerender(); },
     formAlarmAt: (el) => { const fm = readForm(); const m = Number(el.dataset.arg); const l = alarmList(fm); fm.alarmAt = l.includes(m) ? l.filter((x) => x !== m) : [...l, m]; fm.alarm = fm.alarmAt.length > 0; rerender(); },
-    formOnce: (el) => { const fm = readForm(); fm.once = el.dataset.arg ? (fm.once || ymd()) : ''; rerender(); },
+    formOnce: (el) => { const fm = readForm(); const a = el.dataset.arg; fm.once = a === '1' ? (fm.once || ymd()) : ''; fm.range = a === 'r'; if (fm.range) { fm.rangeFrom = fm.rangeFrom || ymd(); if (fm.days.length <= 1) fm.days = [0, 1, 2, 3, 4, 5, 6]; } rerender(); },
     formType: (el) => { const fm = readForm(); fm.type = el.dataset.arg; rerender(); },
     formCam: () => { const fm = readForm(); fm.camCheck = !fm.camCheck; rerender(); },
     formArrive: () => { const fm = readForm(); fm.askArrival = !fm.askArrival; rerender(); },
@@ -428,6 +432,11 @@ function formHandlers() {
       const fail = (m) => { err.textContent = m; err.hidden = false; };
       if (!fm.title.trim()) return fail('일정 이름을 적어주세요.');
       if (fm.once) { if (fm.once < ymd() && !fm.id) return fail('지난 날짜에는 넣을 수 없어요.'); fm.days = [parseYmd(fm.once).getDay()]; }
+      if (fm.range) {
+        if (!fm.rangeFrom || !fm.rangeTo) return fail('기간 반복은 시작일과 종료일을 넣어 주세요.');
+        if (fm.rangeTo < fm.rangeFrom) return fail('종료일이 시작일보다 늦어야 해요.');
+        if (fm.rangeTo < ymd() && !fm.id) return fail('이미 끝난 기간이에요. 종료일을 확인해 주세요.');
+      }
       if (!fm.days.length) return fail('반복할 요일을 하나 이상 골라주세요.');
       if (!fm.start) return fail('시작 시간을 정해주세요.');
       if (fm.end && fm.end <= fm.start) return fail('끝나는 시간이 시작 시간보다 늦어야 해요.');

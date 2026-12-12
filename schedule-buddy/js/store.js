@@ -170,18 +170,21 @@ export async function saveSchedule(data, id) {
   const clean = {
     title: data.title.trim(), days: data.days, start: data.start, end: data.end || '',
     alarm: data.alarm !== false && alarmList(data).length > 0, alarmAt: alarmList(data), askArrival: !!data.askArrival, note: (data.note || '').trim(),
-    until: data.once || '', ...(data.once ? { startDate: data.once } : {}),
+    // 하루만: until=startDate=그날 / 기간 반복: startDate~until, range=true / 매주 반복: until 없음
+    until: data.once || (data.range ? data.rangeTo : '') || '', range: !data.once && !!data.range,
+    ...(data.once ? { startDate: data.once } : data.range ? { startDate: data.rangeFrom } : {}),
     kind: data.kind || (data.type === 'leisure' ? 'leisure' : (data.kind === undefined && /학교/.test(data.title || '') ? 'school' : 'study')),
     ride: data.ride && (data.ride.drop || data.ride.pick) ? { drop: !!data.ride.drop, pick: !!data.ride.pick, who: data.ride.who || '', lead: Number(data.ride.lead) || 10 } : null,
     type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
     updatedAt: serverTimestamp()
   };
   // 하루만 하는 일정을 다시 저장하면 '이날 쉬기' 같은 그날 변경은 지워요 (저장한 그대로 다시 살아나게)
-  if (id) { await updateDoc(ref('schedules', id), clean.until ? { ...clean, over: deleteField() } : clean); return id; }
+  const once = clean.until && !clean.range;
+  if (id) { await updateDoc(ref('schedules', id), once ? { ...clean, over: deleteField() } : clean); return id; }
   // 이름·시작 시간·날짜(또는 요일)가 똑같은 일정이 이미 있으면 새로 만들지 않고 그걸 고쳐요 (두 번 저장돼 겹치는 걸 막아요)
-  const same = state.schedules.find((s) => s.title === clean.title && s.start === clean.start && (s.until || '') === clean.until
-    && (clean.until ? true : (s.days || []).some((d) => clean.days.includes(d))));
-  if (same) { await updateDoc(ref('schedules', same.id), clean.until ? { ...clean, over: deleteField() } : clean); return same.id; }
+  const same = state.schedules.find((s) => s.title === clean.title && s.start === clean.start && (s.until || '') === clean.until && !!s.range === clean.range
+    && (once ? true : (s.days || []).some((d) => clean.days.includes(d))));
+  if (same) { await updateDoc(ref('schedules', same.id), once ? { ...clean, over: deleteField() } : clean); return same.id; }
   const nid = newId('schedules');
   await setDoc(ref('schedules', nid), { startDate: ymd(), ...clean, createdAt: serverTimestamp() });
   return nid;
