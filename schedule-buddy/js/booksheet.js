@@ -83,9 +83,9 @@ export function weekField(plan) {
         <button class="link-btn" data-act="bfCopyMon">월요일 설정을 화~금에 똑같이</button>
       </div>`}`;
 }
-export function pointsField(plan) {
+export function pointsField(plan, noPts = false) {
   return `<div class="grid2">
-        <div class="field"><label for="bf-points">하루 분량 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 0)}"></div>
+        ${noPts ? '' : `<div class="field"><label for="bf-points">하루 분량 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 0)}"></div>`}
         <div class="field"><label>완료 확인 ${premiumBadge}</label>${isPremium()
           ? `<button class="toggle ${plan.camCheck ? 'on' : ''}" data-act="bfCam" style="min-height:50px">${plan.camCheck ? '📷 카메라 켜짐' : '카메라 꺼짐'}</button>`
           : '<button class="toggle locked" data-act="upsellOpen" style="min-height:50px">🔒 카메라 확인</button>'}</div>

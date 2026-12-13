@@ -642,13 +642,17 @@ function dailyFields(bf) {
 // ---------- 교재 등록: 한 화면에 하나씩 (일정 추가와 같은 방식) ----------
 const DAILY_WEEK = () => ({ 0: { mode: 'off' }, 1: { mode: 'any' }, 2: { mode: 'any' }, 3: { mode: 'any' }, 4: { mode: 'any' }, 5: { mode: 'any' }, 6: { mode: 'any' } });
 // 교재를 붙인 일정의 포인트: 일정을 끝내면 일정 포인트 대신 붙은 교재 포인트(합)를 줘요. 다르면 알려줘요
-function pointMismatch(bf) {
+function pointMismatch(bf, all = false) {
   const ids = linkIds(bf); if (!ids.length) return [];
   const mine = Number(bf.plan.points ?? 0) || 0; const seen = new Set();
   return state.schedules.filter((s) => ids.includes(s.id) && s.type !== 'leisure').map((s) => {
     const others = state.books.filter((b) => b.id !== bf.id && linkIds(b).includes(s.id)).reduce((n, b) => n + (Number(b.plan && b.plan.points) || 0), 0);
     return { title: s.title, want: Number(s.points ?? 0) || 0, got: others + mine, others };
-  }).filter((x) => { const k = x.title + '|' + x.want + '|' + x.got; if (x.want === x.got || seen.has(k)) return false; seen.add(k); return true; });
+  }).filter((x) => { const k = x.title + '|' + x.want + '|' + x.got; if ((all ? false : x.got >= x.want) || seen.has(k)) return false; seen.add(k); return true; });
+}
+function ptsBase(bf) {
+  const m = pointMismatch({ ...bf, plan: { ...bf.plan, points: -1e9 } }, true)[0];
+  return m ? Math.max(0, m.want - m.others) : 0;
 }
 function bookSteps(bf) {
   const daily = bf.kind === 'daily';
@@ -723,12 +727,17 @@ const BK_VIEWS = {
     ${wk.days.length ? `<h2 class="wz-q">몇 시에 하나요?</h2>${timeGrid(wk, ' 칠하지 않은 요일은 시간 없이 "그날 아무 때나" 해요.')}` : ''}`; },
   points: (bf) => {
     const ids = linkIds(bf); const hosts = state.schedules.filter((s) => ids.includes(s.id) && s.type !== 'leisure');
-    if (hosts.length && !bf._ptsInit) { bf._ptsInit = true; const m0 = pointMismatch({ ...bf, plan: { ...bf.plan, points: 0 } })[0]; if (!bf.id && !(Number(bf.plan.points) > 0) && m0) bf.plan.points = Math.max(0, m0.want - m0.others); }
-    const mm = pointMismatch(bf); const names = [...new Set(hosts.map((s) => s.title))];
-    return `${hosts.length ? `<div class="note-box"><p>📌 붙인 일정 <b>${esc(names.join(', '))}</b>은(는) 끝내면 <b>${esc([...new Set(hosts.map((s) => (s.points ?? 0) + '점'))].join(', '))}</b>이에요.</p>
-      <p class="lbl">교재를 일정에 붙이면 일정 포인트 대신 교재 포인트를 줘요. 더해지지 않아요.</p>
-      ${mm.map((x) => `<p class="warn-text">⚠️ 지금대로면 '${esc(x.title)}'을(를) 끝냈을 때 ${x.got}점이에요 (일정은 ${x.want}점). <button class="link-btn" data-act="bkPts" data-arg="${Math.max(0, x.want - x.others)}">일정과 같게 ${Math.max(0, x.want - x.others)}점으로</button></p>`).join('')}</div>` : ''}
-    ${BK_PTS(bf)}`; },
+    if (!hosts.length) return BK_PTS(bf);
+    // 기존 일정에 붙인 교재: 일정 점수 + 추가 포인트 (일정을 끝내면 이 합계만 줘요)
+    const base = ptsBase(bf); const tot = Math.max(base, Number(bf.plan.points ?? 0) || 0);
+    if (!bf._ptsInit) { bf._ptsInit = true; if (!(Number(bf.plan.points) >= base)) bf.plan.points = base; }
+    const extra = tot - base; const name = [...new Set(hosts.map((s) => s.title))].join(', ');
+    return `<h2 class="wz-q">하루 분량을 끝내면 몇 포인트 줄까요?</h2>
+      <div class="note-box"><p>기존 입력한 일정 <b>${esc(name)}</b> 점수: <b>${base}점</b></p></div>
+      <h2 class="wz-q" style="font-size:18px">추가 포인트</h2>
+      <div class="row wrap wz-hints">${[...new Set([0, 5, 10, 20, extra])].sort((x, y) => x - y).map((p) => `<button class="chip-sel big ${extra === p ? 'on' : ''}" data-act="bkPts" data-arg="${base + p}">+${p}점</button>`).join('')}</div>
+      <p class="big" style="margin:14px 0">하루 분량을 끝내면 <b>${base}점 + ${extra}점 = ${tot}점</b></p>
+      ${pointsField(bf.plan, true)}`; },
   save: (bf) => {
     const daily = bf.kind === 'daily'; const p = bf.plan || {}; const t = bf.teacher || {};
     const row = (l, v) => `<div class="wz-sum"><span class="lbl">${l}</span><b>${v}</b></div>`;
@@ -871,7 +880,7 @@ function bookHandlers() {
     kidGrade: async (el) => { try { await saveKidFields(state.kid, { grade: Number(el.value) || null }); toast('학년을 저장했어요'); } catch (e) { toast('저장하지 못했어요'); } },
     bookSave: async () => {
       const bf = readBookForm();
-      { const mm = pointMismatch(bf); if (mm.length && !confirm(mm.map((x) => `'${x.title}' 일정은 ${x.want}점인데, 이대로 저장하면 끝냈을 때 ${x.got}점이 돼요.`).join('\n') + '\n그대로 저장할까요?')) return; }
+      { const mm = pointMismatch(bf); if (mm.length && !confirm(mm.map((x) => `기존 입력한 일정 '${x.title}'은(는) ${x.want}점인데, 이대로 저장하면 끝냈을 때 ${x.got}점으로 줄어요.`).join('\n') + '\n그대로 저장할까요?')) return; }
       if (bf.kind === 'daily') {
         const err = document.getElementById('b-err');
         const fail = (m) => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center' }); };
