@@ -90,12 +90,10 @@ export function reportView() {
         <div><p class="rep-num">${pct}%</p><p class="lbl">완료 (${r.done}/${r.total})</p></div>
         <div><p class="rep-num">${r.mins ? hm(r.mins) : '-'}</p><p class="lbl">잰 공부 시간</p></div>
         <div><p class="rep-num">+${r.earned.toLocaleString()}</p><p class="lbl">받은 포인트</p></div>
-        <div><p class="rep-num">${r.wrong}</p><p class="lbl">새 오답 · 복습 ${r.fixed}</p></div>
       </div>
       <div class="rep-bars">${r.perDay.map((x) => `<div class="rep-bar"><div class="rep-col" style="height:${(x.n / max) * 100}%"><div style="height:${x.n ? (x.dn / x.n) * 100 : 0}%"></div></div><span>${DAYS[parseYmd(x.d).getDay()]}</span></div>`).join('')}</div>
       <p class="lbl">막대 전체는 할 일, 진한 부분은 완료한 만큼이에요.</p>
       ${r.missed.length ? `<p>못 한 일이 있던 날: ${r.missed.join(', ')}</p>` : r.total ? '<p>🎉 이번 주 할 일을 모두 해냈어요!</p>' : ''}
-      ${openWrongs().length ? `<p>📕 아직 복습 안 한 오답 ${openWrongs().length}문제</p>` : ''}
     </div></div>`;
 }
 

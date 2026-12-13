@@ -560,7 +560,6 @@ export function bookCards(canEdit) {
 
 function progTab() {
   return `
-    ${wrongCard()}
     ${bookCards(true) || '<div class="card"><h2>교재를 등록해 보세요</h2><p class="lbl">교재 이름, 전체 쪽수, 끝낼 날짜를 넣으면 하루에 몇 쪽씩 하면 되는지 계산해 줘요.</p></div>'}
     <button class="btn primary full" data-act="newBook">+ 교재 등록</button>
     <p class="lbl center">교재를 수정해서 단원(목차)을 넣으면 단원별로 언제 하면 되는지 보여줘요.</p>`;
