@@ -2,7 +2,7 @@
 import {
   db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp, increment, deleteField
 } from './firebase.js';
-import { bookItems, upcomingTimed, assignments, linkOf, hostOn, linkIds } from './bookplan.js';
+import { bookItems, upcomingTimed, assignments, linkOf, hostOn, linkIds, isDaily } from './bookplan.js';
 import { isPremium } from './member.js';
 import { ymd, addDays, toMin, daysBetween } from './util.js';
 
@@ -166,7 +166,36 @@ export function itemsFor(date) {
       leisure: false, points: t.points ?? 20, cam: t.camCheck !== false && isPremium(), status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
   });
   bks.forEach((x) => { if (!used.has(x.key)) items.push(x); });
+  if (date === ymd()) carriedItems(date).forEach((x) => items.push(x));
   return items.sort((a, b) => toMin(a.start) - toMin(b.start));
+}
+
+// ---- 하루 마무리: 못 한 것을 밀린 숙제로 남길지 / 넘어갈지 ----
+export const REVIEW_START = '2026-12-13';
+// 밀린 숙제로 남길 수 있는 것: 공부 일정·숙제·매일 하는 교재 (학교·학원 수업, 놀이, 끝내는 날 있는 문제집은 빼요 — 문제집은 저절로 뒤로 밀려요)
+export function reviewable(list) {
+  return list.flatMap((i) => (i.books ? i.books : [i])).filter((i) => {
+    if (i.leisure || i.status !== 'todo' || i.arrive || i.carried) return false;
+    if (i.kind === 'book') return isDaily(state.books.find((b) => b.id === i.id));
+    if (i.kind === 'schedule') return i.skind !== 'school' && i.skind !== 'academy';
+    return true;
+  });
+}
+export const reviewDefault = () => (kidDoc().reviewDefault === 'skip' ? 'skip' : 'carry');
+export const reviewOf = (date, key) => ((kidDoc().review || {})[date] || {})[key] || '';
+export const setReview = (date, keys, v) => saveKidFields(state.kid, Object.fromEntries(keys.map((k) => [`review.${date}.${k}`, v])));
+// 지난날 못 한 것 중 '남기기'로 정한 것(정하지 않았으면 기본값)을 오늘 할 일에 밀린 숙제로 보여요
+function carriedItems(today) {
+  const out = [];
+  for (let i = 14; i >= 1; i--) {
+    const p = addDays(today, -i);
+    if (p < REVIEW_START) continue;
+    reviewable(itemsFor(p)).forEach((x) => {
+      if ((reviewOf(p, x.key) || reviewDefault()) !== 'carry') return;
+      out.push({ ...x, carried: p, title: `📌 ${x.title}`, note: `${Number(p.slice(5, 7))}/${Number(p.slice(8, 10))} 분량 · 밀린 숙제`, start: '', end: '', date: p });
+    });
+  }
+  return out;
 }
 
 // ---- 일정 ----
@@ -291,6 +320,8 @@ export async function saveBook(data, id) {
   const clean = { name: data.name.trim(), total, due: data.due, units: (data.units || []).filter((u) => u.name && u.start >= 1 && u.start <= total).map((u) => ({ name: u.name, start: u.start, lessons: u.lessons || [] })), updatedAt: serverTimestamp() };
   if (data.plan) clean.plan = data.plan;
   if (data.sessDone != null) clean.sessDone = data.sessDone;
+  if (data.kind) { clean.kind = data.kind; clean.daily = data.daily || {}; }
+  clean.teacher = data.teacher && data.teacher.on ? { on: true, day: Number(data.teacher.day) } : null;
   if (id) { await updateDoc(ref('books', id), { ...clean, done }); return id; }
   const nid = newId('books');
   await setDoc(ref('books', nid), {
@@ -305,6 +336,9 @@ export async function logBook(book, page) {
   await updateDoc(ref('books', book.id), { done, log, updatedAt: serverTimestamp() });
 }
 export const deleteBook = (id) => deleteDoc(ref('books', id));
+// 매일 하는 교재: 이날부터 번호를 n으로 (선생님이 새 교재를 주셨을 때)
+export const setDailyStart = (id, date, n) => updateDoc(ref('books', id), { [`resets.${date}`]: Number(n) });
+export const setTeacherSeen = (id, date) => updateDoc(ref('books', id), { teacherSeen: date });
 
 // 진도 계산: 오늘까지 와 있어야 할 쪽수와 하루 권장 분량
 export function bookPlan(b) {

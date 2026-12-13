@@ -8,7 +8,31 @@ export const DEFAULT_WEEK = () => ({
   3: { mode: 'time', start: '19:30', end: '20:10' }, 4: { mode: 'time', start: '19:30', end: '20:10' },
   5: { mode: 'time', start: '19:30', end: '20:10' }, 6: { mode: 'off' }
 });
-export const hasPlan = (b) => !!(b && b.plan && b.plan.on);
+export const hasPlan = (b) => !!(b && b.plan && b.plan.on && b.kind !== 'daily');
+// ================= 매일 하는 교재 (학습지·단어장: 끝내는 날 없이 요일마다 정해진 분량) =================
+export const isDaily = (b) => !!b && b.kind === 'daily';
+export const dailyOn = (b) => isDaily(b) && !!(b.plan && b.plan.on);
+const dmemo = new Map();
+// 기준일(시작일이나 선생님 오는 날 고친 번호)부터 그날 전까지 공부 날 수
+function dailyIndex(b, d) {
+  const resets = Object.entries(b.resets || {}).filter(([x]) => x <= d).sort((x, y) => (x[0] < y[0] ? 1 : -1));
+  const [from, no] = resets[0] || [b.plan.startDate || d, Number((b.daily || {}).start) || 0];
+  const key = JSON.stringify([b.id, d, from, b.plan.week, b.plan.links, b.over, state.events.map((e) => e.skipDates), linksOf(b).map((L) => [L.days, L.over, L.startDate, L.until])]);
+  if (dmemo.has(key)) return { no, idx: dmemo.get(key) };
+  const ev = skipEvents(); let idx = 0;
+  for (let x = from, g = 0; x < d && g < 800; x = addDays(x, 1), g++) if (isStudyDay(b, x, ev)) idx++;
+  if (dmemo.size > 3000) dmemo.clear();
+  dmemo.set(key, idx);
+  return { no, idx };
+}
+export function dailyRange(b, d) {
+  const dl = b.daily || {}; const per = Math.max(1, Number(dl.per) || 1); const unit = dl.unit || '쪽';
+  if (!(Number(dl.start) > 0) && !Object.keys(b.resets || {}).some((x) => x <= d)) return { label: `${per}${unit}`, from: 0, to: 0 };
+  const { no, idx } = dailyIndex(b, d);
+  const from = no + idx * per, to = from + per - 1;
+  const pre = dl.prefix ? dl.prefix.trim() + ' ' : '';
+  return { from, to, label: per === 1 ? `${pre}${from}${pre ? '' : unit}` : `${pre}${from}~${to}${pre ? '' : unit}` };
+}
 
 // 단원 목록을 "할 일 하나하나(회차)"로 펼쳐요
 export function sessionsOf(b) {
@@ -217,6 +241,16 @@ export function bookItems(date) {
   const out = [];
   const today = ymd();
   for (const b of state.books) {
+    if (isDaily(b)) {
+      if (!dailyOn(b) || (b.plan.startDate && date < b.plan.startDate)) continue;
+      const key = `${date}_bk_${b.id}`; const comp = state.comps[key];
+      const pts = b.plan.points ?? 30; const cam = !!b.plan.camCheck && isPremium();
+      if (comp) { out.push({ kind: 'book', daily: true, id: b.id, key, title: `${b.name} · ${comp.sessionTitle || ''}`, full: '', start: comp.start || '', end: comp.end || '', note: '', leisure: false, points: pts, cam, status: comp.status, sessionIdx: 0, n: 1, page: 0, any: !comp.start }); continue; }
+      if (!isStudyDay(b, date)) continue;
+      const r = dailyRange(b, date); const t = timeFor(b, date);
+      out.push({ kind: 'book', daily: true, id: b.id, key, title: `${b.name} · ${r.label}`, sessionTitle: r.label, full: r.label, start: t.start, end: t.end, note: '', leisure: false, points: pts, cam, status: 'todo', sessionIdx: 0, n: 1, page: 0, any: !t.start });
+      continue;
+    }
     if (!hasPlan(b)) continue;
     const key = `${date}_bk_${b.id}`;
     const comp = state.comps[key];

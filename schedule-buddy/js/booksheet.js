@@ -39,7 +39,12 @@ export function planFormSection(bf) {
     </div>
     <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 분량(회차나 쪽수)이 오늘 할 일로 떠요</span></span>
       <button class="toggle ${plan.on ? 'on' : ''}" data-act="bfPlanOn" aria-pressed="${!!plan.on}">${plan.on ? '켜짐' : '꺼짐'}</button></div>
-    ${plan.on ? `
+    ${plan.on ? whenSection(plan) : ''}`;
+}
+
+// 언제부터·언제 할지·포인트·카메라 (문제집과 매일 하는 교재가 같이 써요)
+export function whenSection(plan) {
+  return `
       <div class="field"><label for="bf-startdate">언제부터 시작할까요?</label><input id="bf-startdate" class="inp" type="date" value="${esc(plan.startDate || ymd())}"></div>
       ${(() => { const hosts = state.schedules.filter((x) => x.type !== 'leisure' && x.kind !== 'school' && (!x.until || x.range));
         const titles = [...new Set(hosts.map((x) => x.title))].sort();
@@ -67,7 +72,7 @@ export function planFormSection(bf) {
         <div class="field"><label>완료 확인 ${premiumBadge}</label>${isPremium()
           ? `<button class="toggle ${plan.camCheck ? 'on' : ''}" data-act="bfCam" style="min-height:50px">${plan.camCheck ? '📷 카메라 켜짐' : '카메라 꺼짐'}</button>`
           : '<button class="toggle locked" data-act="upsellOpen" style="min-height:50px">🔒 카메라 확인</button>'}</div>
-      </div>` : ''}`;
+      </div>`;
 }
 
 export function readPlanForm(bf) {

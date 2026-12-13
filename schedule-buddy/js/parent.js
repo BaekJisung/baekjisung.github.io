@@ -1,9 +1,9 @@
 // 부모 화면
 import { kidPushOff } from './store.js';
-import { ALARM_OPTS, alarmList, setBookLink } from './store.js';
+import { ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
-import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
+import { whenSection, planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable, bookDailyInline, colorOf, strongOf } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -91,6 +91,16 @@ export function parentView(ctx) {
     editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days], once: s.range ? '' : (s.until || ''), range: !!s.range, rangeFrom: s.range ? (s.startDate || ymd()) : '', rangeTo: s.range ? s.until : '', linkBooks: state.books.filter((b) => linkIds(b).includes(s.id)).map((b) => b.id) }; rerender(); } },
     ...formHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
+    reviewToggle: () => { state.ui.reviewOpen = !state.ui.reviewOpen; rerender(); },
+    revSet: async (el) => { const [k, v] = el.dataset.arg.split('|'); try { await setReview(ymd(), [k], v); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
+    revAll: async (el) => { const keys = reviewable(itemsFor(ymd())).map((i) => i.key); try { await setReview(ymd(), keys, el.dataset.arg); toast(el.dataset.arg === 'carry' ? '내일 밀린 숙제로 남겨요' : '오늘 것은 넘어가요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
+    revDefault: async () => { try { await saveKidFields(state.kid, { reviewDefault: reviewDefault() === 'carry' ? 'skip' : 'carry' }); } catch (e) { toast('저장하지 못했어요'); } },
+    teacherOk: async (el) => { try { await setTeacherSeen(el.dataset.arg, ymd()); toast('확인했어요'); } catch (e) { toast('저장하지 못했어요'); } },
+    teacherSet: async (el) => {
+      const [id, d] = el.dataset.arg.split('|'); const v = Number((document.getElementById('tc-' + id) || {}).value);
+      if (!(v > 0)) { toast('번호를 숫자로 넣어 주세요'); return; }
+      try { await setDailyStart(id, d, v); await setTeacherSeen(id, ymd()); toast(`${fmtMD(d)}부터 ${v}번으로 이어 갈게요`); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
+    },
     editBook: (el) => { const b = state.books.find((x) => x.id === el.dataset.arg); if (b) { ui.bookForm = JSON.parse(JSON.stringify({ ...b, createdAt: null, updatedAt: null })); if (b.plan && !b.plan.week) ui.bookForm.plan.week = DEFAULT_WEEK(); rerender(); } },
     ...bookHandlers(),
     logOpen: (el) => { ui.logBook = ui.logBook === el.dataset.arg ? null : el.dataset.arg; rerender(); },
@@ -157,6 +167,8 @@ function todayTab() {
   const tomorrow = itemsFor(addDays(ymd(), 1));
   return `
     ${onboardCard()}
+    ${teacherCard()}
+    ${reviewCard()}
     ${overlapCard()}
     ${kidPushCard()}
     ${roleAskCard()}
@@ -467,6 +479,28 @@ function formHandlers() {
 const BSTAT = {
   ahead: ['앞서는 중', 'green'], on: ['목표대로', 'blue'], behind: ['조금 뒤처짐', 'orange'], finished: ['다 끝냄', 'green']
 };
+// 매일 하는 교재 카드: 이번 주 체크표와 오늘 분량
+function dailyCard(b, canEdit) {
+  const today = ymd(); const mon = addDays(today, -((parseYmd(today).getDay() + 6) % 7));
+  const week = [...Array(7)].map((_, i) => addDays(mon, i));
+  const st = (d) => { const c = state.comps[`${d}_bk_${b.id}`]; if (c) return c.status === 'approved' ? 'ok' : 'done'; if (!isStudyDay(b, d)) return 'off'; return d < today ? 'miss' : d === today ? 'today' : 'todo'; };
+  const marks = week.map((d) => [d, st(d)]);
+  const study = marks.filter(([, x]) => x !== 'off');
+  const doneN = study.filter(([, x]) => x === 'ok' || x === 'done').length;
+  const dl = b.daily || {}; const t = b.teacher || {};
+  const todayItem = itemsFor(today).flatMap((i) => [i, ...(i.books || [])]).find((i) => i.key === `${today}_bk_${b.id}`);
+  const icon2 = { ok: '✓', done: '✓', miss: '✕', today: '오늘', todo: '', off: '–' };
+  return `<div class="card">
+    <div class="row between"><h2>${esc(b.name)}</h2><span class="chip ${t.on ? 'purple' : 'blue'}">${t.on ? `선생님 ${DAYS[t.day]}요일` : '🔁 매일'}</span></div>
+    <div class="row between wrap"><p class="lbl">하루 ${esc(dl.per)}${esc(dl.unit || '쪽')}${dl.prefix || dl.start ? ` · 다음 ${esc(dailyRange(b, todayItem && todayItem.status === 'todo' ? today : addDays(today, 1)).label)}` : ''}</p><p class="lbl"><b>이번 주 ${doneN}/${study.length}일</b></p></div>
+    <div class="dw">${marks.map(([d, x]) => `<div class="dw-d ${x}"><span>${DAYS[parseYmd(d).getDay()]}</span><b>${icon2[x]}</b></div>`).join('')}</div>
+    ${todayItem ? `<div class="bd-row today"><span class="bd-d">오늘</span><span class="grow"><b>${esc(todayItem.sessionTitle || todayItem.title.split(' · ').slice(1).join(' · '))}</b>${todayItem.start ? `<span class="lbl"> · ${esc(todayItem.start)}</span>` : ''}</span>${todayItem.status === 'approved' ? '<span class="chip green bd-st">완료 ✓</span>' : todayItem.status === 'done' ? '<span class="chip blue bd-st">완료</span>' : ''}</div>` : '<p class="lbl" style="margin:8px 0">오늘은 쉬는 날이에요</p>'}
+    <div class="row bd-bar">
+      <button class="btn soft small grow" data-act="histOpen" data-arg="${esc(b.id)}">📖 공부 기록</button>
+      ${canEdit ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button><button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
+    </div>
+  </div>`;
+}
 // 목표보다 몇 회차(쪽) 빠른지
 function aheadText(b, pages) {
   const n = aheadBy(b);
@@ -477,6 +511,7 @@ function aheadText(b, pages) {
 export function bookCards(canEdit) {
   if (!state.books.length) return '';
   return state.books.map((b) => {
+    if (isDaily(b)) return dailyCard(b, canEdit);
     const planned = hasPlan(b);
     const p = bookPlan(b);
     let st, cls, pct, left, right;
@@ -531,19 +566,48 @@ function progTab() {
     <p class="lbl center">교재를 수정해서 단원(목차)을 넣으면 단원별로 언제 하면 되는지 보여줘요.</p>`;
 }
 
+// 선생님이 오시는 교재인지 (오시는 날 부모님께 진도를 확인하라고 알려줘요)
+function teacherField(bf) {
+  const t = bf.teacher || {};
+  return `<div class="field"><label>선생님이 오시나요? <span class="opt">(방문 학습지·과외)</span></label>
+    <div class="row wrap"><button class="chip-sel ${!t.on ? 'on' : ''}" data-act="bfTeacher" data-arg="off">안 오세요</button>
+    ${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip-sel ${t.on && Number(t.day) === d ? 'on' : ''}" data-act="bfTeacher" data-arg="${d}">${DAYS[d]}요일</button>`).join('')}</div>
+    ${t.on ? `<p class="lbl">${DAYS[t.day]}요일마다 "진도·번호가 맞나요?" 하고 확인 카드를 띄워 드려요.</p>` : ''}</div>`;
+}
+// 매일 하는 교재: 하루 분량과 번호(쪽·장·단어 번호 등은 앱이 이어서 매겨요)
+function dailyFields(bf) {
+  const d = bf.daily || (bf.daily = { per: 10, unit: '쪽', prefix: '', start: '' });
+  return `<div class="grid2">
+      <div class="field"><label for="d-per">하루 분량</label><input id="d-per" class="inp" type="number" inputmode="numeric" min="1" value="${esc(d.per)}"></div>
+      <div class="field"><label>단위</label><div class="row wrap">${['쪽', '장', '개', '번'].map((u) => `<button class="chip-sel ${d.unit === u ? 'on' : ''}" data-act="bfUnit" data-arg="${u}">${u}</button>`).join('')}</div></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="d-prefix">앞 글자 <span class="opt">(선택)</span></label><input id="d-prefix" class="inp" value="${esc(d.prefix || '')}" placeholder="예: C, Day" maxlength="10"></div>
+      <div class="field"><label for="d-start">시작 번호 <span class="opt">(선택)</span></label><input id="d-start" class="inp" type="number" inputmode="numeric" min="1" value="${esc(d.start || '')}" placeholder="예: 41"></div>
+    </div>
+    <p class="lbl">번호를 넣으면 날마다 이어서 매겨요. 예: 하루 10쪽, C 41부터 → 월 C 41~50, 화 C 51~60 … 끝내는 날은 없어요.</p>
+    ${whenSection(bf.plan)}`;
+}
 function bookForm() {
   const bf = state.ui.bookForm;
   const editing = !!bf.id;
+  const daily = bf.kind === 'daily';
+  if (daily && (!bf.plan || !bf.plan.week)) bf.plan = { on: true, week: { 0: { mode: 'off' }, 1: { mode: 'any' }, 2: { mode: 'any' }, 3: { mode: 'any' }, 4: { mode: 'any' }, 5: { mode: 'any' }, 6: { mode: 'any' } }, points: 30, camCheck: true, startDate: ymd(), ...(bf.plan || {}) };
+  if (daily) bf.plan.on = true;
   return `
     <div class="top"><button class="back" data-act="bookCancel" aria-label="뒤로">${icon.back}</button><div class="grow"><h1>${editing ? '교재 수정' : '교재 등록'}</h1></div></div>
     <div class="card">
-      <div class="field"><label for="b-name">교재 이름</label><input id="b-name" class="inp" value="${esc(bf.name)}" placeholder="예: 수학 개념서" maxlength="40"></div>
-      <div class="grid2">
+      ${editing ? '' : `<div class="field"><label>어떤 교재인가요?</label><div class="seg">
+        <button class="${!daily ? 'on' : ''}" data-act="bfKind" data-arg="">📚 문제집<br><span class="lbl">끝내는 날 있음</span></button>
+        <button class="${daily ? 'on' : ''}" data-act="bfKind" data-arg="daily">🔁 매일 하는 교재<br><span class="lbl">학습지·단어장</span></button></div></div>`}
+      <div class="field"><label for="b-name">교재 이름</label><input id="b-name" class="inp" value="${esc(bf.name)}" placeholder="${daily ? '예: 구몬 수학, 영단어장' : '예: 수학 개념서'}" maxlength="40"></div>
+      ${teacherField(bf)}
+      ${daily ? dailyFields(bf) : `<div class="grid2">
         <div class="field"><label for="b-total">전체 쪽수</label><input id="b-total" class="inp" type="number" inputmode="numeric" min="1" value="${esc(bf.total)}" placeholder="180"></div>
         <div class="field"><label for="b-done">지금 한 쪽수</label><input id="b-done" class="inp" type="number" inputmode="numeric" min="0" value="${esc(bf.done || 0)}"></div>
       </div>
       <div class="field"><label for="b-due">언제까지 끝낼까요?</label><input id="b-due" class="inp" type="date" value="${esc(bf.due)}" min="${ymd()}"></div>
-      ${planFormSection(bf)}
+      ${planFormSection(bf)}`}
       <p class="err" id="b-err" hidden></p>
     </div>
     ${bf._tight ? `<div class="card fit-ask" role="alert">
@@ -572,7 +636,9 @@ function bookForm() {
 
 function readBookForm() {
   const bf = state.ui.bookForm; const g = (id) => document.getElementById(id);
-  if (g('b-name')) { bf.name = g('b-name').value; bf.total = g('b-total').value; bf.done = g('b-done').value; bf.due = g('b-due').value; }
+  if (g('b-name')) bf.name = g('b-name').value;
+  if (g('b-total')) { bf.total = g('b-total').value; bf.done = g('b-done').value; bf.due = g('b-due').value; }
+  if (g('d-per')) { bf.daily = { ...(bf.daily || {}), per: g('d-per').value, prefix: g('d-prefix').value.trim(), start: g('d-start').value }; }
   readPlanForm(bf);
   return bf;
 }
@@ -580,6 +646,9 @@ function readBookForm() {
 function bookHandlers() {
   const handlers = {
     bookCancel: () => { state.ui.bookForm = null; rerender(); },
+    bfKind: (el) => { const bf = readBookForm(); bf.kind = el.dataset.arg || undefined; if (!bf.kind && bf.plan) bf.plan = { ...bf.plan, on: false }; if (bf.kind === 'daily' && !(bf.plan && bf.plan.on)) bf.plan = { ...(bf.plan || {}), on: true, startDate: (bf.plan && bf.plan.startDate) || ymd(), points: 30, camCheck: true, week: { 0: { mode: 'off' }, 1: { mode: 'any' }, 2: { mode: 'any' }, 3: { mode: 'any' }, 4: { mode: 'any' }, 5: { mode: 'any' }, 6: { mode: 'any' } } }; rerender(); },
+    bfUnit: (el) => { const bf = readBookForm(); bf.daily = { ...(bf.daily || {}), unit: el.dataset.arg }; rerender(); },
+    bfTeacher: (el) => { const bf = readBookForm(); bf.teacher = el.dataset.arg === 'off' ? { on: false } : { on: true, day: Number(el.dataset.arg) }; rerender(); },
     sibKey: (el) => { const bf = readBookForm(); bf._sibUse = el.dataset.arg === 'yes'; if (!bf._sibUse) bf._sib = null; else bf._sib = { ...bf._sib }; handlers.bookSave(); },
     tightFix: (el) => {
       const bf = readBookForm(); const t = bf._tight; if (!t) return;
@@ -596,7 +665,21 @@ function bookHandlers() {
     kidGrade: async (el) => { try { await saveKidFields(state.kid, { grade: Number(el.value) || null }); toast('학년을 저장했어요'); } catch (e) { toast('저장하지 못했어요'); } },
     bookSave: async () => {
       const bf = readBookForm();
-      const data = { name: bf.name || '', total: bf.total, done: bf.done, due: bf.due };
+      if (bf.kind === 'daily') {
+        const err = document.getElementById('b-err');
+        const fail = (m) => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center' }); };
+        if (!(bf.name || '').trim()) return fail('교재 이름을 적어주세요.');
+        if (!(Number(bf.daily.per) > 0)) return fail('하루 분량을 숫자로 넣어주세요.');
+        const linked = linkIds(bf).length;
+        if (!linked && !Object.values(bf.plan.week).some((r) => r.mode !== 'off')) return fail('하는 요일을 하루 이상 정해주세요.');
+        const bad = !linked && Object.entries(bf.plan.week).find(([, r]) => r.mode === 'time' && !r.start);
+        if (bad) return fail(`${DAYS[bad[0]]}요일 시작 시간을 넣어주세요.`);
+        const data = { name: bf.name, total: 1, done: 0, due: '', kind: 'daily', daily: { per: Number(bf.daily.per), unit: bf.daily.unit || '쪽', prefix: bf.daily.prefix || '', start: Number(bf.daily.start) || 0 }, teacher: bf.teacher, plan: { ...bf.plan, on: true } };
+        try { const bid = await saveBook(data, bf.id); state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast('저장했어요. 요일마다 하루 분량을 오늘 할 일에 넣었어요'); rerender(); }
+        catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+        return;
+      }
+      const data = { name: bf.name || '', total: bf.total, done: bf.done, due: bf.due, teacher: bf.teacher };
       const err = document.getElementById('b-err');
       const fail = (m) => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center' }); };
       if (!data.name.trim()) return fail('교재 이름을 적어주세요.');
@@ -651,6 +734,44 @@ function bookHandlers() {
     }
   };
   return handlers;
+}
+
+// 하루 마무리: 저녁 8시부터 오늘 못 한 것을 어떻게 할지 정해요
+function reviewCard() {
+  const today = ymd();
+  const now = new Date();
+  if (now.getHours() < 20 && !state.ui.reviewOpen) return '';
+  const list = reviewable(itemsFor(today));
+  if (!list.length) return '';
+  const def = reviewDefault();
+  const label = (i) => i.title.replace(/^📌 /, '');
+  return `<div class="card review-card">
+    <div class="row between"><h2>🌙 오늘 못 한 것 ${list.length}개</h2>${state.ui.reviewOpen && now.getHours() < 20 ? '<button class="btn ghost small" data-act="reviewToggle">닫기</button>' : ''}</div>
+    <p class="lbl">하루가 끝나기 전에 정해 주세요. 남기면 내일 할 일에 📌 밀린 숙제로 떠요.</p>
+    ${list.map((i) => { const v = reviewOf(today, i.key); return `<div class="rv-row"><p class="grow">${esc(label(i))}</p>
+      <div class="mini-seg"><button class="${v === 'carry' ? 'on' : ''}" data-act="revSet" data-arg="${esc(i.key)}|carry">남기기</button><button class="${v === 'skip' ? 'on' : ''}" data-act="revSet" data-arg="${esc(i.key)}|skip">넘어가기</button></div></div>`; }).join('')}
+    <div class="row"><button class="btn soft small grow" data-act="revAll" data-arg="carry">모두 남기기</button><button class="btn soft small grow" data-act="revAll" data-arg="skip">모두 넘어가기</button></div>
+    <p class="lbl rv-def">정하지 않으면 자정에 <b>${def === 'carry' ? '밀린 숙제로 남겨요' : '넘어가요'}</b> · <button class="link-btn" data-act="revDefault">${def === 'carry' ? '넘어가기로' : '남기기로'} 바꾸기</button></p>
+  </div>`;
+}
+// 선생님 오시는 날: 진도·번호 확인
+function teacherCard() {
+  const today = ymd(); const wd = parseYmd(today).getDay();
+  const bs = state.books.filter((b) => b.teacher && b.teacher.on && Number(b.teacher.day) === wd && b.teacherSeen !== today);
+  if (!bs.length) return '';
+  return bs.map((b) => {
+    const daily = isDaily(b) && ((b.daily || {}).start || Object.keys(b.resets || {}).length);
+    let nd = today; for (let g = 0; g < 14 && !isStudyDay(b, nd); g++) nd = addDays(nd, 1);
+    const r = daily ? dailyRange(b, nd) : null;
+    return `<div class="card teacher-card">
+      <h2>👩‍🏫 오늘 ${esc(b.name)} 선생님 오시는 날</h2>
+      ${daily ? `<p>${fmtMD(nd)}부터 할 번호: <b>${esc(r.label)}</b><br>선생님이 주신 교재와 맞나요?</p>
+        <div class="row"><input id="tc-${esc(b.id)}" class="inp grow" type="number" inputmode="numeric" placeholder="새 시작 번호" value="${r.from || ''}"><button class="btn soft" data-act="teacherSet" data-arg="${esc(b.id)}|${nd}">번호 바꾸기</button></div>
+        <button class="btn primary full" data-act="teacherOk" data-arg="${esc(b.id)}">맞아요</button>`
+        : `<p>선생님이 진도나 분량을 바꾸셨으면 교재를 고쳐 주세요.</p>
+        <div class="row"><button class="btn soft grow" data-act="editBook" data-arg="${esc(b.id)}">교재 고치기</button><button class="btn primary grow" data-act="teacherOk" data-arg="${esc(b.id)}">그대로예요</button></div>`}
+    </div>`;
+  }).join('');
 }
 
 // 아이 폰 알림이 꺼져 있을 때
