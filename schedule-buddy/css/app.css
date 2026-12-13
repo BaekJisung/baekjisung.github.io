@@ -769,3 +769,8 @@ button.bd-row.today { background: var(--blue-soft); }
 /* 마법사 안의 항목 제목(단원과 회차, 단원마다 추가로 하는 것 등)도 질문처럼 크게 */
 .wz-body .field > label { font-size: 22px; font-weight: 800; color: var(--text, #111827); line-height: 1.35; margin: 18px 0 10px; display: block; }
 .wz-body .field > label .opt { font-size: 15px; font-weight: 500; }
+/* 교재 등록: 주간 스케줄표에서 일정 눌러 고르기 */
+.lk-grid { touch-action: auto; }
+.lk-col { touch-action: auto !important; }
+.lk-blk { position: absolute; border: 1.5px solid #BFD3FB; background: #EEF4FF; color: #1E3A8A; border-radius: 6px; font: inherit; font-size: 10px; line-height: 1.15; padding: 2px; overflow: hidden; text-align: center; word-break: keep-all; cursor: pointer; }
+.lk-blk.on { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700; }

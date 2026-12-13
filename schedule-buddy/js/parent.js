@@ -641,7 +641,7 @@ const BK_VIEWS = {
     <div class="col-btns wz-when">
       <button class="wz-opt ${bf._whenMode === 'sched' ? 'on' : ''}" data-act="bkWhen" data-arg="sched"><b>📌 이미 스케줄에 있어요</b><span class="lbl">넣어 둔 일정 시간에 이 교재를 해요</span></button>
       <button class="wz-opt ${bf._whenMode === 'new' ? 'on' : ''}" data-act="bkWhen" data-arg="new"><b>🆕 아직 스케줄에 없는 새 시간이에요</b><span class="lbl">다음 화면에서 요일과 시간을 정해요</span></button></div>
-    ${bf._whenMode === 'sched' ? `<h2 class="wz-q">어떤 일정 시간에 할까요?</h2><p class="lbl">여러 개 고를 수 있어요.</p>${linkField(bf.plan, true).replace('<label>언제 할까요?</label>', '')}` : ''}`,
+    ${bf._whenMode === 'sched' ? `<h2 class="wz-q">어떤 일정 시간에 할까요?</h2><p class="lbl">스케줄표에서 일정을 눌러 고르세요. 같은 이름의 일정은 요일이 달라도 한꺼번에 골라져요. 여러 개 고를 수 있어요.</p>${linkGrid(bf)}` : ''}`,
   days: (bf) => { const wk = bookWk(bf); return `<h2 class="wz-q">무슨 요일에 하나요?</h2>
     <div class="daybar wz-days">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<button class="day ${wk.days.includes(i) ? 'on' : ''} ${i === 0 ? 'sun' : ''}" data-act="bkDay" data-arg="${i}" aria-pressed="${wk.days.includes(i)}">${DAYS[i]}</button>`).join('')}</div>
     ${wk.days.length ? `<h2 class="wz-q">몇 시에 하나요?</h2>${timeGrid(wk, ' 칠하지 않은 요일은 시간 없이 "그날 아무 때나" 해요.')}` : ''}`; },
@@ -672,6 +672,28 @@ const BK_VIEWS = {
       ${bf.id ? '<button class="btn ghost full" data-act="bookDelete">이 교재 지우기</button>' : ''}`;
   }
 };
+// 이미 있는 일정을 주간 스케줄표에서 눌러 고르기
+function linkGrid(bf) {
+  const R = 12; const ORD = [1, 2, 3, 4, 5, 6, 0];
+  const toMin = (t) => { const [h, m] = String(t || '0:0').split(':').map(Number); return h * 60 + (m || 0); };
+  const hosts = state.schedules.filter((x) => x.type !== 'leisure' && x.kind !== 'school' && (!x.until || x.range) && x.start && (x.days || []).length);
+  if (!hosts.length) return '<p class="lbl">아직 넣어 둔 일정이 없어요. 이전으로 가서 "새 시간"을 골라 주세요.</p>';
+  const ids = linkIds(bf);
+  let lo = 24 * 60, hi = 0;
+  hosts.forEach((x) => { lo = Math.min(lo, Math.floor(toMin(x.start) / 60) * 60); hi = Math.max(hi, Math.ceil(toMin(x.end || x.start) / 60) * 60 || toMin(x.start) + 60); });
+  lo = Math.min(lo, 14 * 60); hi = Math.max(hi, lo + 4 * 60);
+  const picked = [...new Set(hosts.filter((x) => ids.includes(x.id)).map((x) => x.title))];
+  const cols = ORD.map((d) => {
+    const items = hosts.filter((x) => x.days.includes(d)).map((x) => ({ x, a: toMin(x.start), b: Math.max(toMin(x.end || '') || toMin(x.start) + 30, toMin(x.start) + 30) })).sort((p, q) => p.a - q.a);
+    const lanes = []; items.forEach((it) => { let l = lanes.findIndex((end) => end <= it.a); if (l < 0) { l = lanes.length; lanes.push(0); } lanes[l] = it.b; it.l = l; });
+    const n = Math.max(1, lanes.length);
+    return `<div class="tg-col on lk-col">${items.map((it) => { const on = ids.includes(it.x.id); return `<button class="lk-blk ${on ? 'on' : ''}" data-act="bfLink" data-arg="${esc(it.x.title)}" style="top:${(it.a - lo) / 15 * R}px;height:${(it.b - it.a) / 15 * R - 2}px;left:calc(${(it.l / n) * 100}% + 1px);width:calc(${100 / n}% - 2px)" aria-pressed="${on}">${on ? '✓ ' : ''}${esc(it.x.title)}</button>`; }).join('')}</div>`;
+  }).join('');
+  return `<div class="wz-thead"><div class="wz-times">${picked.length ? picked.map((t) => `<span class="set"><b>📌</b> ${esc(t)}</span>`).join('') : '<span>아직 안 골랐어요</span>'}</div>
+      <div class="tg-head"><span></span>${ORD.map((d) => `<span class="on ${d === 0 ? 'sun' : ''}">${DAYS[d]}</span>`).join('')}</div></div>
+    <div class="tg lk-grid" style="--row:${R}px"><div class="tg-body" style="height:${(hi - lo) / 15 * R}px">
+      <div class="tg-hours">${[...Array((hi - lo) / 60)].map((_, i) => `<span style="top:${i * 4 * R}px">${(lo / 60 + i) % 24}시</span>`).join('')}</div>${cols}</div></div>`;
+}
 // 요일·시간표 칸 상태 (plan.week ↔ 고른 요일 + 칠한 시간)
 function bookWk(bf) {
   if (!bf._wk && !bf.id && bf.kind !== 'daily') bf._wk = { days: [], dayTimes: {} }; // 새 문제집은 빈 표에서 시작
