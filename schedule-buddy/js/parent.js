@@ -4,7 +4,7 @@ import { ALARM_OPTS, alarmList, setBookLink } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
-import { bookTable, colorOf, strongOf } from './timetable.js';
+import { bookTable, bookDailyInline, colorOf, strongOf } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
 import { catchupSheet, catchupHandlers } from './catchup.js';
@@ -497,7 +497,7 @@ export function bookCards(canEdit) {
       <div class="bar"><div style="width:${pct}%"></div></div>
       <div class="row between wrap"><p class="lbl">${left}</p><p class="lbl">${right}</p></div>
       ${planSummaryHtml(b)}
-      ${unitList(b)}
+      ${hasPlan(b) ? bookDailyInline(b) : unitList(b)}
       ${state.ui.logBook === b.id ? `
         <div class="row">
           <label for="log-${esc(b.id)}" class="lbl">몇 쪽까지 했나요?</label>

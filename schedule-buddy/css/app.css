@@ -648,3 +648,15 @@ input[type=date].inp, input[type=time].inp { min-width: 0; width: 100%; max-widt
 .tt.big .tt-off-lbl { font-size: 14px; }
 .tt-bk { display: block; font-size: 10px; line-height: 1.2; opacity: .8; margin-top: 2px; word-break: keep-all; overflow: hidden; max-height: 2.4em; }
 .tt.big .tt-bk { font-size: 12px; }
+.bd { margin-top: 12px; border-top: 1px dashed var(--line, #E5E7EB); padding-top: 10px; }
+.bd-h { font-weight: 700; margin: 0 0 6px; }
+.bd-row { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; }
+.bd-row + .bd-row { margin-top: 4px; }
+.bd-row.today { background: var(--blue-soft); }
+.bd-row.done b { color: var(--muted); }
+.bd-row.rest { background: #FFF4E5; color: #9A3412; }
+.bd-d { flex: 0 0 auto; width: 64px; white-space: nowrap; font-size: 14px; color: var(--muted); }
+.bd-row.today .bd-d { color: var(--blue-dark); font-weight: 700; }
+.bd-none { margin: 4px 0; }
+.bd-tg { margin-top: 6px; }
+.bd-list { margin-top: 6px; max-height: 420px; overflow-y: auto; }

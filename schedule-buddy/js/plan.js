@@ -178,6 +178,7 @@ export function unitList(b) {
 }
 export function unitHandlers() {
   return {
-    unitsToggle: (el) => { const u = state.ui.unitsOpen = state.ui.unitsOpen || {}; u[el.dataset.arg] = !u[el.dataset.arg]; rerender(); }
+    unitsToggle: (el) => { const u = state.ui.unitsOpen = state.ui.unitsOpen || {}; u[el.dataset.arg] = !u[el.dataset.arg]; rerender(); },
+    dailyToggle: (el) => { const u = state.ui.dailyOpen = state.ui.dailyOpen || {}; u[el.dataset.arg] = !u[el.dataset.arg]; rerender(); }
   };
 }
