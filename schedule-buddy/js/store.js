@@ -20,7 +20,7 @@ export const rerender = () => { cancelAnimationFrame(raf); raf = requestAnimatio
 export const fid = () => state.profile.familyId;
 // 아이 레벨: 포인트와 따로, 진도·완료를 잘하면 올라가요 (올리는 기준은 나중에 정해요)
 export const kidLevel = () => Math.max(1, Number((kidDoc() || {}).level) || 1);
-export const lvBadge = () => `<span class="lv-badge">Lv. ${kidLevel()}</span>`;
+export const lvBadge = () => `<span class="lv-badge"><small>Lv.</small><b>${kidLevel()}</b></span>`;
 // 가족이 같이 쓰는 것과 아이별로 따로 쓰는 것
 const FAMILY_COLS = new Set(['events', 'notify', 'meta', 'members', 'devices', 'rides', 'kids']);
 const base = (name) => (FAMILY_COLS.has(name) ? ['families', fid()] : ['families', fid(), 'kids', state.kid]);

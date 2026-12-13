@@ -74,8 +74,8 @@ export function childView() {
       ${''/* AI 채점은 뺐어요 */}
       <div class="card pts-card">
         <div class="row between">
-          <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
-          <div class="lv-col">${lvBadge()}${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}</div>
+          <div class="grow"><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +${p.pending}점 <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
+          ${lvBadge()}
         </div>
       </div>
 
@@ -112,8 +112,8 @@ export function childView() {
       ${kt === 'books' ? (state.books.length ? `<div class="row between"><h2 class="section-title">교재 진도</h2><button class="btn soft small" data-act="histOpen" data-arg="all">📖 내 공부 기록</button></div>${bookCards(false)}` : '<div class="card"><p class="lbl">아직 교재가 없어요. 부모님이 교재를 넣으면 여기에 나와요.</p></div>') : ''}
       ${kt === 'reward' ? `      <div class="card pts-card">
         <div class="row between">
-          <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
-          <div class="lv-col">${lvBadge()}${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}</div>
+          <div class="grow"><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +${p.pending}점 <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
+          ${lvBadge()}
         </div>
         ${news.pts.length ? `<div class="news">
           ${news.pts.map((l) => `<p>${dot(true)}${l.kind === 'bonus' ? `🎉 칭찬 포인트 <b>+${l.amount}점</b>${l.reason ? ' · ' + esc(l.reason) : ''}` : `🎁 <b>${esc(l.reason || l.title || '보상')}</b> 받았어요!`}</p>`).join('')}
