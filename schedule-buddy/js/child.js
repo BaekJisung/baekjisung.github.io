@@ -90,8 +90,8 @@ export function childView() {
                 return `${prog ? `<p class="lbl">${prog}</p>` : ''}${note ? `<p class="lbl">${esc(note)}</p>` : ''}${tags.length ? `<div class="s-tags">${tags.map((t) => `<span>${t}</span>`).join('')}</div>` : ''}`; })()}</div>
             ${i.leisure ? '<span class="chip purple">놀이</span>'
               : i.status === 'todo' ? `<button class="btn primary small ${(state.highlight === i.id || state.highlight === 'bk_' + i.id) ? 'glow' : ''}" data-act="done" data-arg="${esc(i.key)}">완료</button>`
-              : i.status === 'done' ? `<button class="chip-btn orange" data-act="undo" data-arg="${esc(i.key)}" aria-label="완료 취소">확인 대기</button>`
-              : '<span class="chip">확인 완료 ✓</span>'}
+              : i.status === 'done' ? `<button class="chip-btn orange st2" data-act="undo" data-arg="${esc(i.key)}" aria-label="확인 대기 · 누르면 완료 취소">확인<br>대기</button>`
+              : '<span class="chip st2">확인<br>완료 ✓</span>'}
           </div>`).join('') : '<p class="lbl">오늘은 정해진 일이 없어요. 부모님이 일정을 넣으면 여기에 나와요.</p>'}
         ${work.length ? '<p class="lbl">완료를 누르면 부모님이 확인해요. 잘못 눌렀으면 \'확인 대기\'를 한 번 더 누르면 취소돼요.</p>' : ''}
       </div>

@@ -808,3 +808,4 @@ button.bd-row.today { background: var(--blue-soft); }
 .btn.ghost.del { color: #DC2626; }
 .note-box { background: var(--blue-soft, #EEF4FF); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
 .tt-off-part { position: absolute; left: 0; right: 0; z-index: 0; background-color: #FFF4E5; background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(234,145,40,.08) 8px 16px); overflow: hidden; }
+.st2 { flex: 0 0 auto; width: auto; min-width: 0; padding: 6px 12px; line-height: 1.25; text-align: center; white-space: nowrap; }
