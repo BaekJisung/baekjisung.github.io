@@ -63,7 +63,7 @@ export function wizardInit(fm) {
   if (!fm.cat) {
     if (fm.id) fm.cat = isLeisure(fm) ? 'play' : fm.kind === 'school' ? 'school' : fm.kind === 'academy' ? 'academy' : fm.kind === 'etc' ? 'etc' : fm.kind === 'sport' ? 'sport' : fm.camCheck ? 'homework' : 'study';
   }
-  if (fm.step == null) fm.step = fm.id ? 'save' : 'cat';
+  if (fm.step == null) fm.step = 'cat'; // 수정도 처음부터 차례로 (다음을 눌러 넘어가기)
   return fm;
 }
 
@@ -174,7 +174,7 @@ function stepAlarm(fm) {
 function stepSave(fm) {
   const c = catOf(fm); const days = pickedDays(fm);
   const r = fm.ride || {};
-  const row = (step, label, val) => `<button class="wz-sum" data-act="wzGo" data-arg="${step}"><span class="lbl">${label}</span><b>${val}</b><span class="go">바꾸기 ›</span></button>`;
+  const row = (step, label, val) => `<div class="wz-sum"><span class="lbl">${label}</span><b>${val}</b></div>`;
   const books = state.books.filter((b) => (fm.linkBooks || []).includes(b.id)).map((b) => b.name);
   const st = steps(fm);
   return `<h2 class="wz-q">이대로 저장할까요?</h2>
@@ -208,7 +208,6 @@ export function wizardView() {
     <div class="wz-nav">
       ${i > 0 ? '<button class="btn soft" data-act="wzPrev">← 이전</button>' : '<span></span>'}
       ${st[i] === 'save' ? '<button class="btn primary" data-act="wzSave">💾 저장하기</button>'
-        : fm._back && st[i] !== 'when' ? '<button class="btn primary" data-act="wzDone">✓ 다 고쳤어요</button>'
         : `<button class="btn primary" data-act="wzNext">${st[i + 1] === 'save' ? '다 했어요 →' : '다음 →'}</button>`}
     </div>`;
 }
@@ -245,14 +244,11 @@ export function wizardHandlers() {
   const next = () => {
     const fm = readWz(); const st = steps(fm); const i = st.indexOf(fm.step);
     const m = check(fm, fm.step); if (m) return showErr(m);
-    // 수정 중에 '바꾸기'로 들어왔으면 바로 정리 화면으로
-    if (fm._back && fm.step !== 'when') { fm._back = false; return go(fm, 'save'); }
     go(fm, st[Math.min(st.length - 1, i + 1)]);
   };
   return {
     wzNext: next,
-    wzPrev: () => { const fm = readWz(); const st = steps(fm); fm._back = false; go(fm, st[Math.max(0, st.indexOf(fm.step) - 1)]); },
-    wzGo: (el) => { const fm = readWz(); fm._back = true; go(fm, el.dataset.arg); },
+    wzPrev: () => { const fm = readWz(); const st = steps(fm); go(fm, st[Math.max(0, st.indexOf(fm.step) - 1)]); },
     wzCat: (el) => {
       const fm = readWz(); const c = allCats().find((x) => x[0] === el.dataset.arg); if (!c) return;
       fm.cat = c[0]; fm.type = c[3].type; fm.kind = c[3].kind;
@@ -261,7 +257,6 @@ export function wizardHandlers() {
       rerender();
     },
     wzHint: (el) => { const i = document.getElementById('wz-title'); if (i) i.value = el.dataset.arg; readWz(); rerender(); },
-    wzDone: () => { const fm = readWz(); const m = check(fm, fm.step); if (m) return showErr(m); if (fm.step === 'when') return go(fm, 'time'); fm._back = false; go(fm, 'save'); },
     wzCatAdd: () => { const fm = readWz(); fm._addCat = fm._addCat ? null : { emoji: '⭐', label: '', type: 'study' }; rerender(); },
     wzCatType: (el) => { const fm = state.ui.form; const g = (id) => document.getElementById(id); fm._addCat = { ...fm._addCat, emoji: g('wz-cemoji').value, label: g('wz-clabel').value, type: el.dataset.arg }; rerender(); },
     wzCatSave: async () => {
