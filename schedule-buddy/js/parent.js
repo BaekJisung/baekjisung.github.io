@@ -210,8 +210,8 @@ function todayTab() {
           <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">📘 교재 계획</p>' : ''}${i.changed ? '<p class="lbl">🔁 이날만 바뀐 일정</p>' : ''}${studyMins(i.key) ? `<p class="lbl">⏱ 공부 ${studyMins(i.key)}분</p>` : ''}
             ${photoRow(i)}</div>
           ${i.leisure ? `<span class="chip purple">놀이 ~${esc(i.end)}</span>`
-            : i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button>`
-            : `<span class="chip ${STATUS[i.status].cls}">${STATUS[i.status].t}</span>`}
+            : i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">완료 확인${i.points ? ' +' + i.points : ''}</button>`
+            : i.status === 'approved' ? '<span class="chip">✓ 완료</span>' : ''}
           ${i.kind === 'task' && i.status === 'todo' ? `<button class="icon-btn" data-act="delTask" data-arg="${esc(i.id)}" aria-label="할 일 지우기">${icon.trash}</button>` : ''}
           ${i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
           ${i.kind === 'schedule' && i.status === 'todo' ? `<button class="btn ghost small" data-act="schedItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
