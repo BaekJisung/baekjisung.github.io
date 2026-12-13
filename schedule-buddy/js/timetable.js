@@ -104,12 +104,16 @@ export function timetableGrid(editable, big = false, startDate = null, nDays = 7
   return `<div class="tt ${big ? 'big' : ''} ${N < 7 ? 'few' : ''}" style="--h:${H}px">
     <div class="tt-grid" style="grid-template-columns:${big ? 64 : 38}px repeat(${N}, minmax(${big ? 92 : 40}px, 1fr))">
       <div class="tt-hd tt-corner">시간</div>
-      ${days.map((d) => { const wd = parseYmd(d).getDay(); return `<div class="tt-hd ${d === today ? 'today' : ''} ${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''}">${DAYS[wd]}${opts.weekly ? '' : `<span>${parseYmd(d).getDate()}</span>`}${skip.has(d) ? '<em>쉼</em>' : ''}</div>`; }).join('')}
+      ${days.map((d) => { const wd = parseYmd(d).getDay(); return `<div class="tt-hd ${d === today ? 'today' : ''} ${wd === 0 ? 'sun' : wd === 6 ? 'sat' : ''}">${DAYS[wd]}${opts.weekly ? '' : `<span>${parseYmd(d).getDate()}</span>`}${skip.has(d) ? '<em>쉼</em>' : !opts.weekly && state.events.some((e) => (e.skipParts || {})[d]) ? '<em>반쉼</em>' : ''}</div>`; }).join('')}
       ${anyRow ? `<div class="tt-time any">시간<br>미정</div>${days.map((d, k) => `<div class="tt-any">${per[k].filter((i) => !i.start).map((i) => `<span class="tt-chip ${i.status !== 'todo' ? 'done' : ''}" style="background:${colorOf(i)}">${i.status !== 'todo' ? '✓ ' : ''}${esc(keyOf(i))}</span>`).join('')}</div>`).join('')}` : ''}
       <div class="tt-times" style="height:${slots * H}px">${[...Array(slots)].map((_, k) => `<div class="${k === 0 ? 'first' : ''}" style="height:${H}px" data-t="${(lo + k * 30) % 60 === 0 || big ? hm(lo + k * 30) : ''}"></div>`).join('')}</div>
       <div class="tt-days" style="height:${slots * H}px;grid-column:2 / span ${N}">
         ${days.map((d) => { const ev = skip.has(d) ? state.events.find((e) => (e.skipDates || []).includes(d)) : null;
-          return `<div class="tt-col ${d === today ? 'today' : ''} ${ev ? 'off' : ''}">${ev ? `<div class="tt-off-lbl"><b>🌴</b><span>${esc(ev.title || '쉬는 날')}</span><i>공부 쉼</i></div>` : ''}</div>`; }).join('')}
+          // 일부 시간만 쉬는 날(여행 출발·도착일): 그 시간만 칠해요
+          const pe = !ev && !opts.weekly ? state.events.find((e) => (e.skipParts || {})[d]) : null; const pp = pe && pe.skipParts[d];
+          const pa = pp ? Math.max(lo, toMin(pp.from)) : 0, pz = pp ? Math.min(hi, pp.to === '24:00' ? 24 * 60 : toMin(pp.to)) : 0;
+          const part = pp && pz > pa ? `<div class="tt-off-part" style="top:${((pa - lo) / 30) * H}px;height:${((pz - pa) / 30) * H}px"><div class="tt-off-lbl"><b>🌴</b><span>${esc(pe.title || '쉬는 날')}</span><i>${pp.from === '00:00' ? `~${esc(pp.to)}` : `${esc(pp.from)}~`} 쉼</i></div></div>` : '';
+          return `<div class="tt-col ${d === today ? 'today' : ''} ${ev ? 'off' : ''}">${ev ? `<div class="tt-off-lbl"><b>🌴</b><span>${esc(ev.title || '쉬는 날')}</span><i>공부 쉼</i></div>` : ''}${part}</div>`; }).join('')}
         <div class="tt-layer">${blockHtml}</div>
       </div>
     </div>

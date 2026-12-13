@@ -574,7 +574,8 @@ export function bookCards(canEdit) {
     let st, cls, pct, left, right;
     if (planned) { // 메인 스케줄에 넣은 교재는 회차 기준 하나로만
       const ps = planSummary(b);
-      const goal = b.due ? `목표 : ${Number(b.due.slice(5, 7))}월 ${Number(b.due.slice(8, 10))}일` : ps.last ? `${Number(ps.last.slice(5, 7))}월 ${Number(ps.last.slice(8, 10))}일 끝 예정` : '목표 없음';
+      const gd = b.due || b.plan.goal || '';
+      const goal = gd ? `목표 : ${Number(gd.slice(5, 7))}월 ${Number(gd.slice(8, 10))}일` : ps.last ? `${Number(ps.last.slice(5, 7))}월 ${Number(ps.last.slice(8, 10))}일 끝 예정` : '목표 없음';
       [st, cls] = ps.done >= ps.total && ps.total ? ['완료', 'green'] : [goal, ps.late ? 'orange' : 'blue']; // 늦어질 것 같으면 주황
       if (pageMode(b)) { // 목차 없는 교재는 쪽수로 보여줘요
         const pg = ps.done >= ps.total ? b.total : pagesDone(b);
@@ -973,6 +974,11 @@ function bookHandlers() {
         bf._sibAsked = true;
       }
       const endAt = bySession && bf.plan.noDue ? previewEnd(bf).last : '';
+      if (bySession && bf.plan.noDue) { // 날짜 없이 회차대로: 처음 계산한 끝나는 날을 목표일로 (설정을 바꿨을 때만 다시 정해요)
+        const o = orig && orig.plan ? orig.plan : {};
+        const same = orig && o.noDue && o.goal && Number(o.perDay || 1) === Number(bf.plan.perDay || 1) && JSON.stringify(orig.units) === JSON.stringify(data.units) && JSON.stringify(o.extras || []) === JSON.stringify(bf.plan.extras || []) && JSON.stringify(o.extraW || {}) === JSON.stringify(bf.plan.extraW || {});
+        bf.plan.goal = same ? o.goal : endAt; data.plan = bf.plan;
+      } else if (bf.plan) delete bf.plan.goal;
       try { const remap = data._remap; delete data._remap; const bid = await saveBook(data, bf.id); if (remap && bid) await remapBookComps(bid, remap);
         if (bid && bf._sib && bf._sibUse) { const { id: _x, ...kd } = bf._sib.key; await setKidDoc(state.kid, 'keys', bid, { ...kd, from: bf._sib.kidName }); toast(`${bf._sib.kidName}의 정답지를 불러왔어요`); } state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(endAt ? `저장했어요. 이대로면 ${fmtMD(endAt)}에 끝나요` : bf.plan && bf.plan.on ? (!(data.units || []).length ? `저장했어요. ${fmtMD(data.due)}까지 하루 약 ${Math.ceil((Number(data.total) - Number(data.done)) / Math.max(1, fitCheck({ ...bf, id: bf.id || '_new', total: Number(data.total), done: Number(data.done), units: [], due: data.due, plan: bf.plan, sessDone: 0, over: {} }).days))}쪽씩 넣었어요` : packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}회차)` : '저장했어요. 메인 스케줄에 회차를 넣었어요') : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }

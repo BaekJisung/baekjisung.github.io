@@ -172,7 +172,8 @@ export function aheadBy(b) {
   if ((b.sessDone || 0) >= total) return null;
   // 끝낼 날짜에 맞춰 날마다 분량을 다시 나누므로: 날짜를 넘기면 넘친 만큼 '늦어요', 아니면 미리 한 만큼 '빨라요'
   const a = assignments(b);
-  if (b.due) { const over = Object.entries(a).filter(([d]) => d > b.due).reduce((n, [, x]) => n + [x, ...(x.extra || [])].reduce((m, y) => m + (y.n ?? 1), 0), 0); if (over) return -over; }
+  const lim = b.due || (b.plan.noDue && b.plan.goal) || '';
+  if (lim) { const over = Object.entries(a).filter(([d]) => d > lim).reduce((n, [, x]) => n + [x, ...(x.extra || [])].reduce((m, y) => m + (y.n ?? 1), 0), 0); if (over) return -over; }
   const today = ymd();
   return Object.entries(state.comps).filter(([k, c]) => k.includes('_bk_' + b.id) && k.slice(0, 10) > today).reduce((n, [, c]) => n + (c.n ?? 1), 0);
 }
@@ -374,7 +375,7 @@ export function planSummary(b) {
   const dates = Object.keys(map).sort();
   const last = dates[dates.length - 1];
   const maxN = Math.max(1, ...dates.map((d) => map[d].n || 1));
-  return { total: sessions.length, done: Math.min(b.sessDone || 0, sessions.length), last, late: !!(last && b.due && last > b.due), maxN, next: dates[0] ? { date: dates[0], ...map[dates[0]] } : null };
+  return { total: sessions.length, done: Math.min(b.sessDone || 0, sessions.length), last, late: !!(last && (b.due || b.plan.goal) && last > (b.due || b.plan.goal)), maxN, next: dates[0] ? { date: dates[0], ...map[dates[0]] } : null };
 }
 
 // 교재 회차를 그날 할 일로

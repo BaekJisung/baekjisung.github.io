@@ -2,7 +2,7 @@
 import {
   db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp, increment, deleteField
 } from './firebase.js';
-import { bookItems, upcomingTimed, assignments, linkOf, hostOn, linkIds, isDaily, isStudyDay } from './bookplan.js';
+import { computeAssign, bookItems, upcomingTimed, assignments, linkOf, hostOn, linkIds, isDaily, isStudyDay } from './bookplan.js';
 import { isPremium } from './member.js';
 import { ymd, addDays, toMin, daysBetween } from './util.js';
 
@@ -594,7 +594,7 @@ export async function saveEvent(ev) {
     if (days.length === 1) skipParts[days[0]] = { from: st || '00:00', to: et || '24:00' };
     else { if (st) skipParts[days[0]] = { from: st, to: '24:00' }; if (et) skipParts[days[days.length - 1]] = { from: '00:00', to: et }; }
   }
-  const skipDates = ev.policy === 'all' ? days.filter((d) => !skipParts[d]) : ev.policy === 'one' ? [ev.offDay || ev.start] : [];
+  const skipDates = ev.policy === 'all' ? days.filter((d) => !skipParts[d]) : ev.policy === 'one' ? (ev.offDays && ev.offDays.length ? ev.offDays : [ev.offDay || ev.start]) : [];
   // 종료일 미루기: 쉬는 날 수만큼 교재 끝날 날짜를 뒤로
   const shifts = {};
   if (ev.how === 'delay' && skipDates.length) {
@@ -604,8 +604,20 @@ export async function saveEvent(ev) {
       if (n) { shifts[b.id] = n; await updateDoc(ref('books', b.id), { due: addDays(b.due, n) }); }
     }
   }
+  // 날짜 없이 회차대로 하는 교재: 이 일정 때문에 끝나는 날이 늦어진 만큼 목표일도 뒤로
+  if (skipDates.length || Object.keys(skipParts).length) {
+    const lastOf = (b) => { const m = computeAssign(b, 'pack'); const ds = Object.keys(m).sort(); return ds[ds.length - 1] || ''; };
+    for (const b of state.books) {
+      if (b.due || !(b.plan && b.plan.noDue && b.plan.goal)) continue;
+      const before = lastOf(b);
+      state.events.push({ id: '_tmp', skipDates, skipParts });
+      const after = lastOf(b); state.events.pop();
+      const n = before && after ? daysBetween(before, after) : 0;
+      if (n > 0) { shifts[b.id] = n; await updateDoc(ref('books', b.id), { 'plan.goal': addDays(b.plan.goal, n) }); }
+    }
+  }
   await setDoc(ref('events', id), {
-    title: ev.title.trim(), start: ev.start, end: ev.end, startTime: st, endTime: et, policy: ev.policy, how: ev.how || 'delay', offDay: ev.offDay || '',
+    title: ev.title.trim(), start: ev.start, end: ev.end, startTime: st, endTime: et, policy: ev.policy, how: ev.how || 'delay', offDay: ev.offDay || '', offDays: ev.offDays || [],
     skipDates, skipParts, shifts, createdAt: serverTimestamp(), createdAtMs: Date.now()
   });
   return { skipDates, shifts };
@@ -614,6 +626,7 @@ export async function deleteEvent(ev) {
   for (const [bid, n] of Object.entries(ev.shifts || {})) {
     const b = state.books.find((x) => x.id === bid);
     if (b && b.due) await updateDoc(ref('books', bid), { due: addDays(b.due, -n) });
+    else if (b && b.plan && b.plan.goal) await updateDoc(ref('books', bid), { 'plan.goal': addDays(b.plan.goal, -n) });
   }
   await deleteDoc(ref('events', ev.id));
 }

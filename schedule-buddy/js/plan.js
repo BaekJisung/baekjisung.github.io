@@ -64,7 +64,7 @@ export function calendarView(editable) {
 function policyLabel(e) {
   if (e.policy === 'keep') return '공부는 평소대로';
   const how = e.how === 'spread' ? '다른 날에 나눠 담음' : '교재 종료일 미룸';
-  if (e.policy === 'one') return `${fmtMD(e.offDay || e.start)} 하루 쉼 · ${how}`;
+  if (e.policy === 'one') { const ds = (e.offDays && e.offDays.length ? e.offDays : [e.offDay || e.start]); return `${ds.map(fmtMD).join(', ')} 쉼 · ${how}`; }
   return `${(e.skipDates || []).length}일 쉼 · ${how}`;
 }
 
@@ -73,7 +73,7 @@ export function eventSheet() {
   const days = [];
   if (f.start && f.end && f.end >= f.start) for (let d = f.start; d <= f.end && days.length < 60; d = addDays(d, 1)) days.push(d);
   const studyCount = days.reduce((n, d) => n + itemsFor(d).filter((i) => !i.leisure).length, 0);
-  const skipN = f.policy === 'all' ? days.length : f.policy === 'one' ? 1 : 0;
+  const skipN = f.policy === 'all' ? days.length : f.policy === 'one' ? (f.offDays || []).filter((d) => days.includes(d)).length : 0;
   let impact = '';
   if (f.policy === 'keep') impact = '여행 중에도 평소 분량 그대로 해요. 스케줄과 아이의 폰 알림이 바뀌지 않아요.';
   else if (f.how === 'delay') impact = `${skipN}일 쉬어요. 그 기간 일정과 알림이 빠지고, 진행 중인 교재의 끝날 날짜가 쉬는 날만큼 뒤로 미뤄져요.`;
@@ -98,10 +98,10 @@ export function eventSheet() {
       <p class="big" style="font-weight:500">이 기간에 공부 일정이 <b>${studyCount}개</b> 있어요. 어떻게 할까요?</p>
       <div class="seg col">
         <button class="${f.policy === 'all' ? 'on' : ''}" data-act="evPolicy" data-arg="all">여행 기간 동안 공부 쉬기</button>
-        <button class="${f.policy === 'one' ? 'on' : ''}" data-act="evPolicy" data-arg="one">하루만 쉬기</button>
+        <button class="${f.policy === 'one' ? 'on' : ''}" data-act="evPolicy" data-arg="one">쉬는 날 지정</button>
         <button class="${f.policy === 'keep' ? 'on' : ''}" data-act="evPolicy" data-arg="keep">공부는 그대로 하기</button>
       </div>
-      ${f.policy === 'one' ? `<p class="lbl">쉴 날</p><div class="row wrap">${days.map((d) => `<button ${chip(f.offDay === d)} data-act="evOff" data-arg="${d}">${parseYmd(d).getDate()}일(${DAYS[parseYmd(d).getDay()]})</button>`).join('')}</div>` : ''}
+      ${f.policy === 'one' ? `<p class="lbl">쉴 날 (여러 날 고를 수 있어요)</p><div class="row wrap">${days.map((d) => `<button ${chip((f.offDays || []).includes(d))} data-act="evOff" data-arg="${d}">${parseYmd(d).getDate()}일(${DAYS[parseYmd(d).getDay()]})</button>`).join('')}</div>` : ''}
       ${f.policy !== 'keep' ? `<p class="lbl">쉬는 날 분량은</p><div class="row wrap">
         <button ${chip(f.how === 'delay')} data-act="evHow" data-arg="delay">교재 종료일 미루기</button>
         <button ${chip(f.how === 'spread')} data-act="evHow" data-arg="spread">다른 날에 나눠 담기</button></div>` : ''}
@@ -115,7 +115,7 @@ function readEv() {
   const f = state.ui.evForm; const g = (id) => document.getElementById(id);
   if (g('ev-title')) { f.title = g('ev-title').value; f.start = g('ev-start').value; f.end = g('ev-end').value || f.start; f.startTime = g('ev-st').value; f.endTime = g('ev-et').value; }
   if (f.end < f.start) f.end = f.start;
-  if (f.policy === 'one' && (!f.offDay || f.offDay < f.start || f.offDay > f.end)) f.offDay = f.start;
+  if (f.policy === 'one') f.offDays = (f.offDays || []).filter((d) => d >= f.start && d <= f.end);
   return f;
 }
 
@@ -129,11 +129,11 @@ export function planHandlers() {
     calPrev: () => { const [y, m] = (ui.calMonth || ymd().slice(0, 7)).split('-').map(Number); const d = new Date(y, m - 2, 1); ui.calMonth = ymd(d).slice(0, 7); rerender(); },
     calNext: () => { const [y, m] = (ui.calMonth || ymd().slice(0, 7)).split('-').map(Number); const d = new Date(y, m, 1); ui.calMonth = ymd(d).slice(0, 7); rerender(); },
     calPick: (el) => { ui.calSel = el.dataset.arg; rerender(); },
-    evNew: () => { const s = ui.calSel || ymd(); ui.evForm = { title: '', start: s, end: s, policy: 'all', how: 'delay', offDay: s }; rerender(); },
+    evNew: () => { const s = ui.calSel || ymd(); ui.evForm = { title: '', start: s, end: s, policy: 'all', how: 'delay', offDays: [] }; rerender(); },
     evClose: () => { if (rec) rec.stop(); ui.evForm = null; rerender(); },
     evPolicy: (el) => { readEv().policy = el.dataset.arg; rerender(); },
     evHow: (el) => { readEv().how = el.dataset.arg; rerender(); },
-    evOff: (el) => { readEv().offDay = el.dataset.arg; rerender(); },
+    evOff: (el) => { const f = readEv(); const d = el.dataset.arg; f.offDays = (f.offDays || []).includes(d) ? f.offDays.filter((x) => x !== d) : [...(f.offDays || []), d].sort(); rerender(); },
     evMic: (el) => {
       if (rec) { rec.stop(); return; }
       const inp = document.getElementById('ev-title'); el.classList.add('listening');
@@ -144,6 +144,7 @@ export function planHandlers() {
       const fail = (m) => { err.textContent = m; err.hidden = false; };
       if (!f.title.trim()) return fail('일정 이름을 적어주세요.');
       if (!f.start) return fail('날짜를 골라주세요.');
+      if (f.policy === 'one' && !(f.offDays || []).length) return fail('쉴 날을 하루 이상 골라주세요.');
       el.disabled = true;
       try {
         const r = await saveEvent(f);
