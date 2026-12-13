@@ -630,7 +630,7 @@ function dailyFields(bf) {
   const d = bf.daily || (bf.daily = { per: 10, unit: '쪽', prefix: '', start: '' });
   return `<div class="grid2">
       <div class="field"><label for="d-per">하루 분량</label><input id="d-per" class="inp" value="${esc(d.per)}" placeholder="예: 10, 1과, B 61~70" maxlength="20"></div>
-      <div class="field"><label>단위</label><div class="row wrap">${['쪽', '장', '개', '번', '하루분', '하루치'].map((u) => `<button class="chip-sel ${d.unit === u ? 'on' : ''}" data-act="bfUnit" data-arg="${u}">${u}</button>`).join('')}</div></div>
+      <div class="field"><label>단위</label><div class="row wrap">${['쪽', '장', '개', '번', '회차', '하루분'].map((u) => `<button class="chip-sel ${d.unit === u ? 'on' : ''}" data-act="bfUnit" data-arg="${u}">${u}</button>`).join('')}</div></div>
     </div>
     <div class="grid2">
       <div class="field"><label for="d-prefix">앞 글자 <span class="opt">(선택)</span></label><input id="d-prefix" class="inp" value="${esc(d.prefix || '')}" placeholder="예: C, Day" maxlength="10"></div>
