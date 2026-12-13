@@ -138,7 +138,7 @@ export function ttImportHandlers() {
           await saveSchedule({
             title: x.title, days: x.days, start: x.start, end: x.end, note: x.note, kind: pr.kind, cat: c[0],
             type: pr.type, alarm: pr.kind !== 'school', askArrival: !!pr.askArrival,
-            points: pr.points ?? (pr.type === 'leisure' ? 0 : 30), camCheck: !!pr.camCheck
+            points: pr.points ?? 0, camCheck: !!pr.camCheck
           });
         }
         ui.ttImport = null; ui.schedView = 'week'; toast(`일정 ${list.length}개를 넣었어요`);

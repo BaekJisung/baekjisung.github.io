@@ -89,7 +89,7 @@ export function parentView(ctx) {
       if (q.end && g('qend')) g('qend').value = q.end;
       if (q.start || q.date) toast('내용을 확인하고 추가를 눌러 주세요');
     }),
-    newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '', type: 'study', points: 30, camCheck: false }; rerender(); },
+    newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '', type: 'study', points: 0, camCheck: false }; rerender(); },
     delSched: (el) => { const [id, d] = el.dataset.arg.split('|'); ui.delSched = { id, day: d === '' ? '' : Number(d) }; rerender(); },
     delClose: () => { ui.delSched = null; rerender(); },
     delDo: async (el) => {
@@ -104,7 +104,7 @@ export function parentView(ctx) {
         ui.delSched = null; rerender();
       } catch (e) { console.error(e); el.disabled = false; toast('지우지 못했어요'); }
     },
-    editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days], once: s.range ? '' : (s.until || ''), range: !!s.range, rangeFrom: s.range ? (s.startDate || ymd()) : '', rangeTo: s.range ? s.until : '', linkBooks: state.books.filter((b) => linkIds(b).includes(s.id)).map((b) => b.id) }; rerender(); } },
+    editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 0, ...s, days: [...s.days], once: s.range ? '' : (s.until || ''), range: !!s.range, rangeFrom: s.range ? (s.startDate || ymd()) : '', rangeTo: s.range ? s.until : '', linkBooks: state.books.filter((b) => linkIds(b).includes(s.id)).map((b) => b.id) }; rerender(); } },
     ...formHandlers(),
     ...wizardHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
@@ -325,7 +325,7 @@ function dayView() {
       ${list.length ? list.map((s) => `
         <div class="list-item">
           <div class="time">${esc(s.start)}<span class="lbl">${esc(s.end)}</span></div>
-          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.range ? `<b class="tag-range ${s.until < ymd() ? 'ended' : ''}">${s.startDate.slice(5).replace('-', '/').replace(/^0/, '')}~${s.until.slice(5).replace('-', '/').replace(/^0/, '')}${s.until < ymd() ? ' 끝남' : ''}</b> · ` : ''}${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${alarmText(s)}${s.type !== 'leisure' && (s.points ?? 30) ? ' · ' + (s.points ?? 30) + '점' : ''}${s.askArrival ? ' · 도착 묻기' : ''}</p></div>
+          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.range ? `<b class="tag-range ${s.until < ymd() ? 'ended' : ''}">${s.startDate.slice(5).replace('-', '/').replace(/^0/, '')}~${s.until.slice(5).replace('-', '/').replace(/^0/, '')}${s.until < ymd() ? ' 끝남' : ''}</b> · ` : ''}${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${alarmText(s)}${s.type !== 'leisure' && (s.points ?? 0) ? ' · ' + (s.points ?? 0) + '점' : ''}${s.askArrival ? ' · 도착 묻기' : ''}</p></div>
           <div class="pill-col"><button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button><button class="edit-pill del" data-act="delSched" data-arg="${esc(s.id)}|${d}">삭제</button></div>
         </div>`).join('') : (weeklyBookRows(d) ? '' : '<p class="lbl">아직 일정이 없어요.</p>')}
       ${weeklyBookRows(d)}
@@ -393,7 +393,7 @@ function scheduleForm() {
       ${fm.type !== 'leisure' && state.books.some((b) => b.plan && b.plan.on) ? (() => { const lb = fm.linkBooks || []; return `<div class="field"><label>이 시간에 할 교재 <span class="opt">(여러 권 고를 수 있어요)</span></label>
         <div class="row wrap">${state.books.filter((b) => b.plan && b.plan.on).map((b) => `<button class="chip-sel ${lb.includes(b.id) ? 'on' : ''}" data-act="formBook" data-arg="${esc(b.id)}" aria-pressed="${lb.includes(b.id)}">📘 ${esc(b.name)}</button>`).join('')}</div>
         ${lb.length ? '<p class="lbl">고른 교재는 이 일정 시간에 해요. 그날 분량이 이 일정 안에 같이 보이고, 포인트는 교재 포인트로 줘요.</p>' : ''}</div>`; })() : ''}
-      ${fm.type !== 'leisure' && !(fm.linkBooks || []).length ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 30)}"></div>` : ''}
+      ${fm.type !== 'leisure' && !(fm.linkBooks || []).length ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 0)}"></div>` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>시작할 때 도착했는지 아이에게 묻기<br><span class="lbl">학원처럼 가는 곳이면 켜주세요. 아이가 누르면 부모님께 알림이 가요</span></span>
         <button class="toggle ${fm.askArrival ? 'on' : ''}" data-act="formArrive" aria-pressed="${!!fm.askArrival}">${fm.askArrival ? '켜짐' : '꺼짐'}</button></div>` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>완료할 때 카메라로 숙제 확인 ${premiumBadge}<br><span class="lbl">숙제처럼 확인이 필요한 일정에 켜주세요</span></span>
@@ -634,7 +634,7 @@ function bookSteps(bf) {
   return st;
 }
 function bookInit(bf) {
-  if (!bf.plan) bf.plan = { on: !bf.id, week: DEFAULT_WEEK(), extras: [], points: 30, camCheck: true, alarm: true, startDate: ymd() };
+  if (!bf.plan) bf.plan = { on: !bf.id, week: DEFAULT_WEEK(), extras: [], points: 0, camCheck: true, alarm: true, startDate: ymd() };
   if (!bf.plan.week) bf.plan.week = DEFAULT_WEEK();
   if (!bf.plan.extras) bf.plan.extras = [];
   if (bf.kind === 'daily') { bf.plan.on = true; if (!bf.daily) bf.daily = { per: 10, unit: '쪽', prefix: '', start: '' }; }
@@ -676,7 +676,7 @@ const BK_VIEWS = {
     <div class="daybar wz-days">${[1, 2, 3, 4, 5, 6, 0].map((i) => `<button class="day ${wk.days.includes(i) ? 'on' : ''} ${i === 0 ? 'sun' : ''}" data-act="bkDay" data-arg="${i}" aria-pressed="${wk.days.includes(i)}">${DAYS[i]}</button>`).join('')}</div>
     ${wk.days.length ? `<h2 class="wz-q">몇 시에 하나요?</h2>${timeGrid(wk, ' 칠하지 않은 요일은 시간 없이 "그날 아무 때나" 해요.')}` : ''}`; },
   points: (bf) => `<h2 class="wz-q">하루 분량을 끝내면 몇 포인트 줄까요?</h2>
-    <div class="row wrap wz-hints">${[0, 10, 20, 30, 50].map((p) => `<button class="chip-sel big ${Number(bf.plan.points ?? 30) === p ? 'on' : ''}" data-act="bkPts" data-arg="${p}">${p}점</button>`).join('')}</div>
+    <div class="row wrap wz-hints">${[0, 10, 20, 30, 50].map((p) => `<button class="chip-sel big ${Number(bf.plan.points ?? 0) === p ? 'on' : ''}" data-act="bkPts" data-arg="${p}">${p}점</button>`).join('')}</div>
     ${pointsField(bf.plan)}`,
   save: (bf) => {
     const daily = bf.kind === 'daily'; const p = bf.plan || {}; const t = bf.teacher || {};
@@ -691,7 +691,7 @@ const BK_VIEWS = {
       ${daily ? row('하루 분량', `${esc(bf.daily.per)}${esc(bf.daily.unit || '쪽')}${bf.daily.start ? ` · ${esc(bf.daily.prefix || '')} ${esc(bf.daily.start)}부터` : ''}`)
         : row('쪽수', `${esc(bf.total)}쪽 (지금 ${esc(bf.done || 0)}쪽)`) + row('끝낼 날', fmtMD(bf.due)) + row('단원', units ? `${units}개` : '없음 (쪽수로 나눠요)')}
       ${row('선생님', t.on ? `${DAYS[t.day]}요일에 오세요` : '안 오세요')}
-      ${daily || p.on ? row('시작', fmtMD(p.startDate || ymd())) + row('언제', links.length ? links.map((x) => `📌 ${esc(x)} 시간에`).join(', ') : wk || '—') + row('포인트', `${p.points ?? 30}점${p.camCheck && isPremium() ? ' · 📷 사진 확인' : ''}`) : row('오늘 할 일', '안 넣어요 (진도만 기록)')}
+      ${daily || p.on ? row('시작', fmtMD(p.startDate || ymd())) + row('언제', links.length ? links.map((x) => `📌 ${esc(x)} 시간에`).join(', ') : wk || '—') + row('포인트', `${p.points ?? 0}점${p.camCheck && isPremium() ? ' · 📷 사진 확인' : ''}`) : row('오늘 할 일', '안 넣어요 (진도만 기록)')}
       </div>
       ${bf._sib ? `<div class="card fit-ask" role="alert">
         <h2>📚 예전에 ${esc(bf._sib.kidName)}가 했던 ${esc(bf._sib.bookName)}이네요</h2>
@@ -796,7 +796,7 @@ function bookHandlers() {
     bkPlan: (el) => { const bf = readBookForm(); bf.plan.on = el.dataset.arg === '1'; rerender(); },
     bkDue: (el) => { const bf = readBookForm(); bf.due = addDays(ymd(), Number(el.dataset.arg)); rerender(); },
     bkPts: (el) => { const bf = readBookForm(); bf.plan.points = Number(el.dataset.arg); rerender(); },
-    bfKind: (el) => { const bf = readBookForm(); const k = el.dataset.arg || undefined; if (k === bf.kind) return; bf.kind = k; bf.plan = { ...(bf.plan || {}), on: true, startDate: (bf.plan && bf.plan.startDate) || ymd(), points: (bf.plan && bf.plan.points) ?? 30, camCheck: true, week: k === 'daily' ? DAILY_WEEK() : DEFAULT_WEEK() }; rerender(); },
+    bfKind: (el) => { const bf = readBookForm(); const k = el.dataset.arg || undefined; if (k === bf.kind) return; bf.kind = k; bf.plan = { ...(bf.plan || {}), on: true, startDate: (bf.plan && bf.plan.startDate) || ymd(), points: (bf.plan && bf.plan.points) ?? 0, camCheck: true, week: k === 'daily' ? DAILY_WEEK() : DEFAULT_WEEK() }; rerender(); },
     bfUnit: (el) => { const bf = readBookForm(); bf.daily = { ...(bf.daily || {}), unit: el.dataset.arg }; rerender(); },
     bfTeacher: (el) => { const bf = readBookForm(); bf.teacher = el.dataset.arg === 'off' ? { on: false } : { on: true, day: Number(el.dataset.arg) }; rerender(); },
     sibKey: (el) => { const bf = readBookForm(); bf._sibUse = el.dataset.arg === 'yes'; if (!bf._sibUse) bf._sib = null; else bf._sib = { ...bf._sib }; handlers.bookSave(); },

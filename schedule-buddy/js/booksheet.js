@@ -12,7 +12,7 @@ const MODES = [['off', '안 함'], ['any', '아무 때나'], ['time', '시간']]
 
 // ---------- 교재 등록 화면의 "단원·회차"와 "언제 할까요" ----------
 export function planFormSection(bf) {
-  const plan = bf.plan || (bf.plan = { on: false, week: DEFAULT_WEEK(), extras: [], points: 30, camCheck: true, alarm: true, startDate: ymd() });
+  const plan = bf.plan || (bf.plan = { on: false, week: DEFAULT_WEEK(), extras: [], points: 0, camCheck: true, alarm: true, startDate: ymd() });
   const ex = plan.extras || [];
   const ai = bf._ai || (bf._ai = { imgs: [], text: '', busy: false, notes: null });
   return `${unitsSection(bf)}
@@ -81,7 +81,7 @@ export function weekField(plan) {
 }
 export function pointsField(plan) {
   return `<div class="grid2">
-        <div class="field"><label for="bf-points">하루 분량 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 30)}"></div>
+        <div class="field"><label for="bf-points">하루 분량 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 0)}"></div>
         <div class="field"><label>완료 확인 ${premiumBadge}</label>${isPremium()
           ? `<button class="toggle ${plan.camCheck ? 'on' : ''}" data-act="bfCam" style="min-height:50px">${plan.camCheck ? '📷 카메라 켜짐' : '카메라 꺼짐'}</button>`
           : '<button class="toggle locked" data-act="upsellOpen" style="min-height:50px">🔒 카메라 확인</button>'}</div>

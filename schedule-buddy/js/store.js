@@ -156,14 +156,14 @@ export function itemsFor(date) {
     const bst = books.length ? (books.every((bi) => bi.status === 'approved') ? 'approved' : books.every((bi) => bi.status !== 'todo') ? 'done' : 'todo') : '';
     items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end),
       note: books.length ? books.map((bi) => '📘 ' + bi.title).join('\n') + (s.note ? '\n' + s.note : '') : (s.note || ''), changed,
-      leisure, points: leisure ? 0 : books.length ? books.reduce((n, bi) => n + (bi.points || 0), 0) : (s.points ?? 30), cam: !leisure && (!!s.camCheck || books.some((bi) => bi.cam)) && isPremium(),
+      leisure, points: leisure ? 0 : books.length ? books.reduce((n, bi) => n + (bi.points || 0), 0) : (s.points ?? 0), cam: !leisure && (!!s.camCheck || books.some((bi) => bi.cam)) && isPremium(),
       skind: s.kind || (leisure ? 'leisure' : /학교/.test(s.title || '') ? 'school' : 'study'), arrive: !leisure && !!s.askArrival,
       status: books.length ? bst : (c ? c.status : 'todo'), doneAt: c && c.doneAt, ...(books.length ? { books } : {}) });
   });
   state.tasks.forEach((t) => {
     if (t.date !== date) return;
     items.push({ kind: 'task', id: t.id, key: t.id, title: t.title, start: t.time || '', end: '', note: t.note || '',
-      leisure: false, points: t.points ?? 20, cam: t.camCheck !== false && isPremium(), status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
+      leisure: false, points: t.points ?? 0, cam: t.camCheck !== false && isPremium(), status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
   });
   bks.forEach((x) => { if (!used.has(x.key)) items.push(x); });
   if (date === ymd()) carriedItems(date).forEach((x) => items.push(x));
@@ -214,7 +214,7 @@ export async function saveSchedule(data, id) {
     ...(data.once ? { startDate: data.once } : data.range ? { startDate: data.rangeFrom } : {}),
     kind: data.kind || (data.type === 'leisure' ? 'leisure' : (data.kind === undefined && /학교/.test(data.title || '') ? 'school' : 'study')),
     ride: data.ride && (data.ride.drop || data.ride.pick) ? { drop: !!data.ride.drop, pick: !!data.ride.pick, who: data.ride.who || '', ...(() => { const ls = (Array.isArray(data.ride.leads) && data.ride.leads.length ? data.ride.leads : [Number(data.ride.lead) || 10]).map(Number).sort((a, b) => b - a); return { leads: ls, lead: ls[ls.length - 1] }; })() } : null,
-    cat: data.cat || '', type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
+    cat: data.cat || '', type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 0) || 0),
     updatedAt: serverTimestamp()
   };
   // 하루만 하는 일정을 다시 저장하면 '이날 쉬기' 같은 그날 변경은 지워요 (저장한 그대로 다시 살아나게)

@@ -305,7 +305,7 @@ export function ttHandlers() {
       if (kind === 'book') { const bk = state.books.find((x) => x.id === id); if (bk) { ui.tab = 'prog'; ui.bookForm = JSON.parse(JSON.stringify({ ...bk, createdAt: null, updatedAt: null })); if (bk.plan && !bk.plan.week) ui.bookForm.plan.week = DEFAULT_WEEK(); } rerender(); window.scrollTo(0, 0); return; }
       const sc = state.schedules.find((x) => x.id === id);
       ui.schedEdit = null; ui.bookEdit = null; ui.tab = 'sched'; ui.schedView = 'day';
-      if (sc) { ui.day = sc.days[0] ?? ui.day; ui.form = { type: 'study', points: 30, ...sc, days: [...sc.days] }; }
+      if (sc) { ui.day = sc.days[0] ?? ui.day; ui.form = { type: 'study', points: 0, ...sc, days: [...sc.days] }; }
       rerender(); window.scrollTo(0, 0);
     },
     ttClose: () => { ui.ttBig = false; rerender(); },

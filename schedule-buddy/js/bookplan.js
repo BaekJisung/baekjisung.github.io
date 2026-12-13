@@ -266,7 +266,7 @@ export function bookItems(date) {
     if (isDaily(b)) {
       if (!dailyOn(b) || (b.plan.startDate && date < b.plan.startDate)) continue;
       const key = `${date}_bk_${b.id}`; const comp = state.comps[key];
-      const pts = b.plan.points ?? 30; const cam = !!b.plan.camCheck && isPremium();
+      const pts = b.plan.points ?? 0; const cam = !!b.plan.camCheck && isPremium();
       if (comp) { out.push({ kind: 'book', daily: true, id: b.id, key, title: `${b.name} · ${comp.sessionTitle || ''}`, full: '', start: comp.start || '', end: comp.end || '', note: '', leisure: false, points: pts, cam, status: comp.status, sessionIdx: 0, n: 1, page: 0, any: !comp.start }); continue; }
       if (!isStudyDay(b, date)) continue;
       const r = dailyRange(b, date); const t = timeFor(b, date);
@@ -274,7 +274,7 @@ export function bookItems(date) {
       continue;
     }
     if (!hasPlan(b)) continue;
-    const pts = b.plan.points ?? 30; const cam = !!b.plan.camCheck && isPremium();
+    const pts = b.plan.points ?? 0; const cam = !!b.plan.camCheck && isPremium();
     const base = `${date}_bk_${b.id}`;
     // 이미 한 칸
     for (const key of compKeys) {

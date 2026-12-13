@@ -46,7 +46,7 @@ export function schedSheetHandlers() {
     seAll: () => {
       const s = state.schedules.find((x) => x.id === ui.schedEdit.id);
       ui.schedEdit = null; ui.bookEdit = null; ui.tab = 'sched'; ui.schedView = 'day';
-      if (s) { ui.day = s.days[0] ?? ui.day; ui.form = { type: 'study', points: 30, ...s, days: [...s.days] }; }
+      if (s) { ui.day = s.days[0] ?? ui.day; ui.form = { type: 'study', points: 0, ...s, days: [...s.days] }; }
       rerender(); window.scrollTo(0, 0);
     },
     seSave: async (el) => {

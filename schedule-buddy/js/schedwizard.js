@@ -14,7 +14,7 @@ export const CATS = [
   ['academy', '🏫', '학원', { type: 'study', kind: 'academy', askArrival: true }],
   ['school', '🎒', '학교', { type: 'study', kind: 'school', points: 0 }],
   ['arts', '🎹', '예체능', { type: 'study', kind: 'academy', askArrival: true }],
-  ['sport', '⚽', '운동', { type: 'study', kind: 'sport', askArrival: true, points: 20 }],
+  ['sport', '⚽', '운동', { type: 'study', kind: 'sport', askArrival: true }],
   ['play', '🧸', '놀이', { type: 'leisure', kind: 'leisure' }],
   ['rest', '🎮', '여가', { type: 'leisure', kind: 'leisure' }],
   ['hospital', '🏥', '병원·치과', { type: 'study', kind: 'etc', points: 0 }],
@@ -165,8 +165,8 @@ function stepBooks(fm) {
 }
 function stepPoints(fm) {
   return `<h2 class="wz-q">완료하면 몇 포인트 줄까요?</h2>
-    <div class="row wrap wz-hints">${[0, 10, 20, 30, 50].map((p) => `<button class="chip-sel ${Number(fm.points ?? 30) === p ? 'on' : ''}" data-act="wzPoints" data-arg="${p}">${p}점</button>`).join('')}</div>
-    <input id="wz-points" class="inp big-inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 30)}">`;
+    <div class="row wrap wz-hints">${[0, 10, 20, 30, 50].map((p) => `<button class="chip-sel ${Number(fm.points ?? 0) === p ? 'on' : ''}" data-act="wzPoints" data-arg="${p}">${p}점</button>`).join('')}</div>
+    <input id="wz-points" class="inp big-inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 0)}">`;
 }
 const yesNo = (q, sub, on, act, extra = '') => `<h2 class="wz-q">${q} ${extra}</h2><p class="lbl">${sub}</p>
   <div class="col-btns"><button class="wz-opt ${on ? 'on' : ''}" data-act="${act}" data-arg="1">네, 켜 주세요</button><button class="wz-opt ${!on ? 'on' : ''}" data-act="${act}" data-arg="0">아니요</button></div>`;
@@ -204,7 +204,7 @@ function stepSave(fm) {
     ${row('when', '언제', fm.once ? `${fmtMD(fm.once)} 하루만` : `${fm.range ? `${fmtMD(fm.rangeFrom)}~${fmtMD(fm.rangeTo)} · ` : '매주 '}${ORDER.filter((d) => days.includes(d)).map((d) => DAYS[d]).join('·')}`)}
     ${row('time', '시간', ORDER.filter((d) => days.includes(d)).map((d) => fm.dayTimes[d] ? `${DAYS[d]} ${fm.dayTimes[d].start}~${fm.dayTimes[d].end}` : `${DAYS[d]} —`).join('<br>'))}
     ${st.includes('books') ? row('books', '교재', books.length ? esc(books.join(', ')) : '없음') : ''}
-    ${st.includes('points') ? row('points', '포인트', `${fm.points ?? 30}점`) : ''}
+    ${st.includes('points') ? row('points', '포인트', `${fm.points ?? 0}점`) : ''}
     ${st.includes('arrive') ? row('arrive', '도착 확인', fm.askArrival ? '켜짐' : '꺼짐') : ''}
     ${st.includes('cam') ? row('cam', '사진 확인', fm.camCheck ? '켜짐' : '꺼짐') : ''}
     ${row('ride', '픽드랍', r.drop || r.pick ? `${r.drop && r.pick ? '둘 다' : r.drop ? '데려다주기' : '데리러 가기'} · ${leadsOf(r).map((m) => (m === 60 ? '1시간' : m + '분')).join(', ')} 전` : '없음')}
@@ -273,7 +273,7 @@ export function wizardHandlers() {
     wzCat: (el) => {
       const fm = readWz(); const c = allCats().find((x) => x[0] === el.dataset.arg); if (!c) return;
       fm.cat = c[0]; fm.type = c[3].type; fm.kind = c[3].kind;
-      if (!fm.id) { fm.askArrival = !!c[3].askArrival; fm.camCheck = !!c[3].camCheck; fm.points = c[3].points ?? 30; }
+      if (!fm.id) { fm.askArrival = !!c[3].askArrival; fm.camCheck = !!c[3].camCheck; fm.points = c[3].points ?? 0; }
       if (fm.type === 'leisure') { fm.linkBooks = []; fm.points = 0; }
       rerender();
     },
