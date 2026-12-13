@@ -188,7 +188,7 @@ export function bookSheet() {
     <div class="sheet-back" data-act="beClose"></div>
     <div class="sheet" role="dialog" aria-label="교재 일정 바꾸기">
       <div class="row between"><h2 style="font-size:18px">${esc(b.name)}</h2><button class="icon-btn" data-act="beClose" aria-label="닫기">✕</button></div>
-      <p class="lbl">${fmtMD(d)} ${DAYS[wd]}요일${a ? ` · ${esc(a.session.title)}` : ''}${t.start ? ` · ${esc(t.start)}~${esc(t.end)}` : ' · 아무 때나'}${over ? ' · 이날만 바뀐 일정' : ''}</p>
+      <p class="lbl">${fmtMD(d)} ${DAYS[wd]}요일${a ? ` · ${esc(a.session.short || a.session.title)}` : ''}${t.start ? ` · ${esc(t.start)}~${esc(t.end)}` : ' · 아무 때나'}${over ? ' · 이날만 바뀐 일정' : ''}</p>
       <div class="seg col">
         ${[['time', '이날만 시간 바꾸기'], ['skip', '미루기 (뒤 회차가 전부 한 칸씩 밀려요)'], ['move', '다른 날에 하기 (뒤 일정은 그대로)'], ['week', `매주 ${DAYS[wd]}요일 바꾸기`]].map(([k, l]) => `<button class="${opt === k ? 'on' : ''}" data-act="beOpt" data-arg="${k}">${l}</button>`).join('')}
       </div>

@@ -162,7 +162,6 @@ export function ttInfoSheet(editable) {
     <div class="sheet tt-info" role="dialog" aria-label="일정 자세히">
       <div class="tt-info-top" style="background:${x.color}">
         <p class="tt-info-title">${esc(x.title)}</p>
-        ${x.full && !x.title.endsWith(x.full) ? `<p class="tt-info-full">${esc(x.full.replace(/ \+ /g, '\n'))}</p>` : ''}
         ${x.dates.every((o) => o.start === x.dates[0].start && o.end === x.dates[0].end)
           ? `<p class="tt-info-time">${esc(x.start)}${x.end ? ' ~ ' + esc(x.end) : ''}</p>
         <p class="tt-info-days">${x.dates.map((o) => `${DAYNAME[parseYmd(o.d).getDay()]}(${parseYmd(o.d).getDate()}일)`).join(' · ')}</p>`

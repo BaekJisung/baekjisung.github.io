@@ -43,7 +43,7 @@ export function historyView() {
       ${rows.length ? Object.entries(byMonth).map(([mo, rs]) => `<h3 class="grade-page">${Number(mo.slice(0, 4))}년 ${Number(mo.slice(5))}월 <span class="lbl">${rs.length}번</span></h3>
         ${rs.map((r) => `<div class="hist-row">
           <span class="hist-date">${parseYmd(r.date).getDate()}일<span class="lbl">${DAYS[parseYmd(r.date).getDay()]}</span></span>
-          <div class="grow"><p>${r.book && tab === 'all' ? `<span class="lbl">${esc(r.book)}</span> ` : ''}<b>${esc(r.what)}</b></p>${r.full && r.full !== r.what ? `<p class="lbl">${esc(r.full.replace(/ \+ /g, ', '))}</p>` : ''}</div>
+          <div class="grow"><p>${r.book && tab === 'all' ? `<span class="lbl">${esc(r.book)}</span> ` : ''}<b>${esc(r.what)}</b></p></div>
           <span class="hist-st">${r.status === 'approved' ? '✅' : '☑️'}${r.m ? `<span class="lbl">${r.m}분</span>` : ''}</span></div>`).join('')}`).join('')
         : '<p class="lbl">아직 완료한 기록이 없어요.</p>'}
       <p class="lbl">☑️ 완료 (부모님 확인 전) · ✅ 확인 완료</p>
