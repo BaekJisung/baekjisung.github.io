@@ -4,7 +4,7 @@ import { childGradeCards, childGradeDot, gradeHandlers } from './grade.js';
 import {
   state, rerender, childName, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck,
   arrive, arrivalKey
-} from './store.js';
+  , lvBadge } from './store.js';
 import { openCamera } from './camera.js';
 import { aiCheckMissing } from './ai.js';
 import { pushStatus, enablePush } from './push.js';
@@ -75,7 +75,7 @@ export function childView() {
       <div class="card pts-card">
         <div class="row between">
           <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
-          ${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}
+          <div class="lv-col">${lvBadge()}${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}</div>
         </div>
       </div>
 
@@ -113,7 +113,7 @@ export function childView() {
       ${kt === 'reward' ? `      <div class="card pts-card">
         <div class="row between">
           <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
-          ${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}
+          <div class="lv-col">${lvBadge()}${p.pending ? `<p class="pending">확인 대기 +${p.pending}점<br><span>부모님이 확인하면 확정돼요</span></p>` : ''}</div>
         </div>
         ${news.pts.length ? `<div class="news">
           ${news.pts.map((l) => `<p>${dot(true)}${l.kind === 'bonus' ? `🎉 칭찬 포인트 <b>+${l.amount}점</b>${l.reason ? ' · ' + esc(l.reason) : ''}` : `🎁 <b>${esc(l.reason || l.title || '보상')}</b> 받았어요!`}</p>`).join('')}
