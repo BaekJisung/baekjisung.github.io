@@ -2,7 +2,7 @@
 import { kidPushOff, setScheduleDays } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, remapBookComps, bookPlan, parseUnits, unitsToText } from './store.js';
-import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
+import { weekView, calendarView, planHandlers, unitList, unitHandlers, eventSheet } from './plan.js';
 import { whenSection, planFormSection, unitsSection, extrasSection, tocNumSection, startField, linkField, weekField, pointsField, isLinked, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable, bookDailyInline, colorOf, strongOf } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
@@ -355,7 +355,9 @@ function dayView() {
           <div class="pill-col"><button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button><button class="edit-pill del" data-act="delSched" data-arg="${esc(s.id)}|">삭제</button></div>
         </div>`).join('')}</div>` : ''}
     <button class="btn primary full" data-act="newSched">${icon.mic('#fff', 18)} 일정 추가 (말로도 가능)</button>
-    <p class="lbl center">여기서 넣은 일정은 아이의 폰에 바로 보여요.</p>`;
+    <button class="btn soft full special-btn" data-act="evNew">+ Special Day <span class="lbl">(여행·쉬는 날)</span></button>
+    <p class="lbl center">여기서 넣은 일정은 아이의 폰에 바로 보여요.</p>
+    ${state.ui.evForm ? eventSheet() : ''}`;
 }
 
 // 일정 삭제: 여러 요일 일정이면 이 요일만 뺄지, 전체를 지울지 골라요

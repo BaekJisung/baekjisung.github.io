@@ -42,17 +42,17 @@ export function calendarView(editable) {
           if (!d) return '<span></span>';
           const ev = eventsOn(d);
           const items = itemsFor(d).filter((i) => !i.leisure);
-          const skip = ev.some((e) => (e.skipDates || []).includes(d));
+          const skip = ev.some((e) => (e.skipDates || []).includes(d)); const half = !skip && ev.some((e) => (e.skipParts || {})[d]);
           const wd = parseYmd(d).getDay();
           return `<button class="cal-cell ${d === today ? 'today' : ''} ${d === sel ? 'sel' : ''} ${ev.length ? 'ev' : ''}" data-act="calPick" data-arg="${d}" aria-label="${fmtMD(d)}">
             <span class="${wd === 0 ? 'sun' : ''}">${parseYmd(d).getDate()}</span>
-            <i>${skip ? '쉼' : items.length ? items.length + '개' : ''}</i></button>`;
+            <i>${skip ? '쉼' : half ? '반쉼' : items.length ? items.length + '개' : ''}</i></button>`;
         }).join('')}
       </div>
     </div>
     <div class="card">
       <div class="row between"><h2>${fmtMD(sel)} ${DAYS[parseYmd(sel).getDay()]}요일</h2></div>
-      ${selEvents.map((e) => `<div class="list-item"><span class="dot orange"></span><div class="grow"><p class="big">${esc(e.title)}</p><p class="lbl">${fmtMD(e.start)} ~ ${fmtMD(e.end)} · ${policyLabel(e)}</p></div>
+      ${selEvents.map((e) => `<div class="list-item"><span class="dot orange"></span><div class="grow"><p class="big">${esc(e.title)}</p><p class="lbl">${fmtMD(e.start)}${e.startTime ? ' ' + esc(e.startTime) : ''} ~ ${fmtMD(e.end)}${e.endTime ? ' ' + esc(e.endTime) : ''} · ${policyLabel(e)}</p></div>
         ${editable ? `<button class="btn ghost small" data-act="evDel" data-arg="${esc(e.id)}">지우기</button>` : ''}</div>`).join('')}
       ${selItems.map((i) => `<div class="list-item"><div class="time">${esc(i.start || '언제든')}</div><p class="grow" style="margin:0">${i.kind === 'book' ? '📘 ' : ''}${esc(i.title)}</p>${i.leisure ? '<span class="chip purple">놀이</span>' : ''}${editable && i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${sel}">변경</button>` : ''}${editable && i.kind === 'schedule' && i.status === 'todo' ? `<button class="btn ghost small" data-act="schedItem" data-arg="${esc(i.id)}|${sel}">변경</button>` : ''}</div>`).join('')}
       ${!selEvents.length && !selItems.length ? '<p class="lbl">이날은 일정이 없어요.</p>' : ''}
@@ -68,7 +68,7 @@ function policyLabel(e) {
   return `${(e.skipDates || []).length}일 쉼 · ${how}`;
 }
 
-function eventSheet() {
+export function eventSheet() {
   const f = state.ui.evForm;
   const days = [];
   if (f.start && f.end && f.end >= f.start) for (let d = f.start; d <= f.end && days.length < 60; d = addDays(d, 1)) days.push(d);
@@ -90,6 +90,11 @@ function eventSheet() {
         <div class="field"><label for="ev-start">시작</label><input id="ev-start" class="inp" type="date" value="${esc(f.start)}"></div>
         <div class="field"><label for="ev-end">끝</label><input id="ev-end" class="inp" type="date" value="${esc(f.end)}" min="${esc(f.start)}"></div>
       </div>
+      <div class="grid2">
+        <div class="field"><label for="ev-st">시작 시간 <span class="opt">(선택)</span></label><input id="ev-st" class="inp" type="time" value="${esc(f.startTime || '')}"></div>
+        <div class="field"><label for="ev-et">끝 시간 <span class="opt">(선택)</span></label><input id="ev-et" class="inp" type="time" value="${esc(f.endTime || '')}"></div>
+      </div>
+      <p class="lbl">시간을 넣으면 첫날은 그 시간부터, 마지막 날은 그 시간까지만 쉬어요. 예) 토 오후 3시 출발이면 오전 공부는 그대로. 비우면 하루 종일 쉬어요.</p>
       <p class="big" style="font-weight:500">이 기간에 공부 일정이 <b>${studyCount}개</b> 있어요. 어떻게 할까요?</p>
       <div class="seg col">
         <button class="${f.policy === 'all' ? 'on' : ''}" data-act="evPolicy" data-arg="all">여행 기간 동안 공부 쉬기</button>
@@ -108,7 +113,7 @@ function eventSheet() {
 
 function readEv() {
   const f = state.ui.evForm; const g = (id) => document.getElementById(id);
-  if (g('ev-title')) { f.title = g('ev-title').value; f.start = g('ev-start').value; f.end = g('ev-end').value || f.start; }
+  if (g('ev-title')) { f.title = g('ev-title').value; f.start = g('ev-start').value; f.end = g('ev-end').value || f.start; f.startTime = g('ev-st').value; f.endTime = g('ev-et').value; }
   if (f.end < f.start) f.end = f.start;
   if (f.policy === 'one' && (!f.offDay || f.offDay < f.start || f.offDay > f.end)) f.offDay = f.start;
   return f;

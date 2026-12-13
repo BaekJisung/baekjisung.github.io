@@ -127,6 +127,8 @@ export function readKidCol(kidId, name) {
 export const setKidDoc = (kidId, name, id, data) => setDoc(doc(db, 'families', fid(), 'kids', kidId, name, id), data);
 
 // ---- 오늘 할 일 목록 만들기 ----
+// 가족 일정이 그날 일부 시간만 쉬게 할 때: 그 시간에 시작하는 일정인지
+export const evPartSkip = (date, hm) => !!hm && state.events.some((e) => { const p = (e.skipParts || {})[date]; return p && hm >= p.from && hm < p.to; });
 export const skipSet = () => new Set(state.events.flatMap((e) => e.skipDates || []));
 export const eventsOn = (date) => state.events.filter((e) => e.start <= date && date <= e.end);
 
@@ -143,6 +145,7 @@ export function itemsFor(date) {
     if (o.skip) return; // 이날만 쉬기
     if (!o.extra) {
       if (skipDay) return; // 가족 일정으로 쉬는 날
+      if (s.start && evPartSkip(date, s.start)) return; // 여행 출발·도착 시간에 걸리는 일정
       if (!s.days || !s.days.includes(wd)) return;
       if (s.startDate && date < s.startDate) return;
       if (s.until && date > s.until) return; // 하루만 하는 일정
@@ -584,7 +587,14 @@ export async function saveEvent(ev) {
   const id = ev.id || newId('events');
   const days = [];
   for (let d = ev.start; d <= ev.end && days.length < 60; d = addDays(d, 1)) days.push(d);
-  const skipDates = ev.policy === 'all' ? days : ev.policy === 'one' ? [ev.offDay || ev.start] : [];
+  // 시간을 정하면 첫날은 그 시간부터, 마지막 날은 그 시간까지만 쉬어요 (그 밖의 시간 일정은 그대로)
+  const st = ev.policy === 'all' ? ev.startTime || '' : '', et = ev.policy === 'all' ? ev.endTime || '' : '';
+  const skipParts = {};
+  if (st || et) {
+    if (days.length === 1) skipParts[days[0]] = { from: st || '00:00', to: et || '24:00' };
+    else { if (st) skipParts[days[0]] = { from: st, to: '24:00' }; if (et) skipParts[days[days.length - 1]] = { from: '00:00', to: et }; }
+  }
+  const skipDates = ev.policy === 'all' ? days.filter((d) => !skipParts[d]) : ev.policy === 'one' ? [ev.offDay || ev.start] : [];
   // 종료일 미루기: 쉬는 날 수만큼 교재 끝날 날짜를 뒤로
   const shifts = {};
   if (ev.how === 'delay' && skipDates.length) {
@@ -595,8 +605,8 @@ export async function saveEvent(ev) {
     }
   }
   await setDoc(ref('events', id), {
-    title: ev.title.trim(), start: ev.start, end: ev.end, policy: ev.policy, how: ev.how || 'delay', offDay: ev.offDay || '',
-    skipDates, shifts, createdAt: serverTimestamp(), createdAtMs: Date.now()
+    title: ev.title.trim(), start: ev.start, end: ev.end, startTime: st, endTime: et, policy: ev.policy, how: ev.how || 'delay', offDay: ev.offDay || '',
+    skipDates, skipParts, shifts, createdAt: serverTimestamp(), createdAtMs: Date.now()
   });
   return { skipDates, shifts };
 }

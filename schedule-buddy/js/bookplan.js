@@ -17,7 +17,7 @@ const dmemo = new Map();
 function dailyIndex(b, d) {
   const resets = Object.entries(b.resets || {}).filter(([x]) => x <= d).sort((x, y) => (x[0] < y[0] ? 1 : -1));
   const [from, no] = resets[0] || [b.plan.startDate || d, Number((b.daily || {}).start) || 0];
-  const key = JSON.stringify([b.id, d, from, b.plan.week, b.plan.links, b.over, state.events.map((e) => e.skipDates), linksOf(b).map((L) => [L.days, L.over, L.startDate, L.until])]);
+  const key = JSON.stringify([b.id, d, from, b.plan.week, b.plan.links, b.over, state.events.map((e) => [e.skipDates, e.skipParts]), linksOf(b).map((L) => [L.days, L.over, L.startDate, L.until])]);
   if (dmemo.has(key)) return { no, idx: dmemo.get(key) };
   const ev = skipEvents(); let idx = 0;
   for (let x = from, g = 0; x < d && g < 800; x = addDays(x, 1), g++) if (isStudyDay(b, x, ev)) idx++;
@@ -181,6 +181,7 @@ export function isStudyDay(b, d, evSkip) {
   if (o && o.skip) return false;
   if (o && o.extra) return true;
   if ((evSkip || skipEvents()).has(d)) return false;
+  if (state.events.some((e) => (e.skipParts || {})[d])) { const t = timeFor(b, d); if (t.start && state.events.some((e) => { const p = (e.skipParts || {})[d]; return p && t.start >= p.from && t.start < p.to; })) return false; }
   if (b.plan.startDate && d < b.plan.startDate) return false;
   if (linksOf(b).length) return !!hostOn(b, d);
   const r = (b.plan.week || {})[parseYmd(d).getDay()];
@@ -347,7 +348,7 @@ export const joinS = (list) => (list.length === 1 ? list[0] : { unit: list[0].un
 
 export function assignments(b) {
   const today = ymd();
-  const sig = JSON.stringify([linksOf(b).map((L) => [L.id, L.days, L.start, L.end, L.startDate, L.until, L.over]), b.plan, b.over, b.units, b.total, b.due, b.sessDone, state.events.map((e) => e.skipDates), today, Object.keys(state.comps).filter((k) => k.includes('_bk_' + b.id)).sort().join()]);
+  const sig = JSON.stringify([linksOf(b).map((L) => [L.id, L.days, L.start, L.end, L.startDate, L.until, L.over]), b.plan, b.over, b.units, b.total, b.due, b.sessDone, state.events.map((e) => [e.skipDates, e.skipParts]), today, Object.keys(state.comps).filter((k) => k.includes('_bk_' + b.id)).sort().join()]);
   const c = memo.get(b.id);
   if (c && c.sig === sig) return c.map;
   const map = computeAssign(b, 'pack'); // 목표일에 맞춰 하루 분량을 저절로 늘려요
