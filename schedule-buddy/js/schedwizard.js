@@ -107,12 +107,16 @@ function gridRange(fm) {
   return [lo, hi];
 }
 function stepTime(fm) {
+  return `<h2 class="wz-q">몇 시에 하나요?</h2>${timeGrid(fm)}`;
+}
+// 시간표 칸을 손가락으로 칠하는 표 (일정 추가·교재 등록이 같이 써요)
+export const gridTarget = () => state.ui.form || (state.ui.bookForm && state.ui.bookForm._wk) || null;
+export function timeGrid(fm, note = '') {
   const days = pickedDays(fm);
   const [lo, hi] = gridRange(fm);
   const rows = (hi - lo) / 15;
   const tag = days.filter((d) => fm.dayTimes[d]).length;
-  return `<h2 class="wz-q">몇 시에 하나요?</h2>
-    <p class="lbl">고른 요일 칸을 손가락으로 위에서 아래로 끌어서 시간을 칠해 주세요. 15분 단위예요.</p>
+  return `<p class="lbl">고른 요일 칸을 손가락으로 위에서 아래로 끌어서 시간을 칠해 주세요. 15분 단위예요.${note}</p>
     ${tag && tag < days.length ? '<button class="link-btn" data-act="wzCopyTime">처음 정한 시간을 다른 요일에도 똑같이</button>' : ''}
     <div class="wz-thead">${timeHead(fm)}</div>
     <div class="tg" id="tg" data-lo="${lo}" style="--row:${ROW}px">
@@ -288,9 +292,9 @@ export function wizardHandlers() {
       rerender();
     },
     wzDay: (el) => { const fm = readWz(); const d = Number(el.dataset.arg); if (fm.days.includes(d)) { fm.days = fm.days.filter((x) => x !== d); delete fm.dayTimes[d]; } else fm.days = [...fm.days, d].sort(); rerender(); }, // 요일을 빼면 그 요일 시간도 지워요
-    wzCopyTime: () => { const fm = state.ui.form; const days = pickedDays(fm); const src = ORDER.find((d) => days.includes(d) && fm.dayTimes[d]); if (src == null) return; days.forEach((d) => { if (!fm.dayTimes[d]) fm.dayTimes[d] = { ...fm.dayTimes[src] }; }); rerender(); },
-    wzEarly: () => { state.ui.form._early = true; rerender(); },
-    wzLate: () => { state.ui.form._late = true; rerender(); },
+    wzCopyTime: () => { const fm = gridTarget(); const days = pickedDays(fm); const src = ORDER.find((d) => days.includes(d) && fm.dayTimes[d]); if (src == null) return; days.forEach((d) => { if (!fm.dayTimes[d]) fm.dayTimes[d] = { ...fm.dayTimes[src] }; }); rerender(); },
+    wzEarly: () => { gridTarget()._early = true; rerender(); },
+    wzLate: () => { gridTarget()._late = true; rerender(); },
     wzBook: (el) => { const fm = state.ui.form; const id = el.dataset.arg; const l = fm.linkBooks || []; fm.linkBooks = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]; rerender(); },
     wzPoints: (el) => { state.ui.form.points = Number(el.dataset.arg); rerender(); },
     wzArrive: (el) => { state.ui.form.askArrival = el.dataset.arg === '1'; rerender(); },
@@ -367,7 +371,7 @@ function cellAt(grid, x, y) {
   return { col, row };
 }
 document.addEventListener('pointerdown', (e) => {
-  const grid = e.target.closest && e.target.closest('#tg'); if (!grid || !state.ui.form) return;
+  const grid = e.target.closest && e.target.closest('#tg'); if (!grid || !gridTarget()) return;
   const { col, row } = cellAt(grid, e.clientX, e.clientY);
   if (!col || !col.classList.contains('on')) return;
   e.preventDefault();
@@ -381,7 +385,7 @@ document.addEventListener('pointermove', (e) => { if (!drag) return; drag.b = ce
 const endDrag = () => {
   if (!drag) return;
   const t = Math.min(drag.a, drag.b), h = Math.abs(drag.a - drag.b) + 1;
-  const d = Number(drag.col.dataset.day); const fm = state.ui.form;
+  const d = Number(drag.col.dataset.day); const fm = gridTarget();
   if (fm) fm.dayTimes[d] = { start: hm(drag.lo + t * 15), end: hm(drag.lo + (t + h) * 15) };
   drag = null; rerender();
 };

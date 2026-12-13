@@ -53,7 +53,7 @@ export function whenSection(plan) {
   return startField(plan) + linkField(plan) + weekField(plan) + pointsField(plan);
 }
 export const startField = (plan) => `<div class="field"><label for="bf-startdate">언제부터 시작할까요?</label><input id="bf-startdate" class="inp" type="date" value="${esc(plan.startDate || ymd())}"></div>`;
-export function linkField(plan) {
+export function linkField(plan, noDirect = false) {
   return `${(() => { const hosts = state.schedules.filter((x) => x.type !== 'leisure' && x.kind !== 'school' && (!x.until || x.range));
         const titles = [...new Set(hosts.map((x) => x.title))].sort();
         const ids = linkIds({ plan }).filter((id) => hosts.some((x) => x.id === id));
@@ -61,7 +61,7 @@ export function linkField(plan) {
         const days = (t) => [...new Set(hosts.filter((x) => x.title === t).flatMap((x) => x.days))].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((d) => DAYS[d]).join('·');
         const picked = titles.filter(on);
         return `<div class="field"><label>언제 할까요?</label><div class="row wrap">
-          <button class="chip-sel ${!ids.length ? 'on' : ''}" data-act="bfLink" data-arg="">직접 시간 정하기</button>
+          ${noDirect ? '' : `<button class="chip-sel ${!ids.length ? 'on' : ''}" data-act="bfLink" data-arg="">직접 시간 정하기</button>`}
           ${titles.map((t) => `<button class="chip-sel ${on(t) ? 'on' : ''}" data-act="bfLink" data-arg="${esc(t)}">📌 ${esc(t)} 시간에 <span class="lbl">${days(t)}</span></button>`).join('')}</div>
           ${ids.length ? `<p class="lbl link-note">${picked.map((t) => `'${esc(t)}'`).join(', ')} 일정이 있는 날 그 시간에 해요. 시간표에는 그 일정 칸 하나로 보이고, 포인트는 이 교재 포인트로 줘요.</p>` : ''}</div>`; })()}`;
 }
