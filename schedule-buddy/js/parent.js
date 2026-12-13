@@ -323,7 +323,8 @@ const catEmoji = (s) => { const c = allCats().find((x) => x[0] === s.cat); retur
 function schedTags(s) {
   const t = [];
   const lb = state.books.filter((b) => linkIds(b).includes(s.id)); // 교재가 붙은 일정은 교재 점수·교재 사진 확인을 따라요
-  if (s.type !== 'leisure') t.push(`⭐ ${lb.length ? lb.reduce((n, b) => n + (Number(b.plan && b.plan.points) || 0), 0) + '점 (교재)' : (s.points ?? 0) + '점'}`);
+  const pt = lb.length ? lb.reduce((n, b) => n + (Number(b.plan && b.plan.points) || 0), 0) : Number(s.points ?? 0) || 0;
+  if (s.type !== 'leisure' && pt) t.push(`⭐ ${pt}점${lb.length ? ' (교재)' : ''}`); // 0점은 안 보여요
   if (s.type !== 'leisure' && (s.camCheck || lb.some((b) => b.plan && b.plan.camCheck))) t.push('📷 사진 확인');
   else if (s.type !== 'leisure' && lb.length) t.push('📷 사진 확인 꺼짐');
   if (s.askArrival) t.push('📍 도착 확인');

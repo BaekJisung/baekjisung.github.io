@@ -82,7 +82,10 @@ export function childView() {
           <div class="list-item subj" style="--c:${strongOf(i)}">
             <div class="time">${esc(i.start || '언제든')}</div>
             <div class="grow"><p class="big" style="font-weight:500">${esc(i.title)}</p>
-              ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : `<p class="lbl">${i.note ? esc(i.note) + ' · ' : ''}${i.points ? '+' + i.points + '점' : ''}${studyMins(i.key) ? ` · ⏱ ${studyMins(i.key)}분` : ''}</p>${i.cam && i.status === 'todo' ? '<div class="s-tags"><span>📷 사진 확인</span></div>' : ''}`}</div>
+              ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : (() => { // 부모 스케줄처럼 한 줄 태그로: ⭐ 점수 · 📷 사진 확인 · 📘 교재
+                const note = String(i.note || '').split('\n').filter((l) => !l.startsWith('📘')).join(' ');
+                const tags = [i.points ? `⭐ ${i.points}점` : '', i.cam && i.status === 'todo' ? '📷 사진 확인' : '', ...(i.books || []).map((b) => '📘 ' + esc(b.title)), studyMins(i.key) ? `⏱ ${studyMins(i.key)}분` : ''].filter(Boolean);
+                return `${note ? `<p class="lbl">${esc(note)}</p>` : ''}${tags.length ? `<div class="s-tags">${tags.map((t) => `<span>${t}</span>`).join('')}</div>` : ''}`; })()}</div>
             ${i.leisure ? '<span class="chip purple">놀이</span>'
               : i.status === 'todo' ? `<button class="btn primary small ${(state.highlight === i.id || state.highlight === 'bk_' + i.id) ? 'glow' : ''}" data-act="done" data-arg="${esc(i.key)}">완료</button>`
               : i.status === 'done' ? `<button class="chip-btn orange" data-act="undo" data-arg="${esc(i.key)}" aria-label="완료 취소">확인 대기</button>`
