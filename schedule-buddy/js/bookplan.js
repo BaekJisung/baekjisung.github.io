@@ -28,9 +28,11 @@ function dailyIndex(b, d) {
 // 단위가 '하루분·하루치'면 "하루분 41", "하루분 2개"처럼 단위를 앞에 써요
 export const dayUnit = (u) => /^하루/.test(u || '');
 export const isTextPer = (per) => !!String(per ?? '').trim() && !/^\d+$/.test(String(per).trim()); // 하루 분량을 글로 적은 것 (예: "B 61~70", "1과")
-export const perText = (per, unit) => (isTextPer(per) ? `하루 ${String(per).trim()}` : dayUnit(unit) ? (Number(per) > 1 ? `${unit} ${per}개씩` : `${unit}씩`) : `하루 ${per}${unit}`);
+// 글로 적은 분량에도 고른 단위를 붙여요: "비문학/어휘 2"+회차 → "비문학/어휘 2회차", "국어, 수학"+하루분 → "국어, 수학 하루분"
+export const textWithUnit = (per, unit) => { const t = String(per).trim(); return unit ? (/\d$/.test(t) ? t + unit : `${t} ${unit}`) : t; };
+export const perText = (per, unit) => (isTextPer(per) ? `하루 ${textWithUnit(per, unit)}` : dayUnit(unit) ? (Number(per) > 1 ? `${unit} ${per}개씩` : `${unit}씩`) : `하루 ${per}${unit}`);
 export function dailyRange(b, d) {
-  const dl = b.daily || {}; if (isTextPer(dl.per)) return { label: String(dl.per).trim(), from: 0, to: 0 };
+  const dl = b.daily || {}; if (isTextPer(dl.per)) return { label: textWithUnit(dl.per, dl.unit || ''), from: 0, to: 0 };
   const per = Math.max(1, Number(dl.per) || 1); const unit = dl.unit || '쪽';
   if (!(Number(dl.start) > 0) && !Object.keys(b.resets || {}).some((x) => x <= d)) return { label: dayUnit(unit) ? (per > 1 ? `${unit} ${per}개` : unit) : `${per}${unit}`, from: 0, to: 0 };
   const { no, idx } = dailyIndex(b, d);
