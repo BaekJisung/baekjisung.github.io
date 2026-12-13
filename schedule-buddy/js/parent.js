@@ -672,8 +672,8 @@ function bookInit(bf) {
 const BK_VIEWS = {
   kind: (bf) => `<h2 class="wz-q">어떤 교재인가요?</h2>
     <div class="col-btns wz-when">
-      <button class="wz-opt ${bf.kind !== 'daily' ? 'on' : ''}" data-act="bfKind" data-arg=""><b>📚 문제집</b><span class="lbl">끝내는 날이 있어요. 쪽수를 날짜까지 나눠요</span></button>
-      <button class="wz-opt ${bf.kind === 'daily' ? 'on' : ''}" data-act="bfKind" data-arg="daily"><b>🔁 매일 하는 교재</b><span class="lbl">학습지·단어장처럼 끝나는 날 없이 매일 정해진 분량</span></button></div>`,
+      <button class="wz-opt ${bf.kind !== 'daily' ? 'on' : ''}" data-act="bfKind" data-arg=""><b>📚 문제집</b><span class="lbl">끝내는 날이 있고 목차가 있어요</span></button>
+      <button class="wz-opt ${bf.kind === 'daily' ? 'on' : ''}" data-act="bfKind" data-arg="daily"><b>🔁 매일 하는 교재</b><span class="lbl">구몬이나 단어장처럼 매번 해야 하는 분량이 명확해요</span></button></div>`,
   name: (bf) => `<h2 class="wz-q">교재 이름을 적어 주세요</h2>
     <input id="b-name" class="inp big-inp" value="${esc(bf.name || '')}" placeholder="${bf.kind === 'daily' ? '예: 구몬 수학, 영단어장' : '예: 수학 개념서'}" maxlength="40" enterkeyhint="next">`,
   amount: (bf) => `<h2 class="wz-q">하루에 얼마나 하나요?</h2>${dailyFields(bf)}`,
