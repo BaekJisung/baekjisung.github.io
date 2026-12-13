@@ -548,10 +548,12 @@ function dailyCard(b, canEdit) {
     <div class="dw">${marks.map(([d, x]) => `<div class="dw-d ${x}"><span>${DAYS[parseYmd(d).getDay()]}</span><b>${icon2[x]}</b></div>`).join('')}</div>
     ${todayItem ? `<div class="bd-row today"><span class="bd-d">오늘</span><span class="grow"><b>${esc(todayItem.sessionTitle || todayItem.title.split(' · ').slice(1).join(' · '))}</b>${todayItem.start ? `<span class="lbl"> · ${esc(todayItem.start)}</span>` : ''}</span>${todayItem.status === 'approved' ? '<span class="chip green bd-st">완료 ✓</span>' : todayItem.status === 'done' ? '<span class="chip blue bd-st">완료</span>' : ''}</div>` : '<p class="lbl" style="margin:8px 0">오늘은 쉬는 날이에요</p>'}
     <div class="row bd-bar" style="justify-content:flex-end">
-      ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
+      ${canEdit ? bookBtns(b) : ''}
     </div>
   </div>`;
 }
+// 교재 카드의 수정·삭제 버튼
+const bookBtns = (b) => `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button><button class="btn ghost small del" data-act="delBook" data-arg="${esc(b.id)}">삭제</button>`;
 // 교재 카드 밖에 따로 두는 공부 기록 버튼
 const histBtn = () => '<button class="btn soft full book-hist" data-act="histOpen" data-arg="all">📖 공부 기록</button>'; // 들어가서 교재를 골라 봐요
 // 목표보다 몇 회차(쪽) 빠른지
@@ -593,7 +595,7 @@ export function bookCards(canEdit) {
       <div class="bar"><div style="width:${pct}%"></div></div>
       <div class="row between wrap"><p class="lbl">${left}</p><p class="lbl">${right}</p></div>
       ${planned ? '' : planSummaryHtml(b)}
-      ${hasPlan(b) ? bookDailyInline(b, canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : '') : unitList(b)}
+      ${hasPlan(b) ? bookDailyInline(b, canEdit ? bookBtns(b) : '') : unitList(b)}
       ${state.ui.logBook === b.id ? `
         <div class="row">
           <label for="log-${esc(b.id)}" class="lbl">몇 쪽까지 했나요?</label>
@@ -602,7 +604,7 @@ export function bookCards(canEdit) {
         </div>` : (() => { const row = [
           !canEdit && planned ? (() => { const nx = nextAhead(b); return nx ? `<button class="btn soft small grow" data-act="done" data-arg="${esc(nx.key)}">⏩ 미리 했어요 · ${DAYS[parseYmd(nx.date).getDay()]} ${esc(nx.session.cell || nx.session.short || '')}</button>` : ''; })() : '',
           planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`,
-          canEdit && !planned ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''].join('');
+          canEdit && !planned ? bookBtns(b) : ''].join('');
           return row ? `<div class="row">${row}</div>` : ''; })()}
     </div>`;
   }).join('') + histBtn() + bookTable(!canEdit);
@@ -894,6 +896,11 @@ function bookHandlers() {
       try { const bid = await saveBook(data, bf.id);
         if (bid && bf._sib && bf._sibUse) { const { id: _x, ...kd } = bf._sib.key; await setKidDoc(state.kid, 'keys', bid, { ...kd, from: bf._sib.kidName }); toast(`${bf._sib.kidName}의 정답지를 불러왔어요`); } state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? (!(data.units || []).length ? `저장했어요. ${fmtMD(data.due)}까지 하루 약 ${Math.ceil((Number(data.total) - Number(data.done)) / Math.max(1, fitCheck({ ...bf, id: bf.id || '_new', total: Number(data.total), done: Number(data.done), units: [], due: data.due, plan: bf.plan, sessDone: 0, over: {} }).days))}쪽씩 넣었어요` : packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}회차)` : '저장했어요. 메인 스케줄에 회차를 넣었어요') : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+    },
+    delBook: async (el) => {
+      const b = state.books.find((x) => x.id === el.dataset.arg); if (!b) return;
+      if (!confirm(`'${b.name}' 교재를 지울까요? 진도 기록도 함께 지워져요.`)) return;
+      try { await deleteBook(b.id); toast('지웠어요'); rerender(); } catch (e) { toast('지우지 못했어요'); }
     },
     bookDelete: async () => {
       const bf = state.ui.bookForm;

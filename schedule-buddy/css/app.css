@@ -805,3 +805,4 @@ button.bd-row.today { background: var(--blue-soft); }
 .wk-sum { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 10px; font-size: 14px; }
 .wk-sum .miss { color: #B45309; }
 .review-card.folded h2 { margin: 0; }
+.btn.ghost.del { color: #DC2626; }
