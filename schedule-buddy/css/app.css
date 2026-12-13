@@ -788,3 +788,6 @@ button.bd-row.today { background: var(--blue-soft); }
 .edit-pill.del:active { background: #FEE2E2; }
 .share-opt.danger b { color: #DC2626; }
 .btn.soft.tt-del { color: #DC2626; background: #FEF2F2; }
+/* 시간표 칠하기: 이미 있는 일정은 연한 회색 칸으로 */
+.tg-busy { position: absolute; left: 1px; right: 1px; background: repeating-linear-gradient(135deg, #E5E7EB 0 6px, #EEF0F3 6px 12px); border: 1px solid #D1D5DB; border-radius: 5px; color: #6B7280; font-size: 9px; line-height: 1.1; text-align: center; overflow: hidden; padding: 2px 1px; pointer-events: none; word-break: keep-all; }
+.tg-sel { z-index: 1; opacity: .92; }

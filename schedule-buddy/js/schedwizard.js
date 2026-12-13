@@ -1,7 +1,7 @@
 // 일정 추가·수정: 한 화면에 하나씩 고르고 '다음'으로 넘어가는 방식
 // 맨 위에는 말로 넣기 줄이 늘 떠 있어요. 매주 반복이면 요일마다 시간을 표에서 손가락으로 끌어 정해요.
 import { state, rerender, saveSchedule, deleteSchedule, ALARM_OPTS, alarmList, setBookLink, kidDoc, saveKidFields } from './store.js';
-import { linkIds } from './bookplan.js';
+import { linkIds, hasPlan } from './bookplan.js';
 import { esc, toast, DAYS, ymd, parseYmd, fmtMD, icon } from './util.js';
 import { listen, voiceSupported, parseSchedule } from './voice.js';
 import { isPremium, premiumBadge } from './member.js';
@@ -99,6 +99,22 @@ function stepWhen(fm) {
 }
 // 요일(가로) × 시간(세로, 15분) 표. 고른 요일 칸을 손가락으로 끌어 시간을 정해요
 const ROW = 9;
+// 이미 있는 일정(요일별): 시간표에 연하게 칠해서 보여줘요 (지금 고치는 일정·교재는 빼요)
+function busyOf() {
+  const ed = state.ui.form ? state.ui.form.id : null;
+  const bed = state.ui.bookForm ? state.ui.bookForm.id : null;
+  const out = {}; for (let d = 0; d < 7; d++) out[d] = [];
+  const today = ymd();
+  state.schedules.forEach((x) => {
+    if (x.id === ed || !x.start || (x.until && !x.range) || (x.range && x.until < today)) return;
+    (x.days || []).forEach((d) => out[d].push({ t: x.title, a: toM(x.start), b: toM(x.end || '') || toM(x.start) + 30 }));
+  });
+  state.books.forEach((b) => {
+    if (b.id === bed || !hasPlan(b) || linkIds(b).length) return;
+    Object.entries(b.plan.week || {}).forEach(([d, r]) => { if (r && r.mode === 'time' && r.start) out[d].push({ t: '📘 ' + b.name, a: toM(r.start), b: toM(r.end || '') || toM(r.start) + 30 }); });
+  });
+  return out;
+}
 function gridRange(fm) {
   let lo = 7 * 60, hi = 23 * 60;
   Object.values(fm.dayTimes || {}).forEach((t) => { lo = Math.min(lo, Math.floor(toM(t.start) / 60) * 60); hi = Math.max(hi, Math.ceil(toM(t.end) / 60) * 60); });
@@ -116,13 +132,14 @@ export function timeGrid(fm, note = '') {
   const [lo, hi] = gridRange(fm);
   const rows = (hi - lo) / 15;
   const tag = days.filter((d) => fm.dayTimes[d]).length;
+  const busy = busyOf();
   return `<p class="lbl">고른 요일 칸을 손가락으로 위에서 아래로 끌어서 시간을 칠해 주세요. 15분 단위예요.${note}</p>
     ${tag && tag < days.length ? '<button class="link-btn" data-act="wzCopyTime">처음 정한 시간을 다른 요일에도 똑같이</button>' : ''}
     <div class="wz-thead">${timeHead(fm)}</div>
     <div class="tg" id="tg" data-lo="${lo}" style="--row:${ROW}px">
       <div class="tg-body" style="height:${rows * ROW}px">
         <div class="tg-hours">${[...Array((hi - lo) / 60)].map((_, i) => `<span style="top:${i * 4 * ROW}px">${(lo / 60 + i) % 24}시</span>`).join('')}</div>
-        ${ORDER.map((d, c) => { const t = days.includes(d) ? fm.dayTimes[d] : null; return `<div class="tg-col ${days.includes(d) ? 'on' : 'off'}" data-day="${d}" data-c="${c}">${t ? `<div class="tg-sel" style="top:${(toM(t.start) - lo) / 15 * ROW}px;height:${(toM(t.end) - toM(t.start)) / 15 * ROW}px"></div>` : ''}</div>`; }).join('')}
+        ${ORDER.map((d, c) => { const t = days.includes(d) ? fm.dayTimes[d] : null; return `<div class="tg-col ${days.includes(d) ? 'on' : 'off'}" data-day="${d}" data-c="${c}">${busy[d].filter((x) => x.b > lo && x.a < hi).map((x) => { const a = Math.max(x.a, lo), b = Math.min(x.b, hi); return `<div class="tg-busy" style="top:${(a - lo) / 15 * ROW}px;height:${Math.max(ROW, (b - a) / 15 * ROW)}px">${esc(x.t)}</div>`; }).join('')}${t ? `<div class="tg-sel" style="top:${(toM(t.start) - lo) / 15 * ROW}px;height:${(toM(t.end) - toM(t.start)) / 15 * ROW}px"></div>` : ''}</div>`; }).join('')}
       </div>
     </div>
     <div class="row wz-more">${lo > 5 * 60 ? '<button class="link-btn" data-act="wzEarly">더 이른 시간 보기</button>' : '<span></span>'}${hi < 24 * 60 ? '<button class="link-btn" data-act="wzLate">더 늦은 시간 보기</button>' : ''}</div>`;
