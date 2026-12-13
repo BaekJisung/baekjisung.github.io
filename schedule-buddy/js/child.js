@@ -62,7 +62,7 @@ export function childView() {
           <p class="now-sub">${isNow ? '지금 할 일' : '다음 할 일'}${mins != null ? ` · ${isNow ? `${it.end}까지 ${mins}분 남았어요` : mins <= 0 ? '지금 시작해요' : mins < 60 ? `${mins}분 뒤` : `${it.start}에 시작`}` : ''}</p>
           <p class="now-title">${esc(it.title)}</p>
           ${it.status === 'todo' ? timerBlock(it) : ''}
-          ${it.status === 'todo' && !(freeOn() && getTimerKey() === it.key) ? `<button class="btn primary full now-btn" data-act="done" data-arg="${esc(it.key)}">${it.cam ? '📷 다 했어요' : '✅ 다 했어요'}</button>` : ''}
+          ${it.status === 'todo' && !(freeOn() && getTimerKey() === it.key) ? `<button class="btn primary full now-btn" data-act="done" data-arg="${esc(it.key)}">✅ 다 했어요</button>${it.cam ? '<div class="s-tags" style="justify-content:center"><span>📷 사진 확인</span></div>' : ''}` : ''}
         </div>`; })() : ''}
 
       ${freeCard()}
@@ -82,9 +82,9 @@ export function childView() {
           <div class="list-item subj" style="--c:${strongOf(i)}">
             <div class="time">${esc(i.start || '언제든')}</div>
             <div class="grow"><p class="big" style="font-weight:500">${esc(i.title)}</p>
-              ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : `<p class="lbl">${i.note ? esc(i.note) + ' · ' : ''}${i.points ? '+' + i.points + '점' : ''}${studyMins(i.key) ? ` · ⏱ ${studyMins(i.key)}분` : ''}</p>`}</div>
+              ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : `<p class="lbl">${i.note ? esc(i.note) + ' · ' : ''}${i.points ? '+' + i.points + '점' : ''}${studyMins(i.key) ? ` · ⏱ ${studyMins(i.key)}분` : ''}</p>${i.cam && i.status === 'todo' ? '<div class="s-tags"><span>📷 사진 확인</span></div>' : ''}`}</div>
             ${i.leisure ? '<span class="chip purple">놀이</span>'
-              : i.status === 'todo' ? `<button class="btn primary small ${(state.highlight === i.id || state.highlight === 'bk_' + i.id) ? 'glow' : ''}" data-act="done" data-arg="${esc(i.key)}">${i.cam ? '📷 완료' : '완료'}</button>`
+              : i.status === 'todo' ? `<button class="btn primary small ${(state.highlight === i.id || state.highlight === 'bk_' + i.id) ? 'glow' : ''}" data-act="done" data-arg="${esc(i.key)}">완료</button>`
               : i.status === 'done' ? `<button class="chip-btn orange" data-act="undo" data-arg="${esc(i.key)}" aria-label="완료 취소">확인 대기</button>`
               : '<span class="chip">확인 완료 ✓</span>'}
           </div>`).join('') : '<p class="lbl">오늘은 정해진 일이 없어요. 부모님이 일정을 넣으면 여기에 나와요.</p>'}
