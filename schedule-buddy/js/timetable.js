@@ -172,6 +172,7 @@ export function ttInfoSheet(editable) {
       ${x.dates.some((o) => o.status && o.status !== 'todo' && !x.leisure) ? `<p class="lbl">${x.dates.filter((o) => o.status !== 'todo').map((o) => `${DAYNAME[parseYmd(o.d).getDay()]} ${o.status === 'approved' ? '확인 완료 ✓' : '완료 (확인 대기)'}`).join(' · ')}</p>` : ''}
       ${editable ? x.dates.filter((o) => o.status === 'todo' && (o.kind === 'schedule' || o.kind === 'book')).map((o) => `<button class="btn soft full" data-act="ttEdit" data-arg="${o.kind}|${esc(o.id)}|${o.d}">${DAYNAME[parseYmd(o.d).getDay()]}요일(${parseYmd(o.d).getDate()}일)만 바꾸기</button>`).join('') : ''}
       ${editable && x.dates.some((o) => o.kind === 'schedule' || o.kind === 'book') ? (() => { const o = x.dates.find((y) => y.kind === 'schedule' || y.kind === 'book'); return `<button class="btn soft full" data-act="ttAll" data-arg="${o.kind}|${esc(o.id)}">📅 전체 일정 바꾸기 (매주 반복)</button>`; })() : ''}
+      ${editable && x.dates.some((o) => o.kind === 'schedule') ? (() => { const o = x.dates.find((y) => y.kind === 'schedule'); return `<button class="btn soft full tt-del" data-act="ttDel" data-arg="${esc(o.id)}|${parseYmd(o.d).getDay()}">🗑 일정 삭제</button>`; })() : ''}
       <button class="btn primary full" data-act="ttInfoClose">닫기</button>
     </div>`;
 }
@@ -291,6 +292,7 @@ export function ttHandlers() {
     tt3Next: () => { ui.ttStart = addDays(ui.ttStart || ymd(), 3); rerender(); },
     ttInfo: (el) => { ui.ttSel = Number(el.dataset.arg); rerender(); },
     ttInfoClose: () => { ui.ttSel = null; rerender(); },
+    ttDel: (el) => { const [id, d] = el.dataset.arg.split('|'); ui.ttSel = null; ui.ttBig = false; ui.delSched = { id, day: Number(d) }; rerender(); },
     ttEdit: (el) => {
       const [kind, id, date] = el.dataset.arg.split('|');
       ui.ttSel = null; ui.ttBig = false;

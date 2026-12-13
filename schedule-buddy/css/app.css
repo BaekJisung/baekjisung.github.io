@@ -787,3 +787,4 @@ button.bd-row.today { background: var(--blue-soft); }
 .edit-pill.del { color: #DC2626; }
 .edit-pill.del:active { background: #FEE2E2; }
 .share-opt.danger b { color: #DC2626; }
+.btn.soft.tt-del { color: #DC2626; background: #FEF2F2; }
