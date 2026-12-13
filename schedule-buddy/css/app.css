@@ -793,3 +793,4 @@ button.bd-row.today { background: var(--blue-soft); }
 .tg-sel { z-index: 1; opacity: .92; }
 .s-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .s-tags span { font-size: 12px; background: #F3F4F6; color: #374151; border-radius: 8px; padding: 3px 7px; line-height: 1.3; }
+.s-cat { font-weight: 400; margin-left: 2px; }

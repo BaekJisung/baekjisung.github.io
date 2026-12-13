@@ -315,10 +315,9 @@ function schedTab() {
 
 const alarmText = (s) => { const l = alarmList(s); return l.length ? '알림 ' + l.map((m) => (m ? m + '분 전' : '정각')).join('·') : '알림 꺼짐'; };
 // 일정 목록에 붙이는 설정 표시: 종류·포인트·사진 확인·도착 확인·픽드랍·교재·메모
+const catEmoji = (s) => { const c = allCats().find((x) => x[0] === s.cat); return c ? ` <span class="s-cat" title="${esc(c[2])}" aria-label="${esc(c[2])}">${esc(c[1])}</span>` : ''; };
 function schedTags(s) {
   const t = [];
-  const cat = allCats().find((c) => c[0] === s.cat);
-  if (cat) t.push(`${cat[1]} ${esc(cat[2])}`);
   if (s.type !== 'leisure') t.push(`⭐ ${s.points ?? 0}점`);
   if (s.camCheck && s.type !== 'leisure') t.push('📷 사진 확인');
   if (s.askArrival) t.push('📍 도착 확인');
@@ -344,7 +343,7 @@ function dayView() {
       ${list.length ? list.map((s) => `
         <div class="list-item">
           <div class="time">${esc(s.start)}<span class="lbl">${esc(s.end)}</span></div>
-          <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.range ? `<b class="tag-range ${s.until < ymd() ? 'ended' : ''}">${s.startDate.slice(5).replace('-', '/').replace(/^0/, '')}~${s.until.slice(5).replace('-', '/').replace(/^0/, '')}${s.until < ymd() ? ' 끝남' : ''}</b> · ` : ''}${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${alarmText(s)}</p>${schedTags(s)}</div>
+          <div class="grow"><p class="big">${esc(s.title)}${catEmoji(s)}</p><p class="lbl">${s.range ? `<b class="tag-range ${s.until < ymd() ? 'ended' : ''}">${s.startDate.slice(5).replace('-', '/').replace(/^0/, '')}~${s.until.slice(5).replace('-', '/').replace(/^0/, '')}${s.until < ymd() ? ' 끝남' : ''}</b> · ` : ''}${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${alarmText(s)}</p>${schedTags(s)}</div>
           <div class="pill-col"><button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button><button class="edit-pill del" data-act="delSched" data-arg="${esc(s.id)}|${d}">삭제</button></div>
         </div>`).join('') : (weeklyBookRows(d) ? '' : '<p class="lbl">아직 일정이 없어요.</p>')}
       ${weeklyBookRows(d)}
@@ -352,7 +351,7 @@ function dayView() {
     ${once.length ? `<div class="card"><h2>특정일만 하는 일정 <span class="lbl" style="font-weight:500">(매주 반복 아님)</span></h2>${once.map((s) => `
         <div class="list-item">
           <div class="time">${esc(fmtMD(s.until))}<span class="lbl">${DAYS[parseYmd(s.until).getDay()]} ${esc(s.start)}</span></div>
-          <div class="grow"><p class="big">${esc(s.title)}${((s.over || {})[s.until] || {}).skip ? ' <span class="chip orange">이날 쉬기로 바꿈</span>' : ''}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${esc(s.start)}~${esc(s.end || '')} · ${alarmText(s)}</p>${schedTags(s)}</div>
+          <div class="grow"><p class="big">${esc(s.title)}${catEmoji(s)}${((s.over || {})[s.until] || {}).skip ? ' <span class="chip orange">이날 쉬기로 바꿈</span>' : ''}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${esc(s.start)}~${esc(s.end || '')} · ${alarmText(s)}</p>${schedTags(s)}</div>
           <div class="pill-col"><button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button><button class="edit-pill del" data-act="delSched" data-arg="${esc(s.id)}|">삭제</button></div>
         </div>`).join('')}</div>` : ''}
     <button class="btn primary full" data-act="newSched">${icon.mic('#fff', 18)} 일정 추가 (말로도 가능)</button>
