@@ -315,7 +315,7 @@ function schedTab() {
   const imp = '<button class="btn soft full ti-open" data-act="tiOpen">📷 시간표 사진으로 한 번에 넣기</button>';
   if (v === 'week') return seg + weekView(true) + imp;
   if (v === 'cal') return seg + calendarView(true);
-  return seg + dayView() + imp;
+  return seg + dayView() + imp + '<p class="lbl center">여기서 넣은 일정은 아이의 폰에 바로 보여요.</p>';
 }
 
 const alarmText = (s) => { const l = alarmList(s); return l.length ? '알림 ' + l.map((m) => (m ? m + '분 전' : '정각')).join('·') : '알림 꺼짐'; };
@@ -360,7 +360,6 @@ function dayView() {
         </div>`).join('')}</div>` : ''}
     <button class="btn primary full" data-act="newSched">${icon.mic('#fff', 18)} 일정 추가 (말로도 가능)</button>
     <button class="btn soft full special-btn" data-act="evNew">+ Special Day <span class="lbl">(여행·쉬는 날)</span></button>
-    <p class="lbl center">여기서 넣은 일정은 아이의 폰에 바로 보여요.</p>
     ${state.ui.evForm ? eventSheet() : ''}`;
 }
 
