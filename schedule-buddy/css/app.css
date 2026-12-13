@@ -774,3 +774,12 @@ button.bd-row.today { background: var(--blue-soft); }
 .lk-col { touch-action: auto !important; }
 .lk-blk { position: absolute; border: 1.5px solid #BFD3FB; background: #EEF4FF; color: #1E3A8A; border-radius: 6px; font: inherit; font-size: 10px; line-height: 1.15; padding: 2px; overflow: hidden; text-align: center; word-break: keep-all; cursor: pointer; }
 .lk-blk.on { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 700; }
+/* 시간표 사진으로 넣기: 종류 고르기 (옆으로 밀기) + 같은 활동 묶음 */
+.ti-cats { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; padding: 2px 0 6px; scrollbar-width: none; }
+.ti-cats::-webkit-scrollbar { display: none; }
+.ti-cats button { flex: 0 0 auto; scroll-snap-align: start; border: 1.5px solid #E5E7EB; background: #fff; border-radius: 999px; padding: 8px 12px; font: inherit; font-size: 14px; color: inherit; white-space: nowrap; cursor: pointer; }
+.ti-cats button.on { border-color: var(--blue); background: var(--blue-soft); color: var(--blue-dark); font-weight: 700; }
+.ti-group { border: 2px solid #BFD3FB; background: #F5F8FF; border-radius: 18px; padding: 8px; margin-bottom: 12px; }
+.ti-ghead { margin: 2px 6px 8px; font-size: 14px; color: var(--blue-dark); }
+.ti-group .ti-item.in-g { margin-bottom: 8px; }
+.ti-group .ti-item.in-g:last-child { margin-bottom: 0; }

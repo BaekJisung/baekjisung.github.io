@@ -27,7 +27,7 @@ const NAME_HINTS = {
 };
 // 부모님이 직접 만든 종류·이름 (아이마다 저장)
 const myCats = () => (kidDoc().wzCats || []).map((c) => [c.id, c.emoji || '⭐', c.label, { type: c.type === 'leisure' ? 'leisure' : 'study', kind: c.type === 'leisure' ? 'leisure' : 'study' }, true]);
-const allCats = () => [...CATS, ...myCats()];
+export const allCats = () => [...CATS, ...myCats()];
 const myNames = (cat) => ((kidDoc().wzNames || {})[cat] || []);
 const hiddenNames = (cat) => ((kidDoc().wzNamesHide || {})[cat] || []);
 // 내가 추가한 이름 + 지우지 않은 기본 이름

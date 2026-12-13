@@ -4,8 +4,9 @@ import { aiReadTimetable, fileToB64 } from './ai.js';
 import { esc, toast, DAYS } from './util.js';
 import { listen, voiceSupported } from './voice.js';
 import { icon } from './util.js';
+import { allCats } from './schedwizard.js';
+const KIND2CAT = { study: 'study', academy: 'academy', leisure: 'play', school: 'school' };
 
-const KINDS = [['study', '공부'], ['academy', '학원'], ['leisure', '놀이'], ['school', '학교']];
 const isHM = (s) => /^\d{1,2}:\d{2}$/.test(s || '');
 const pad = (s) => s.replace(/^(\d):/, '0$1:');
 const toM = (hm) => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
@@ -22,11 +23,14 @@ export function mergeBlocks(r) {
     const start = pad(x.start), end = isHM(x.end) ? pad(x.end) : '';
     const kind = ['study', 'academy', 'leisure', 'school'].includes(x.kind) ? x.kind : 'study';
     const k = `${title}|${start}|${end}`;
-    if (!map.has(k)) map.set(k, { title, start, end, kind, days: [], note: notes[title] || '', on: true });
+    if (!map.has(k)) map.set(k, { title, start, end, kind, cat: KIND2CAT[kind], days: [], note: notes[title] || '', on: true });
     const m = map.get(k); if (!m.days.includes(x.day)) m.days.push(x.day);
   });
-  return [...map.values()].map((m) => ({ ...m, days: m.days.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) }))
-    .sort((a, b) => toM(a.start) - toM(b.start) || ((a.days[0] + 6) % 7) - ((b.days[0] + 6) % 7));
+  const list = [...map.values()].map((m) => ({ ...m, days: m.days.sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)) }));
+  // 같은 활동(이름)끼리 붙여서 보여줘요: 활동은 가장 이른 시간 순, 활동 안에서는 요일·시간 순
+  const first = {}; list.forEach((m) => { first[m.title] = Math.min(first[m.title] ?? 9999, toM(m.start)); });
+  const dk = (m) => ((m.days[0] + 6) % 7);
+  return list.sort((a, b) => first[a.title] - first[b.title] || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0) || dk(a) - dk(b) || toM(a.start) - toM(b.start));
 }
 
 export function ttImportView() {
@@ -45,20 +49,30 @@ export function ttImportView() {
         ${t.err ? `<p class="err">${esc(t.err)}</p>` : ''}`
       : `
         <div class="ok-box">일정 <b>${t.items.length}개</b>를 찾았어요. 맞는지 확인하고, 넣지 않을 것은 체크를 풀어 주세요.</div>
-        ${t.items.map((x, n) => `<div class="ti-item ${x.on ? '' : 'off'}">
-          <button class="ti-chk" data-act="tiOn" data-arg="${n}" aria-pressed="${x.on}" aria-label="${esc(x.title)} 넣기">${x.on ? '☑' : '☐'}</button>
-          <div class="grow ti-main">
-            <input class="inp ti-title" id="ti-t-${n}" value="${esc(x.title)}" aria-label="이름">
-            <div class="row ti-time"><input class="inp t" id="ti-s-${n}" type="time" value="${esc(x.start)}" aria-label="시작"><span>~</span><input class="inp t" id="ti-e-${n}" type="time" value="${esc(x.end)}" aria-label="끝"></div>
-            <div class="ti-days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="${x.days.includes(d) ? 'on' : ''} ${d === 0 ? 'sun' : ''}" data-act="tiDay" data-arg="${n}|${d}">${DAYS[d]}</button>`).join('')}</div>
-            <div class="mini-seg">${KINDS.map(([k, l]) => `<button class="${x.kind === k ? 'on' : ''}" data-act="tiKind" data-arg="${n}|${k}">${l}</button>`).join('')}</div>
-            ${x.note ? `<p class="lbl">메모: ${esc(x.note)}</p>` : ''}
-          </div></div>`).join('')}
+        ${groupsOf(t.items).map((g) => g.length > 1 ? `<div class="ti-group"><p class="ti-ghead">🔗 <b>${esc(t.items[g[0]].title)}</b> · 요일·시간이 다른 ${g.length}개</p>${g.map((n) => itemRow(t.items[n], n, true)).join('')}</div>` : itemRow(t.items[g[0]], g[0], false)).join('')}
         <p class="lbl">학원은 도착 알림을 묻고, 학교는 알림 없이 넣어요. 놀이는 끝나기 10분 전에 알려줘요. 넣은 뒤에 하나씩 고칠 수 있어요.</p>
         ${state.schedules.length ? `<button class="ti-replace ${t.replace ? 'on' : ''}" data-act="tiReplace">${t.replace ? '☑' : '☐'} 지금 있는 일정 ${state.schedules.length}개는 지우고 새로 넣기</button>` : ''}
         <button class="btn primary full big-btn" data-act="tiSave" ${t.saving ? 'disabled' : ''}>${t.saving ? '넣는 중…' : `체크한 ${t.items.filter((x) => x.on).length}개 스케줄에 넣기`}</button>
         <button class="btn ghost full" data-act="tiBack">사진 다시 고르기</button>`}
     </div></div>`;
+}
+// 붙어 있는 같은 이름끼리 묶기
+function groupsOf(items) {
+  const out = [];
+  items.forEach((x, n) => { const last = out[out.length - 1]; if (last && items[last[0]].title.trim() === x.title.trim()) last.push(n); else out.push([n]); });
+  return out;
+}
+function itemRow(x, n, inGroup) {
+  const cats = allCats();
+  return `<div class="ti-item ${x.on ? '' : 'off'} ${inGroup ? 'in-g' : ''}">
+          <button class="ti-chk" data-act="tiOn" data-arg="${n}" aria-pressed="${x.on}" aria-label="${esc(x.title)} 넣기">${x.on ? '☑' : '☐'}</button>
+          <div class="grow ti-main">
+            <input class="inp ti-title" id="ti-t-${n}" value="${esc(x.title)}" aria-label="이름">
+            <div class="row ti-time"><input class="inp t" id="ti-s-${n}" type="time" value="${esc(x.start)}" aria-label="시작"><span>~</span><input class="inp t" id="ti-e-${n}" type="time" value="${esc(x.end)}" aria-label="끝"></div>
+            <div class="ti-days">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="${x.days.includes(d) ? 'on' : ''} ${d === 0 ? 'sun' : ''}" data-act="tiDay" data-arg="${n}|${d}">${DAYS[d]}</button>`).join('')}</div>
+            <div class="ti-cats">${cats.map(([k, e, l]) => `<button class="${(x.cat || KIND2CAT[x.kind]) === k ? 'on' : ''}" data-act="tiCat" data-arg="${n}|${esc(k)}">${esc(e)} ${esc(l)}</button>`).join('')}</div>
+            ${x.note ? `<p class="lbl">메모: ${esc(x.note)}</p>` : ''}
+          </div></div>`;
 }
 
 function readItems() {
@@ -103,7 +117,13 @@ export function ttImportHandlers() {
     tiBack: () => { ui.ttImport.items = null; rerender(); },
     tiOn: (el) => { readItems(); const x = ui.ttImport.items[Number(el.dataset.arg)]; x.on = !x.on; rerender(); },
     tiDay: (el) => { readItems(); const [n, d] = el.dataset.arg.split('|').map(Number); const x = ui.ttImport.items[n]; x.days = x.days.includes(d) ? x.days.filter((y) => y !== d) : [...x.days, d]; rerender(); },
-    tiKind: (el) => { readItems(); const [n, k] = el.dataset.arg.split('|'); ui.ttImport.items[Number(n)].kind = k; rerender(); },
+    tiCat: (el) => {
+      readItems(); const [n, k] = el.dataset.arg.split('|'); const items = ui.ttImport.items; const me = items[Number(n)];
+      const c = allCats().find((x) => x[0] === k); if (!c) return;
+      // 같은 활동(같은 이름)은 종류를 한꺼번에 바꿔요
+      items.forEach((x) => { if (x === me || x.title.trim() === me.title.trim()) { x.cat = k; x.kind = c[3].kind; } });
+      const sc = document.querySelector('.ovl-body'); const y = sc ? sc.scrollTop : 0; rerender(); requestAnimationFrame(() => { const s2 = document.querySelector('.ovl-body'); if (s2) s2.scrollTop = y; });
+    },
     tiReplace: () => { readItems(); ui.ttImport.replace = !ui.ttImport.replace; rerender(); },
     tiSave: async () => {
       readItems(); const t = ui.ttImport;
@@ -114,11 +134,11 @@ export function ttImportHandlers() {
       try {
         if (t.replace) for (const s of [...state.schedules]) await deleteSchedule(s.id);
         for (const x of list) {
+          const c = allCats().find((y) => y[0] === (x.cat || KIND2CAT[x.kind])) || allCats()[0]; const pr = c[3];
           await saveSchedule({
-            title: x.title, days: x.days, start: x.start, end: x.end, note: x.note, kind: x.kind,
-            type: x.kind === 'leisure' ? 'leisure' : 'study',
-            alarm: x.kind !== 'school', askArrival: x.kind === 'academy',
-            points: x.kind === 'school' ? 0 : 30, camCheck: false
+            title: x.title, days: x.days, start: x.start, end: x.end, note: x.note, kind: pr.kind, cat: c[0],
+            type: pr.type, alarm: pr.kind !== 'school', askArrival: !!pr.askArrival,
+            points: pr.points ?? (pr.type === 'leisure' ? 0 : 30), camCheck: !!pr.camCheck
           });
         }
         ui.ttImport = null; ui.schedView = 'week'; toast(`일정 ${list.length}개를 넣었어요`);
@@ -127,3 +147,10 @@ export function ttImportHandlers() {
     }
   };
 }
+
+// 고른 종류가 옆으로 밀려 안 보이면 보이는 곳까지 당겨 놓아요
+new MutationObserver(() => {
+  document.querySelectorAll('.ti-cats:not([data-al])').forEach((row) => {
+    row.dataset.al = '1'; const on = row.querySelector('.on'); if (on) row.scrollLeft = Math.max(0, on.offsetLeft - row.offsetLeft - 8);
+  });
+}).observe(document.documentElement, { childList: true, subtree: true });
