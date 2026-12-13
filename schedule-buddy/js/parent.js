@@ -676,10 +676,10 @@ const BK_VIEWS = {
       <div class="field"><label for="b-total">전체 쪽수</label><input id="b-total" class="inp big-inp" type="number" inputmode="numeric" min="1" value="${esc(bf.total || '')}" placeholder="180"></div>
       <div class="field"><label for="b-done">지금까지 한 쪽수</label><input id="b-done" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(bf.done || 0)}"></div>
     </div><p class="lbl">처음 시작하면 0으로 두세요.</p>`,
-  due: (bf) => `<h2 class="wz-q">언제까지 끝낼까요?</h2>
+  due: (bf) => `<h2 class="wz-q">언제부터 시작할까요?</h2>${startField(bf.plan).replace('<label for="bf-startdate">언제부터 시작할까요?</label>', '')}
+    <h2 class="wz-q">언제까지 끝낼까요?</h2>
     <input id="b-due" class="inp big-inp" type="date" value="${esc(bf.due || '')}" min="${ymd()}">
-    <div class="row wrap wz-hints">${[[30, '한 달 뒤'], [60, '두 달 뒤'], [90, '세 달 뒤']].map(([n, l]) => `<button class="chip-sel ${bf.due === addDays(ymd(), n) ? 'on' : ''}" data-act="bkDue" data-arg="${n}">${l}</button>`).join('')}</div>
-    <h2 class="wz-q">언제부터 시작할까요?</h2>${startField(bf.plan).replace('<label for="bf-startdate">언제부터 시작할까요?</label>', '')}`,
+    <div class="row wrap wz-hints">${[[30, '한 달 뒤'], [60, '두 달 뒤'], [90, '세 달 뒤']].map(([n, l]) => `<button class="chip-sel ${bf.due === addDays(ymd(), n) ? 'on' : ''}" data-act="bkDue" data-arg="${n}">${l}</button>`).join('')}</div>`,
   units: (bf) => `<h2 class="wz-q">단원과 회차가 있나요?</h2><p class="lbl">없거나 잘 모르겠으면 그냥 다음을 누르세요. 끝낼 날짜까지 쪽수로 고르게 나눠요.</p>${unitsSection(bf)}`,
   teacher: (bf) => { const t = bf.teacher || {}; return `<h2 class="wz-q">선생님이 오시나요?</h2><p class="lbl">방문 학습지·과외처럼 선생님이 오시는 날, 진도가 맞는지 확인 카드를 띄워 드려요.</p>
     <div class="row wrap wz-hints"><button class="chip-sel big ${!t.on ? 'on' : ''}" data-act="bfTeacher" data-arg="off">안 오세요</button>
