@@ -1,6 +1,6 @@
 // 부모 화면: 교재 계획 설정(교재 등록 화면 안)과, 메인 스케줄에서 교재 일정 바꾸기
 import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms, setBookFields } from './store.js';
-import { linkIds, DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt, uniqExtras, hasExtra, exKey, parseTocPaste } from './bookplan.js';
+import { linkIds, DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt, uniqExtras, hasExtra, exKey, parseTocPaste, EX_PRESET } from './bookplan.js';
 import { warnOverlap } from './overlap.js';
 import { catchupNote } from './catchup.js';
 import { isPremium, premiumBadge } from './member.js';
@@ -35,13 +35,21 @@ export function unitsSection(bf) {
     <div class="field"><label for="b-units">단원과 회차 (목차)</label>
       <textarea id="b-units" class="inp area" rows="8" placeholder="단원마다 한 줄: 단원 이름과 회차 (쪽은 안 적어도 돼요)\n예)\n1 큰 수 1-1~1-5\n2 각도 2-1~2-5\n3 곱셈과 나눗셈 3-1~3-6">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
       <p class="lbl">1-1~1-5처럼 회차를 적으면 하루에 한 회차씩 배정해요. 목차가 있는 교재는 쪽수를 안 적어도 돼요. 회차 없이 쪽만 적은 단원(예: 1 큰 수 6쪽)은 쪽수로 나눠요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
-    <div class="field"><label>단원마다 추가로 하는 것</label>
-      <div class="row wrap">
-        ${['응용력 기르기', '단원평가'].map((x) => `<button class="chip-sel ${ex.includes(x) ? 'on' : ''}" data-act="bfExtra" data-arg="${x}" aria-pressed="${ex.includes(x)}">${x}</button>`).join('')}
-        ${ex.filter((x) => !['응용력 기르기', '단원평가'].includes(x)).map((x) => `<button class="chip-sel on" data-act="bfExtra" data-arg="${esc(x)}">${esc(x)} ✕</button>`).join('')}
-      </div>
-      <div class="row"><input id="bf-extra" class="inp grow" placeholder="다른 것 추가 (예: 서술형 연습)" maxlength="20"><button class="btn soft small" data-act="bfExtraAdd">추가</button></div>
-    </div>`;
+`;
+}
+// 단원마다 추가로 하는 것 + 회차 몇 개 분량인지
+export function extrasSection(bf) {
+  const plan = bf.plan; const ex = plan.extras || (plan.extras = []); const W = plan.extraW || (plan.extraW = {});
+  const on = (x) => hasExtra(ex, x);
+  return `
+    <div class="row wrap wz-hints">
+      ${EX_PRESET.map((x) => `<button class="chip-sel big ${on(x) ? 'on' : ''}" data-act="bfExtra" data-arg="${x}" aria-pressed="${on(x)}">${x}</button>`).join('')}
+      ${ex.filter((x) => !EX_PRESET.some((p) => exKey(p) === exKey(x))).map((x) => `<button class="chip-sel big on" data-act="bfExtra" data-arg="${esc(x)}">${esc(x)} ✕</button>`).join('')}
+    </div>
+    <div class="row"><input id="bf-extra" class="inp grow" placeholder="다른 것 추가 (예: 서술형 연습)" maxlength="20"><button class="btn soft small" data-act="bfExtraAdd">추가</button></div>
+    ${ex.length ? `<h2 class="wz-q" style="margin-top:18px">각각 회차 몇 개 분량인가요?</h2>
+    <p class="lbl">1-1, 1-2 같은 회차 하나를 1로 봤을 때예요. 예) 회차는 하루 4개쯤 하는데 단원평가는 하루에 하나밖에 못 하면 → 4</p>
+    ${ex.map((x) => { const w = Math.max(1, Number(W[x]) || 1); return `<div class="field"><label>${esc(x)}</label><div class="row wrap">${[1, 2, 3, 4, 5].map((n) => `<button class="chip-sel ${w === n ? 'on' : ''}" data-act="bfExtraW" data-arg="${esc(x)}|${n}">${n}개</button>`).join('')}</div></div>`; }).join('')}` : ''}`;
 }
 
 // 언제부터·언제 할지·포인트·카메라 (문제집과 매일 하는 교재가 같이 써요)
@@ -102,6 +110,7 @@ export function planFormHandlers(readAll) {
   const bf = () => state.ui.bookForm;
   return {
     bfExtra: (el) => { readAll(); const p = bf().plan; const x = el.dataset.arg; p.extras = hasExtra(p.extras, x) ? p.extras.filter((y) => exKey(y) !== exKey(x)) : uniqExtras([...p.extras, x]); rerender(); },
+    bfExtraW: (el) => { readAll(); const [x, n] = el.dataset.arg.split('|'); const p = bf().plan; p.extraW = { ...(p.extraW || {}), [x]: Number(n) }; rerender(); },
     bfExtraAdd: () => { readAll(); const v = document.getElementById('bf-extra').value.trim(); if (v) bf().plan.extras = uniqExtras([...bf().plan.extras, v]); rerender(); },
     bfPlanOn: () => { readAll(); bf().plan.on = !bf().plan.on; rerender(); },
     bfLink: (el) => {

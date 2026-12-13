@@ -3,7 +3,7 @@ import { kidPushOff, setScheduleDays } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, remapBookComps, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
-import { whenSection, planFormSection, unitsSection, startField, linkField, weekField, pointsField, isLinked, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
+import { whenSection, planFormSection, unitsSection, extrasSection, startField, linkField, weekField, pointsField, isLinked, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable, bookDailyInline, colorOf, strongOf } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
@@ -649,7 +649,7 @@ function bookSteps(bf) {
   if (daily) st.push('amount', 'teacher', 'when');
   else {
     st.push('split');
-    if (bf.split === 'session') st.push('units', ...(bf.id ? [] : ['progress'])); // 목차(회차)로: 쪽수는 묻지 않아요
+    if (bf.split === 'session') st.push('units', 'extras', ...(bf.id ? [] : ['progress'])); // 목차(회차)로: 쪽수는 묻지 않아요
     else if (bf.split === 'page') st.push('pages'); // 쪽수로: 목차는 묻지 않아요
     st.push('due', 'teacher', 'plan', ...(on ? ['when'] : []));
   }
@@ -691,6 +691,7 @@ const BK_VIEWS = {
       <button class="wz-opt ${bf.split === 'session' ? 'on' : ''}" data-act="bfSplit" data-arg="session"><b>📑 목차(회차)로</b><span class="lbl">1-1, 1-2…처럼 하루에 한 회차씩 해요. 목차가 있는 문제집</span></button>
       <button class="wz-opt ${bf.split === 'page' ? 'on' : ''}" data-act="bfSplit" data-arg="page"><b>📄 쪽수로</b><span class="lbl">전체 쪽수를 끝낼 날까지 하루 몇 쪽씩 고르게 나눠요</span></button></div>`,
   units: (bf) => `<h2 class="wz-q">목차를 넣어 주세요</h2><p class="lbl">차례 사진을 고르거나, 단원마다 한 줄씩 직접 적어요.</p>${unitsSection(bf)}`,
+  extras: (bf) => `<h2 class="wz-q">단원마다 추가로 하는 것이 있나요?</h2><p class="lbl">단원이 끝날 때마다 하는 것을 골라요. 없으면 그냥 다음을 누르세요.</p>${extrasSection(bf)}`,
   progress: (bf) => { const ss = sessionsOf({ ...bf, total: 9999, units: unitsFromForm(bf, 0), plan: bf.plan }); const v = Number(bf._sessDone) || 0;
     return `<h2 class="wz-q">어디까지 했나요?</h2><p class="lbl">처음 시작하면 그대로 두세요.</p>
     <select id="b-sessdone" class="inp big-inp"><option value="0">처음부터 시작해요</option>${ss.map((s, i) => `<option value="${i + 1}" ${v === i + 1 ? 'selected' : ''}>${esc(s.short)}까지 했어요</option>`).join('')}</select>`; },

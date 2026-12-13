@@ -34,9 +34,11 @@ export function dailyRange(b, d) {
   return { from, to, label: per === 1 ? `${pre}${from}${pre ? '' : unit}` : `${pre}${from}~${to}${pre ? '' : unit}` };
 }
 
+// 추가 활동 하나가 회차 몇 개 분량인지 (기본 1)
+export const extraW = (plan, x) => Math.max(1, Number(((plan && plan.extraW) || {})[x]) || 1);
 // 단원마다 추가로 하는 것: 띄어쓰기만 다른 건 같은 것으로 봐요 ("응용력기르기" = "응용력 기르기")
 export const exKey = (x) => String(x || '').replace(/\s+/g, '');
-const EX_PRESET = ['응용력 기르기', '단원평가'];
+export const EX_PRESET = ['응용력 기르기', '단원평가', '복습'];
 export function uniqExtras(list) {
   const seen = new Set(); const out = [];
   (list || []).forEach((x) => { const t = String(x || '').trim(); const k = exKey(t); if (!k || seen.has(k)) return; seen.add(k); out.push(EX_PRESET.find((p) => exKey(p) === k) || t); });
@@ -81,7 +83,7 @@ export function sessionsOf(b) {
     if (lessons.length) {
       lessons.forEach((l, li) => out.push({ unit: ui, un, li: li + 1, title: /^\d+$/.test(String(l).trim()) ? `${un}-${li + 1}` : `${un}-${li + 1} ${l}`, short: `${un}-${li + 1}`, cell: `${un}-${li + 1}`, page: end ? Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 : 0 }));
     } else chunk(u.name, u.start, end, ui);
-    extras.forEach((x) => out.push({ unit: ui, un, title: `${u.name} · ${x}`, short: `${un}단원 ${x}`, cell: x, page: end, extra: true }));
+    extras.forEach((x) => out.push({ unit: ui, un, title: `${u.name} · ${x}`, short: `${un}단원 ${x}`, cell: x, page: end, extra: true, w: extraW(plan, x) }));
   });
   return out;
 }
@@ -198,26 +200,51 @@ export function computeAssign(b, fit) {
     const slots = [];
     for (let x = d, g = 0; x <= b.due && g < 800; x = addDays(x, 1), g++) free(x).forEach((sl) => slots.push([x, sl]));
     const left = sessions.length - idx;
-    // 회차가 공부하는 날보다 적으면: 끝낼 날짜까지 고르게 펴서, 한 회차를 이틀 이상에 나눠 해요 (목차 교재만)
+    // 목차 교재: 회차마다 무게(단원평가처럼 오래 걸리는 건 회차 여러 개 분량)를 보고 끝낼 날짜까지 고르게 나눠요
+    //  - 무게 합이 공부하는 날보다 많으면 하루에 여러 회차, 적으면 한 회차를 며칠에 나눠 해요
     const remain = []; for (let j = idx; j < sessions.length; j++) if (!doneIdx.has(j) && j >= base) remain.push(j);
-    if (!pageMode(b) && slots.length && remain.length && remain.length < slots.length) {
+    if (!pageMode(b) && slots.length && remain.length) {
       let q = 0;
+      const add = (x, v) => { if (!map[x]) map[x] = { ...v, extra: [] }; else map[x].extra.push(v); };
       const putPart = (j, part, parts) => {
         const [x, sl] = slots[q++]; const s0 = sessions[j];
         const sfx = parts > 1 ? ` (${part}/${parts})` : '';
-        const v = { idx: j, n: part === parts ? 1 : 0, part, parts, session: { ...s0, short: s0.short + sfx, cell: s0.cell + sfx, title: s0.title + sfx }, start: sl.start, end: sl.end, k: sl.k };
-        if (!map[x]) map[x] = { ...v, extra: [] }; else map[x].extra.push(v);
+        add(x, { idx: j, n: part === parts ? 1 : 0, part, parts, session: { ...s0, short: s0.short + sfx, cell: s0.cell + sfx, title: s0.title + sfx }, start: sl.start, end: sl.end, k: sl.k });
       };
       let list = remain;
       const pd = partDone[list[0]];
       if (pd) { // 나눠 하던 회차의 남은 부분 먼저
-        const parts = Math.max(pd + 1, Math.round(slots.length / list.length) || 2);
+        const W0 = list.reduce((n, j) => n + (sessions[j].w || 1), 0);
+        const parts = Math.max(pd + 1, Math.round(((sessions[list[0]].w || 1) * slots.length) / W0));
         for (let p = pd + 1; p <= parts && q < slots.length; p++) putPart(list[0], p, parts);
         list = list.slice(1);
       }
-      const S = slots.length - q, L = list.length;
-      if (L && S >= L) list.forEach((j, i) => { const k = Math.floor(((i + 1) * S) / L) - Math.floor((i * S) / L); for (let p = 1; p <= k; p++) putPart(j, p, k); });
-      else list.forEach((j) => { if (q < slots.length) putPart(j, 1, 1); });
+      const S = slots.length - q; const W = list.reduce((n, j) => n + (sessions[j].w || 1), 0);
+      if (!list.length || S <= 0) return map;
+      if (W <= S) { // 넉넉: 무게만큼 날짜를 받아요 (무거운 건 더 여러 날)
+        let cum = 0;
+        list.forEach((j) => { const w = sessions[j].w || 1; const k = Math.floor(((cum + w) * S) / W) - Math.floor((cum * S) / W); cum += w; for (let p = 1; p <= k; p++) putPart(j, p, k); });
+      } else { // 빠듯: 하루에 무게 합이 비슷하도록 여러 회차를 묶어요
+        // 순서는 지키면서 날마다 무게 합이 평균에 가깝게 나눠요 (무거운 단원평가는 혼자 하루를 차지하게)
+        const n = list.length, avg = W / S, P = [0];
+        list.forEach((j) => P.push(P[P.length - 1] + (sessions[j].w || 1)));
+        const INF = 1e18; let f = new Array(n + 1).fill(INF); f[0] = 0; const cut = [];
+        for (let i = 1; i <= S; i++) {
+          const g = new Array(n + 1).fill(INF), c = new Array(n + 1).fill(0);
+          for (let k = 0; k <= n; k++) for (let j = 0; j <= k; j++) { if (f[j] >= INF) continue; const v = f[j] + (P[k] - P[j] - avg) ** 2; if (v < g[k]) { g[k] = v; c[k] = j; } }
+          f = g; cut.push(c);
+        }
+        const per = Array.from({ length: S }, () => []);
+        for (let i = S - 1, k = n; i >= 0; i--) { const j = cut[i][k]; per[i] = list.slice(j, k); k = j; }
+        per.forEach((js, i) => {
+          if (!js.length) return; const [x, sl] = slots[q + i];
+          // 이어진 회차끼리 묶어서 한 칸으로
+          let g = [js[0]];
+          const flush = () => { add(x, { idx: g[0], n: g.length, session: g.length > 1 ? joinS(g.map((j) => sessions[j])) : sessions[g[0]], start: sl.start, end: sl.end, k: sl.k }); };
+          js.slice(1).forEach((j) => { if (j === g[g.length - 1] + 1) g.push(j); else { flush(); g = [j]; } });
+          flush();
+        });
+      }
       return map;
     }
     if (slots.length && left > slots.length) {
