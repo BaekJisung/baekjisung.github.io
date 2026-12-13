@@ -73,6 +73,21 @@ export function schedDay(s, d) {
   }
   return { start: o.any ? '' : (o.start || s.start || ''), end: o.any ? '' : (o.start ? (o.end || '') : (s.end || '')) };
 }
+// 계획표보다 몇 회차 앞서는지(+) / 밀렸는지(−): 시작일부터 어제까지 공부 날마다 1회차씩 했어야 하는 양과 비교
+// (오늘 몫을 한 건 '목표대로', 앞날 것까지 했으면 그만큼 빨라요)
+export function aheadBy(b) {
+  if (!hasPlan(b)) return null;
+  const total = sessionsOf(b).length;
+  const done = b.sessDone || 0;
+  if (done >= total) return null;
+  const today = ymd();
+  const from = b.plan.startDate || today;
+  const evSkip = skipEvents();
+  let expected = 0;
+  for (let d = from, g = 0; d < today && g < 800; d = addDays(d, 1), g++) if (isStudyDay(b, d, evSkip)) expected++;
+  if (state.comps[`${today}_bk_${b.id}`]) expected += state.comps[`${today}_bk_${b.id}`].n || 1;
+  return done - Math.min(total, expected);
+}
 export function isStudyDay(b, d, evSkip) {
   const o = (b.over || {})[d];
   if (o && o.skip) return false;

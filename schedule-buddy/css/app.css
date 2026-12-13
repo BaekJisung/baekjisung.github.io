@@ -660,3 +660,6 @@ input[type=date].inp, input[type=time].inp { min-width: 0; width: 100%; max-widt
 .bd-none { margin: 4px 0; }
 .bd-tg { margin-top: 6px; }
 .bd-list { margin-top: 6px; max-height: 420px; overflow-y: auto; }
+.ahead { font-weight: 700; }
+.ahead.up { color: #15803D; }
+.ahead.down { color: #C2410C; }

@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { linkIds, autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -467,6 +467,13 @@ function formHandlers() {
 const BSTAT = {
   ahead: ['앞서는 중', 'green'], on: ['목표대로', 'blue'], behind: ['조금 뒤처짐', 'orange'], finished: ['다 끝냄', 'green']
 };
+// 목표보다 몇 회차(쪽) 빠른지
+function aheadText(b, pages) {
+  const n = aheadBy(b);
+  if (n === null) return '';
+  const u = (x) => (pages ? `${Math.round(x * Math.max(1, (b.plan && b.plan.pps) || 4))}쪽` : `${x}회차`);
+  return n > 0 ? `<b class="ahead up">목표보다 ${u(n)} 빨라요</b>` : n < 0 ? `<b class="ahead down">목표보다 ${u(-n)} 늦어요</b>` : '<b class="ahead">목표에 딱 맞아요</b>';
+}
 export function bookCards(canEdit) {
   if (!state.books.length) return '';
   return state.books.map((b) => {
@@ -480,11 +487,11 @@ export function bookCards(canEdit) {
         const pg = ps.done >= ps.total ? b.total : pagesDone(b);
         pct = b.total ? Math.round((pg / b.total) * 100) : 0;
         left = `${pg} / ${b.total}쪽 (${pct}%)`;
-        right = ps.done >= ps.total ? '완료!' : `하루 약 ${pagesPerDay(b)}쪽 · ${fmtMD(b.due)}까지`;
+        right = ps.done >= ps.total ? '완료!' : aheadText(b, true);
       } else {
         pct = ps.total ? Math.round((ps.done / ps.total) * 100) : 0;
         left = `회차 ${ps.done} / ${ps.total} (${pct}%)`;
-        right = ps.done >= ps.total ? '완료!' : `하루 ${ps.maxN > 1 ? '1~' + ps.maxN : 1}회차 · ${fmtMD(b.due)}까지`;
+        right = ps.done >= ps.total ? '완료!' : aheadText(b, false);
       }
     } else {
       [st, cls] = BSTAT[p.status] || BSTAT.on; pct = p.pct;
@@ -496,7 +503,7 @@ export function bookCards(canEdit) {
       <div class="row between"><h2>${esc(b.name)}</h2><span class="chip ${cls}">${st}</span></div>
       <div class="bar"><div style="width:${pct}%"></div></div>
       <div class="row between wrap"><p class="lbl">${left}</p><p class="lbl">${right}</p></div>
-      ${planSummaryHtml(b)}
+      ${planned ? '' : planSummaryHtml(b)}
       ${hasPlan(b) ? bookDailyInline(b) : unitList(b)}
       ${state.ui.logBook === b.id ? `
         <div class="row">

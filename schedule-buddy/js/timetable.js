@@ -230,7 +230,6 @@ export function bookDailyInline(b) {
   };
   const upcoming = rows.filter((r) => r.date !== today || r.rest);
   return `<div class="bd">
-    <p class="bd-h">📅 오늘 할 일</p>
     ${todayRows.length ? todayRows.map(line).join('') : `<p class="lbl bd-none">오늘은 이 교재 공부가 없어요${next ? ` · 다음은 ${fmtMD(next.date)}(${DAYS[parseYmd(next.date).getDay()]}) ${esc(next.todo)}` : ''}</p>`}
     ${upcoming.length ? `<button class="link-btn bd-tg" data-act="dailyToggle" data-arg="${esc(b.id)}">${open ? '접기 ▲' : `전체 일정 펼치기 (${study.length}일) ▼`}</button>
       ${open ? `<div class="bd-list">${rows.map(line).join('')}</div>` : ''}` : ''}
