@@ -766,3 +766,6 @@ button.bd-row.today { background: var(--blue-soft); }
 .wz-body .tg { border-top-left-radius: 0; border-top-right-radius: 0; }
 .chip-sel.add { border-style: dashed; color: var(--blue-dark); }
 .wz-body .tg { margin-top: 0; border-top: 0; }
+/* 마법사 안의 항목 제목(단원과 회차, 단원마다 추가로 하는 것 등)도 질문처럼 크게 */
+.wz-body .field > label { font-size: 22px; font-weight: 800; color: var(--text, #111827); line-height: 1.35; margin: 18px 0 10px; display: block; }
+.wz-body .field > label .opt { font-size: 15px; font-weight: 500; }
