@@ -322,11 +322,7 @@ function schedTags(s) {
   if (s.camCheck && s.type !== 'leisure') t.push('📷 사진 확인');
   if (s.askArrival) t.push('📍 도착 확인');
   const r = s.ride || {};
-  if (r.drop || r.pick) {
-    const m = state.members.find((x) => x.id === r.who); const who = m ? (m.id === state.user.uid ? '나' : (m.nick || m.name || '보호자')) : '';
-    const leads = (Array.isArray(r.leads) && r.leads.length ? r.leads : [r.lead || 10]).map((x) => (Number(x) === 60 ? '1시간' : x + '분')).join('·');
-    t.push(`🚗 ${r.drop && r.pick ? '픽드랍' : r.drop ? '데려다주기' : '데리러 가기'}${who ? ' · ' + esc(who) : ''} · ${leads} 전 알림`);
-  }
+  if (r.drop || r.pick) t.push('🚗 픽드랍');
   const bks = state.books.filter((b) => linkIds(b).includes(s.id));
   if (bks.length) t.push('📘 ' + bks.map((b) => esc(b.name)).join(', '));
   if (s.note) t.push('📝 ' + esc(s.note));
