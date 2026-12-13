@@ -3,7 +3,7 @@ import { kidPushOff } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
-import { whenSection, planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
+import { whenSection, planFormSection, unitsSection, startField, linkField, weekField, pointsField, isLinked, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable, bookDailyInline, colorOf, strongOf } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
@@ -586,59 +586,118 @@ function dailyFields(bf) {
       <div class="field"><label for="d-prefix">앞 글자 <span class="opt">(선택)</span></label><input id="d-prefix" class="inp" value="${esc(d.prefix || '')}" placeholder="예: C, Day" maxlength="10"></div>
       <div class="field"><label for="d-start">시작 번호 <span class="opt">(선택)</span></label><input id="d-start" class="inp" type="number" inputmode="numeric" min="1" value="${esc(d.start || '')}" placeholder="예: 41"></div>
     </div>
-    <p class="lbl">번호를 넣으면 날마다 이어서 매겨요. 예: 하루 10쪽, C 41부터 → 월 C 41~50, 화 C 51~60 … 끝내는 날은 없어요.</p>
-    ${whenSection(bf.plan)}`;
+    <p class="lbl">번호를 넣으면 날마다 이어서 매겨요. 예: 하루 10쪽, C 41부터 → 월 C 41~50, 화 C 51~60 … 끝내는 날은 없어요.</p>`;
+}
+
+// ---------- 교재 등록: 한 화면에 하나씩 (일정 추가와 같은 방식) ----------
+const DAILY_WEEK = () => ({ 0: { mode: 'off' }, 1: { mode: 'any' }, 2: { mode: 'any' }, 3: { mode: 'any' }, 4: { mode: 'any' }, 5: { mode: 'any' }, 6: { mode: 'any' } });
+function bookSteps(bf) {
+  const daily = bf.kind === 'daily';
+  const on = daily || (bf.plan && bf.plan.on);
+  const st = bf.id ? [] : ['kind'];
+  st.push('name');
+  if (daily) st.push('amount', 'teacher', 'when');
+  else st.push('pages', 'due', 'units', 'teacher', 'plan', ...(on ? ['when'] : []));
+  if (on && !isLinked(bf.plan)) st.push('days');
+  if (on) st.push('points');
+  st.push('save');
+  return st;
+}
+function bookInit(bf) {
+  if (!bf.plan) bf.plan = { on: !bf.id, week: DEFAULT_WEEK(), extras: [], points: 30, camCheck: true, alarm: true, startDate: ymd() };
+  if (!bf.plan.week) bf.plan.week = DEFAULT_WEEK();
+  if (!bf.plan.extras) bf.plan.extras = [];
+  if (bf.kind === 'daily') { bf.plan.on = true; if (!bf.daily) bf.daily = { per: 10, unit: '쪽', prefix: '', start: '' }; }
+  const st = bookSteps(bf);
+  if (!bf._step || !st.includes(bf._step)) bf._step = st[0];
+  return st;
+}
+const BK_VIEWS = {
+  kind: (bf) => `<h2 class="wz-q">어떤 교재인가요?</h2>
+    <div class="col-btns wz-when">
+      <button class="wz-opt ${bf.kind !== 'daily' ? 'on' : ''}" data-act="bfKind" data-arg=""><b>📚 문제집</b><span class="lbl">끝내는 날이 있어요. 쪽수를 날짜까지 나눠요</span></button>
+      <button class="wz-opt ${bf.kind === 'daily' ? 'on' : ''}" data-act="bfKind" data-arg="daily"><b>🔁 매일 하는 교재</b><span class="lbl">학습지·단어장처럼 끝나는 날 없이 매일 정해진 분량</span></button></div>`,
+  name: (bf) => `<h2 class="wz-q">교재 이름을 적어 주세요</h2>
+    <input id="b-name" class="inp big-inp" value="${esc(bf.name || '')}" placeholder="${bf.kind === 'daily' ? '예: 구몬 수학, 영단어장' : '예: 수학 개념서'}" maxlength="40" enterkeyhint="next">`,
+  amount: (bf) => `<h2 class="wz-q">하루에 얼마나 하나요?</h2>${dailyFields(bf)}`,
+  pages: (bf) => `<h2 class="wz-q">몇 쪽짜리 교재인가요?</h2>
+    <div class="grid2">
+      <div class="field"><label for="b-total">전체 쪽수</label><input id="b-total" class="inp big-inp" type="number" inputmode="numeric" min="1" value="${esc(bf.total || '')}" placeholder="180"></div>
+      <div class="field"><label for="b-done">지금까지 한 쪽수</label><input id="b-done" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(bf.done || 0)}"></div>
+    </div><p class="lbl">처음 시작하면 0으로 두세요.</p>`,
+  due: (bf) => `<h2 class="wz-q">언제까지 끝낼까요?</h2>
+    <input id="b-due" class="inp big-inp" type="date" value="${esc(bf.due || '')}" min="${ymd()}">
+    <div class="row wrap wz-hints">${[[30, '한 달 뒤'], [60, '두 달 뒤'], [90, '세 달 뒤']].map(([n, l]) => `<button class="chip-sel ${bf.due === addDays(ymd(), n) ? 'on' : ''}" data-act="bkDue" data-arg="${n}">${l}</button>`).join('')}</div>
+    <h2 class="wz-q">언제부터 시작할까요?</h2>${startField(bf.plan).replace('<label for="bf-startdate">언제부터 시작할까요?</label>', '')}`,
+  units: (bf) => `<h2 class="wz-q">단원과 회차가 있나요?</h2><p class="lbl">없거나 잘 모르겠으면 그냥 다음을 누르세요. 끝낼 날짜까지 쪽수로 고르게 나눠요.</p>${unitsSection(bf)}`,
+  teacher: (bf) => { const t = bf.teacher || {}; return `<h2 class="wz-q">선생님이 오시나요?</h2><p class="lbl">방문 학습지·과외처럼 선생님이 오시는 날, 진도가 맞는지 확인 카드를 띄워 드려요.</p>
+    <div class="row wrap wz-hints"><button class="chip-sel big ${!t.on ? 'on' : ''}" data-act="bfTeacher" data-arg="off">안 오세요</button>
+    ${[1, 2, 3, 4, 5, 6, 0].map((d) => `<button class="chip-sel big ${t.on && Number(t.day) === d ? 'on' : ''}" data-act="bfTeacher" data-arg="${d}">${DAYS[d]}요일</button>`).join('')}</div>`; },
+  plan: (bf) => `<h2 class="wz-q">공부하는 날마다 오늘 할 일에 넣을까요?</h2><p class="lbl">켜면 공부하는 날마다 그날 할 분량(회차나 쪽수)이 아이의 폰에 오늘 할 일로 떠요.</p>
+    <div class="col-btns"><button class="wz-opt ${bf.plan.on ? 'on' : ''}" data-act="bkPlan" data-arg="1">네, 넣어 주세요</button><button class="wz-opt ${!bf.plan.on ? 'on' : ''}" data-act="bkPlan" data-arg="0">아니요, 진도만 기록할게요</button></div>`,
+  when: (bf) => `${bf.kind === 'daily' ? `<h2 class="wz-q">언제부터 시작할까요?</h2>${startField(bf.plan).replace('<label for="bf-startdate">언제부터 시작할까요?</label>', '')}` : ''}
+    <h2 class="wz-q">언제 할까요?</h2><p class="lbl">이미 넣어 둔 일정 시간에 하면 그 일정을 고르세요. 아니면 다음 화면에서 요일마다 정해요.</p>${linkField(bf.plan).replace('<label>언제 할까요?</label>', '')}`,
+  days: (bf) => `<h2 class="wz-q">요일마다 언제 할까요?</h2>${weekField(bf.plan).replace('<label>요일마다 언제 할까요?</label>', '')}`,
+  points: (bf) => `<h2 class="wz-q">하루 분량을 끝내면 몇 포인트 줄까요?</h2>
+    <div class="row wrap wz-hints">${[0, 10, 20, 30, 50].map((p) => `<button class="chip-sel big ${Number(bf.plan.points ?? 30) === p ? 'on' : ''}" data-act="bkPts" data-arg="${p}">${p}점</button>`).join('')}</div>
+    ${pointsField(bf.plan)}`,
+  save: (bf) => {
+    const daily = bf.kind === 'daily'; const p = bf.plan || {}; const t = bf.teacher || {};
+    const row = (l, v) => `<div class="wz-sum"><span class="lbl">${l}</span><b>${v}</b></div>`;
+    const wk = [1, 2, 3, 4, 5, 6, 0].filter((d) => (p.week[d] || {}).mode !== 'off').map((d) => { const r = p.week[d]; return r.mode === 'time' ? `${DAYS[d]} ${esc(r.start || '')}` : DAYS[d]; }).join(', ');
+    const links = [...new Set(linkIds(bf).map((id) => (state.schedules.find((x) => x.id === id) || {}).title).filter(Boolean))];
+    const units = (bf._unitText ?? unitsToText(bf.units || [])).split('\n').filter((x) => x.trim() && !x.trim().startsWith('-')).length;
+    return `<h2 class="wz-q">이대로 저장할까요?</h2>
+      <div class="wz-sums">
+      ${row('종류', daily ? '🔁 매일 하는 교재' : '📚 문제집')}
+      ${row('이름', esc(bf.name || ''))}
+      ${daily ? row('하루 분량', `${esc(bf.daily.per)}${esc(bf.daily.unit || '쪽')}${bf.daily.start ? ` · ${esc(bf.daily.prefix || '')} ${esc(bf.daily.start)}부터` : ''}`)
+        : row('쪽수', `${esc(bf.total)}쪽 (지금 ${esc(bf.done || 0)}쪽)`) + row('끝낼 날', fmtMD(bf.due)) + row('단원', units ? `${units}개` : '없음 (쪽수로 나눠요)')}
+      ${row('선생님', t.on ? `${DAYS[t.day]}요일에 오세요` : '안 오세요')}
+      ${daily || p.on ? row('시작', fmtMD(p.startDate || ymd())) + row('언제', links.length ? links.map((x) => `📌 ${esc(x)} 시간에`).join(', ') : wk || '—') + row('포인트', `${p.points ?? 30}점${p.camCheck && isPremium() ? ' · 📷 사진 확인' : ''}`) : row('오늘 할 일', '안 넣어요 (진도만 기록)')}
+      </div>
+      ${bf._sib ? `<div class="card fit-ask" role="alert">
+        <h2>📚 예전에 ${esc(bf._sib.kidName)}가 했던 ${esc(bf._sib.bookName)}이네요</h2>
+        <p>그때 등록한 정답지(정답 ${bf._sib.count}개)를 불러올까요?</p>
+        <button class="btn primary full" data-act="sibKey" data-arg="yes">불러오기</button>
+        <button class="btn soft full" data-act="sibKey" data-arg="no">새로 올릴게요</button>
+      </div>` : ''}
+      ${bf.id ? '<button class="btn ghost full" data-act="bookDelete">이 교재 지우기</button>' : ''}`;
+  }
+};
+function bookCheck(bf, step) {
+  const p = bf.plan;
+  if (step === 'name' && !(bf.name || '').trim()) return '교재 이름을 적어 주세요.';
+  if (step === 'amount' && !(Number(bf.daily.per) > 0)) return '하루 분량을 숫자로 넣어 주세요.';
+  if (step === 'pages') { if (!(Number(bf.total) > 0)) return '전체 쪽수를 숫자로 넣어 주세요.'; if (Number(bf.done) > Number(bf.total)) return '지금까지 한 쪽수가 전체 쪽수보다 많아요.'; }
+  if (step === 'due' && !bf.due) return '끝낼 날짜를 정해 주세요.';
+  if (step === 'units' && (bf._unitText || '').trim() && !unitsFromForm(bf, Number(bf.total)).length) return '단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어 주세요.';
+  if (step === 'days') {
+    if (!Object.values(p.week).some((r) => r.mode !== 'off')) return '하는 요일을 하루 이상 정해 주세요.';
+    const bad = Object.entries(p.week).find(([, r]) => r.mode === 'time' && !r.start);
+    if (bad) return `${DAYS[bad[0]]}요일 시작 시간을 넣어 주세요.`;
+  }
+  return '';
 }
 function bookForm() {
   const bf = state.ui.bookForm;
-  const editing = !!bf.id;
-  const daily = bf.kind === 'daily';
-  if (daily && (!bf.plan || !bf.plan.week)) bf.plan = { on: true, week: { 0: { mode: 'off' }, 1: { mode: 'any' }, 2: { mode: 'any' }, 3: { mode: 'any' }, 4: { mode: 'any' }, 5: { mode: 'any' }, 6: { mode: 'any' } }, points: 30, camCheck: true, startDate: ymd(), ...(bf.plan || {}) };
-  if (daily) bf.plan.on = true;
+  const st = bookInit(bf); const i = Math.max(0, st.indexOf(bf._step));
   return `
-    <div class="top"><button class="back" data-act="bookCancel" aria-label="뒤로">${icon.back}</button><div class="grow"><h1>${editing ? '교재 수정' : '교재 등록'}</h1></div></div>
-    <div class="card">
-      ${editing ? '' : `<div class="field"><label>어떤 교재인가요?</label><div class="seg">
-        <button class="${!daily ? 'on' : ''}" data-act="bfKind" data-arg="">📚 문제집<br><span class="lbl">끝내는 날 있음</span></button>
-        <button class="${daily ? 'on' : ''}" data-act="bfKind" data-arg="daily">🔁 매일 하는 교재<br><span class="lbl">학습지·단어장</span></button></div></div>`}
-      <div class="field"><label for="b-name">교재 이름</label><input id="b-name" class="inp" value="${esc(bf.name)}" placeholder="${daily ? '예: 구몬 수학, 영단어장' : '예: 수학 개념서'}" maxlength="40"></div>
-      ${teacherField(bf)}
-      ${daily ? dailyFields(bf) : `<div class="grid2">
-        <div class="field"><label for="b-total">전체 쪽수</label><input id="b-total" class="inp" type="number" inputmode="numeric" min="1" value="${esc(bf.total)}" placeholder="180"></div>
-        <div class="field"><label for="b-done">지금 한 쪽수</label><input id="b-done" class="inp" type="number" inputmode="numeric" min="0" value="${esc(bf.done || 0)}"></div>
-      </div>
-      <div class="field"><label for="b-due">언제까지 끝낼까요?</label><input id="b-due" class="inp" type="date" value="${esc(bf.due)}" min="${ymd()}"></div>
-      ${planFormSection(bf)}`}
-      <p class="err" id="b-err" hidden></p>
+    <div class="wz-top">
+      <div class="row between"><button class="back" data-act="bookCancel" aria-label="닫기">${icon.back}</button><h1 class="grow">${bf.id ? '교재 수정' : '교재 등록'}</h1><span class="lbl">${i + 1} / ${st.length}</span></div>
+      <div class="wz-prog"><div style="width:${((i + 1) / st.length) * 100}%"></div></div>
     </div>
-    ${bf._tight ? `<div class="card fit-ask" role="alert">
-      <h2>이 목표는 조금 빠듯할 수 있어요</h2>
-      <p>${bf._tight.cap.from === 'past'
-        ? `${esc(childName())}는 지난 4주 동안 공부하는 날 하루 평균 <b>${amt(bf, Math.round(bf._tight.cap.pp.perDay * 10) / 10)}</b>를 했어요.`
-        : bf._tight.cap.from === 'parent' ? `전에 하루 <b>${amt(bf, bf._tight.cap.value)}</b>까지는 적당하다고 알려주셨어요.`
-        : `${kidDoc().grade ? `${Number(kidDoc().grade) > 6 ? '중학 ' + (kidDoc().grade - 6) : '초등 ' + kidDoc().grade}학년 아이가` : '아이가'} 한 번 공부 시간에 하기 좋은 분량은 하루 <b>${amt(bf, bf._tight.cap.value)}</b> 정도예요.`}
-        ${fmtMD(bf.due)}까지 끝내려면 하루 평균 <b>${amt(bf, bf._tight.need)}</b>가 필요해요.</p>
-      <p class="lbl">우리 아이에게는 어떤가요?</p>
-      <button class="share-opt" data-act="tightFix" data-arg="fine"><b>😊 우리 아이에겐 적당해요</b><span>이대로 저장하고, 앞으로 이 정도 분량은 적당하다고 기억해요</span></button>
-      <button class="share-opt" data-act="tightFix" data-arg="easy"><b>😎 오히려 여유 있어요</b><span>이대로 저장하고, 앞으로 이보다 조금 더 해도 된다고 기억해요</span></button>
-      <button class="share-opt" data-act="tightFix" data-arg="keep"><b>💪 빠듯하지만 목표를 지켜볼래요</b><span>이대로 저장해요. 진행하면서 늦어지면 다시 알려줘요</span></button>
-      ${bf._tight.suggest ? `<button class="share-opt" data-act="tightFix" data-arg="due"><b>🐢 여유 있게 바꿀래요</b><span>끝나는 날을 ${fmtMD(bf._tight.suggest)}로 바꿔서 저장해요</span></button>` : ''}
-    </div>` : ''}
-    ${bf._sib ? `<div class="card fit-ask" role="alert">
-      <h2>📚 예전에 ${esc(bf._sib.kidName)}가 했던 ${esc(bf._sib.bookName)}이네요</h2>
-      <p>그때 등록한 정답지(정답 ${bf._sib.count}개)를 불러올까요?</p>
-      <p class="lbl">⚠️ 개정판이면 문제 번호나 형식이 바뀌었을 수 있어요. 불러오면 채점 결과에 "형제 정답지"라고 표시돼요.</p>
-      <button class="btn primary full" data-act="sibKey" data-arg="yes">불러오기</button>
-      <button class="btn soft full" data-act="sibKey" data-arg="no">새로 올릴게요</button>
-    </div>` : ''}
-    <button class="btn primary full big-btn" data-act="bookSave">저장</button>
-    ${editing ? '<button class="btn ghost full" data-act="bookDelete">이 교재 지우기</button>' : ''}`;
+    <div class="wz-body">${BK_VIEWS[st[i]](bf)}<p class="err" id="b-err" hidden></p></div>
+    <div class="wz-nav">
+      ${i > 0 ? '<button class="btn soft" data-act="bkPrev">← 이전</button>' : '<span></span>'}
+      ${st[i] === 'save' ? '<button class="btn primary" data-act="bookSave">💾 저장하기</button>' : `<button class="btn primary" data-act="bkNext">${st[i + 1] === 'save' ? '다 했어요 →' : '다음 →'}</button>`}
+    </div>`;
 }
-
 function readBookForm() {
   const bf = state.ui.bookForm; const g = (id) => document.getElementById(id);
   if (g('b-name')) bf.name = g('b-name').value;
-  if (g('b-total')) { bf.total = g('b-total').value; bf.done = g('b-done').value; bf.due = g('b-due').value; }
+  if (g('b-total')) { bf.total = g('b-total').value; bf.done = g('b-done').value; }
+  if (g('b-due')) bf.due = g('b-due').value;
   if (g('d-per')) { bf.daily = { ...(bf.daily || {}), per: g('d-per').value, prefix: g('d-prefix').value.trim(), start: g('d-start').value }; }
   readPlanForm(bf);
   return bf;
@@ -647,7 +706,17 @@ function readBookForm() {
 function bookHandlers() {
   const handlers = {
     bookCancel: () => { state.ui.bookForm = null; rerender(); },
-    bfKind: (el) => { const bf = readBookForm(); bf.kind = el.dataset.arg || undefined; if (!bf.kind && bf.plan) bf.plan = { ...bf.plan, on: false }; if (bf.kind === 'daily' && !(bf.plan && bf.plan.on)) bf.plan = { ...(bf.plan || {}), on: true, startDate: (bf.plan && bf.plan.startDate) || ymd(), points: 30, camCheck: true, week: { 0: { mode: 'off' }, 1: { mode: 'any' }, 2: { mode: 'any' }, 3: { mode: 'any' }, 4: { mode: 'any' }, 5: { mode: 'any' }, 6: { mode: 'any' } } }; rerender(); },
+    bkNext: () => {
+      const bf = readBookForm(); const st = bookSteps(bf); const i = st.indexOf(bf._step);
+      const m = bookCheck(bf, bf._step);
+      if (m) { const e = document.getElementById('b-err'); e.textContent = m; e.hidden = false; e.scrollIntoView({ block: 'center' }); return; }
+      bf._step = st[Math.min(st.length - 1, i + 1)]; rerender(); window.scrollTo(0, 0);
+    },
+    bkPrev: () => { const bf = readBookForm(); const st = bookSteps(bf); bf._step = st[Math.max(0, st.indexOf(bf._step) - 1)]; rerender(); window.scrollTo(0, 0); },
+    bkPlan: (el) => { const bf = readBookForm(); bf.plan.on = el.dataset.arg === '1'; rerender(); },
+    bkDue: (el) => { const bf = readBookForm(); bf.due = addDays(ymd(), Number(el.dataset.arg)); rerender(); },
+    bkPts: (el) => { const bf = readBookForm(); bf.plan.points = Number(el.dataset.arg); rerender(); },
+    bfKind: (el) => { const bf = readBookForm(); const k = el.dataset.arg || undefined; if (k === bf.kind) return; bf.kind = k; bf.plan = { ...(bf.plan || {}), on: true, startDate: (bf.plan && bf.plan.startDate) || ymd(), points: (bf.plan && bf.plan.points) ?? 30, camCheck: true, week: k === 'daily' ? DAILY_WEEK() : DEFAULT_WEEK() }; rerender(); },
     bfUnit: (el) => { const bf = readBookForm(); bf.daily = { ...(bf.daily || {}), unit: el.dataset.arg }; rerender(); },
     bfTeacher: (el) => { const bf = readBookForm(); bf.teacher = el.dataset.arg === 'off' ? { on: false } : { on: true, day: Number(el.dataset.arg) }; rerender(); },
     sibKey: (el) => { const bf = readBookForm(); bf._sibUse = el.dataset.arg === 'yes'; if (!bf._sibUse) bf._sib = null; else bf._sib = { ...bf._sib }; handlers.bookSave(); },

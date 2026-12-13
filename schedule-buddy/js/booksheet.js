@@ -15,6 +15,15 @@ export function planFormSection(bf) {
   const plan = bf.plan || (bf.plan = { on: false, week: DEFAULT_WEEK(), extras: [], points: 30, camCheck: true, alarm: true, startDate: ymd() });
   const ex = plan.extras || [];
   const ai = bf._ai || (bf._ai = { imgs: [], text: '', busy: false, notes: null });
+  return `${unitsSection(bf)}
+    <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 분량(회차나 쪽수)이 오늘 할 일로 떠요</span></span>
+      <button class="toggle ${plan.on ? 'on' : ''}" data-act="bfPlanOn" aria-pressed="${!!plan.on}">${plan.on ? '켜짐' : '꺼짐'}</button></div>
+    ${plan.on ? whenSection(plan) : ''}`;
+}
+// 차례 사진 AI + 단원·회차 + 단원마다 추가로 하는 것
+export function unitsSection(bf) {
+  const plan = bf.plan; const ex = plan.extras || (plan.extras = []);
+  const ai = bf._ai || (bf._ai = { imgs: [], text: '', busy: false, notes: null });
   return `
     <div class="ai-box">
       <p class="ai-title">✨ 차례 사진 + 말 한마디로 자동 입력</p>
@@ -36,17 +45,16 @@ export function planFormSection(bf) {
         ${ex.filter((x) => !['응용력 기르기', '단원평가'].includes(x)).map((x) => `<button class="chip-sel on" data-act="bfExtra" data-arg="${esc(x)}">${esc(x)} ✕</button>`).join('')}
       </div>
       <div class="row"><input id="bf-extra" class="inp grow" placeholder="다른 것 추가 (예: 서술형 연습)" maxlength="20"><button class="btn soft small" data-act="bfExtraAdd">추가</button></div>
-    </div>
-    <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 분량(회차나 쪽수)이 오늘 할 일로 떠요</span></span>
-      <button class="toggle ${plan.on ? 'on' : ''}" data-act="bfPlanOn" aria-pressed="${!!plan.on}">${plan.on ? '켜짐' : '꺼짐'}</button></div>
-    ${plan.on ? whenSection(plan) : ''}`;
+    </div>`;
 }
 
 // 언제부터·언제 할지·포인트·카메라 (문제집과 매일 하는 교재가 같이 써요)
 export function whenSection(plan) {
-  return `
-      <div class="field"><label for="bf-startdate">언제부터 시작할까요?</label><input id="bf-startdate" class="inp" type="date" value="${esc(plan.startDate || ymd())}"></div>
-      ${(() => { const hosts = state.schedules.filter((x) => x.type !== 'leisure' && x.kind !== 'school' && (!x.until || x.range));
+  return startField(plan) + linkField(plan) + weekField(plan) + pointsField(plan);
+}
+export const startField = (plan) => `<div class="field"><label for="bf-startdate">언제부터 시작할까요?</label><input id="bf-startdate" class="inp" type="date" value="${esc(plan.startDate || ymd())}"></div>`;
+export function linkField(plan) {
+  return `${(() => { const hosts = state.schedules.filter((x) => x.type !== 'leisure' && x.kind !== 'school' && (!x.until || x.range));
         const titles = [...new Set(hosts.map((x) => x.title))].sort();
         const ids = linkIds({ plan }).filter((id) => hosts.some((x) => x.id === id));
         const on = (t) => hosts.filter((x) => x.title === t).every((x) => ids.includes(x.id));
@@ -55,8 +63,11 @@ export function whenSection(plan) {
         return `<div class="field"><label>언제 할까요?</label><div class="row wrap">
           <button class="chip-sel ${!ids.length ? 'on' : ''}" data-act="bfLink" data-arg="">직접 시간 정하기</button>
           ${titles.map((t) => `<button class="chip-sel ${on(t) ? 'on' : ''}" data-act="bfLink" data-arg="${esc(t)}">📌 ${esc(t)} 시간에 <span class="lbl">${days(t)}</span></button>`).join('')}</div>
-          ${ids.length ? `<p class="lbl link-note">${picked.map((t) => `'${esc(t)}'`).join(', ')} 일정이 있는 날 그 시간에 해요. 시간표에는 그 일정 칸 하나로 보이고, 포인트는 이 교재 포인트로 줘요.</p>` : ''}</div>`; })()}
-      ${linkIds({ plan }).some((id) => state.schedules.some((x) => x.id === id)) ? '' : `<div class="field"><label>요일마다 언제 할까요?</label>
+          ${ids.length ? `<p class="lbl link-note">${picked.map((t) => `'${esc(t)}'`).join(', ')} 일정이 있는 날 그 시간에 해요. 시간표에는 그 일정 칸 하나로 보이고, 포인트는 이 교재 포인트로 줘요.</p>` : ''}</div>`; })()}`;
+}
+export const isLinked = (plan) => linkIds({ plan }).some((id) => state.schedules.some((x) => x.id === id));
+export function weekField(plan) {
+  return `${linkIds({ plan }).some((id) => state.schedules.some((x) => x.id === id)) ? '' : `<div class="field"><label>요일마다 언제 할까요?</label>
         <div class="weekrules">
           ${[1, 2, 3, 4, 5, 6, 0].map((wd) => { const r = plan.week[wd] || { mode: 'off' }; return `
             <div class="wr">
@@ -66,8 +77,10 @@ export function whenSection(plan) {
             </div>`; }).join('')}
         </div>
         <button class="link-btn" data-act="bfCopyMon">월요일 설정을 화~금에 똑같이</button>
-      </div>`}
-      <div class="grid2">
+      </div>`}`;
+}
+export function pointsField(plan) {
+  return `<div class="grid2">
         <div class="field"><label for="bf-points">하루 분량 포인트</label><input id="bf-points" class="inp" type="number" inputmode="numeric" min="0" value="${esc(plan.points ?? 30)}"></div>
         <div class="field"><label>완료 확인 ${premiumBadge}</label>${isPremium()
           ? `<button class="toggle ${plan.camCheck ? 'on' : ''}" data-act="bfCam" style="min-height:50px">${plan.camCheck ? '📷 카메라 켜짐' : '카메라 꺼짐'}</button>`
