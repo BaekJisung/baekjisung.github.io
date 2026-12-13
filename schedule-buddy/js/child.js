@@ -57,13 +57,17 @@ export function childView() {
       : leisureNow ? `
         <div class="next-card leisure">${icon.bell()}
           <div><p class="alarm-sub">지금은 놀이 시간</p><p class="alarm-title">${esc(leisureNow.title)} · ${esc(leisureNow.end)}까지</p></div></div>`
-      : (nowItem || next) ? (() => { const it = nowItem || next; const isNow = !!nowItem; const mins = isNow ? (it.end ? toMin(it.end) - nowM : null) : toMin(it.start) - nowM; return `
-        <div class="now-card" style="--c:${colorOf(it)}">
-          <p class="now-sub">${isNow ? '지금 할 일' : '다음 할 일'}${mins != null ? ` · ${isNow ? `${it.end}까지 ${mins}분 남았어요` : mins <= 0 ? '지금 시작해요' : mins < 60 ? `${mins}분 뒤` : `${it.start}에 시작`}` : ''}</p>
-          <p class="now-title">${esc(it.title)}</p>
-          ${it.status === 'todo' ? timerBlock(it) : ''}
-          ${it.status === 'todo' && !(freeOn() && getTimerKey() === it.key) ? `<button class="btn primary full now-btn" data-act="done" data-arg="${esc(it.key)}">✅ 다 했어요</button>${it.cam ? '<div class="s-tags" style="justify-content:center"><span>📷 사진 확인</span></div>' : ''}` : ''}
-        </div>`; })() : ''}
+      : ''}
+      <div class="card">
+        <h2>숙제 할 일 등록</h2>
+        <div class="row">
+          <label for="hw" class="sr">숙제</label>
+          <input id="hw" class="inp grow" placeholder="예: 영어 단어 30개 외우기" maxlength="60">
+          ${voiceSupported() ? `<button class="mic-btn" data-act="hwMic" aria-label="말로 입력">${icon.mic()}</button>` : ''}
+        </div>
+        <button class="btn soft full" data-act="hwAdd">오늘 할 일에 넣기</button>
+      </div>
+
 
       ${freeCard()}
       ${pushCard()}
@@ -100,15 +104,6 @@ export function childView() {
 
 
 
-      <div class="card">
-        <h2>학원 숙제 등록하기</h2>
-        <div class="row">
-          <label for="hw" class="sr">숙제</label>
-          <input id="hw" class="inp grow" placeholder="예: 영어 단어 30개 외우기" maxlength="60">
-          ${voiceSupported() ? `<button class="mic-btn" data-act="hwMic" aria-label="말로 입력">${icon.mic()}</button>` : ''}
-        </div>
-        <button class="btn soft full" data-act="hwAdd">오늘 할 일에 넣기</button>
-      </div>
 
       ${state.books.length ? `<h2 class="section-title">교재 진도</h2>${bookCards(false)}` : ''}
       ${freeAddLink()}
