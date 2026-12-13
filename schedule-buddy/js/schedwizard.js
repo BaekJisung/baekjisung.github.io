@@ -114,6 +114,7 @@ function stepTime(fm) {
   return `<h2 class="wz-q">몇 시에 하나요?</h2>
     <p class="lbl">고른 요일 칸을 손가락으로 위에서 아래로 끌어서 시간을 칠해 주세요. 15분 단위예요.</p>
     ${tag && tag < days.length ? '<button class="link-btn" data-act="wzCopyTime">처음 정한 시간을 다른 요일에도 똑같이</button>' : ''}
+    <div class="wz-thead">${timeHead(fm)}</div>
     <div class="tg" id="tg" data-lo="${lo}" style="--row:${ROW}px">
       <div class="tg-body" style="height:${rows * ROW}px">
         <div class="tg-hours">${[...Array((hi - lo) / 60)].map((_, i) => `<span style="top:${i * 4 * ROW}px">${(lo / 60 + i) % 24}시</span>`).join('')}</div>
@@ -121,6 +122,13 @@ function stepTime(fm) {
       </div>
     </div>
     <div class="row wz-more">${lo > 5 * 60 ? '<button class="link-btn" data-act="wzEarly">더 이른 시간 보기</button>' : '<span></span>'}${hi < 24 * 60 ? '<button class="link-btn" data-act="wzLate">더 늦은 시간 보기</button>' : ''}</div>`;
+}
+// 위쪽 고정 막대 높이를 CSS 변수로 알려줘요 (시간표 머리줄이 그 바로 아래에 붙도록)
+if (typeof document !== 'undefined') {
+  let last = -1;
+  const sync = () => { const t = document.querySelector('.wz-top'); const h = t ? t.offsetHeight : 0; if (h !== last) { last = h; document.documentElement.style.setProperty('--wz-top', h + 'px'); } };
+  new MutationObserver(sync).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener('resize', sync);
 }
 // 시간표를 아래로 내려도 고른 시간·요일이 보이도록 위쪽 고정 영역에 둬요
 function timeHead(fm) {
@@ -195,7 +203,6 @@ export function wizardView() {
       <div class="row between"><button class="back" data-act="formCancel" aria-label="닫기">${icon.back}</button><h1 class="grow">${fm.id ? '일정 수정' : '일정 추가'}</h1><span class="lbl">${i + 1} / ${st.length}</span></div>
       ${voiceSupported() ? `<button class="wz-voice ${fm._listening ? 'listening' : ''}" data-act="wzMic">${icon.mic('#fff', 22)}<span><b>${fm._listening ? '듣고 있어요… 다 말하면 한 번 더 누르세요' : '말로 한 번에 넣기'}</b><span id="wz-spoken">${fm._spoken ? `“${esc(fm._spoken)}”` : '예: “월수금 3시부터 4시 반까지 수학 학원”'}</span></span></button>` : ''}
       <div class="wz-prog"><div style="width:${((i + 1) / st.length) * 100}%"></div></div>
-      ${st[i] === 'time' ? `<div class="wz-thead">${timeHead(fm)}</div>` : ''}
     </div>
     <div class="wz-body">${VIEWS[st[i]](fm)}<p class="err" id="wz-err2" hidden></p></div>
     <div class="wz-nav">
