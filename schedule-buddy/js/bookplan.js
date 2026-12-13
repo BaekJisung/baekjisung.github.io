@@ -303,6 +303,29 @@ export function computeAssign(b, fit) {
       return map;
     }
   }
+  // 끝낼 날짜 없이: 공부하는 날마다 '하루 ○회차' 분량씩 (무거운 활동은 며칠에 나눠요). 쉬는 날·가족 일정은 빼요
+  if (!b.due && !pageMode(b)) {
+    const cap = Math.max(1, Number(b.plan.perDay) || 1);
+    const list = []; for (let j = idx; j < sessions.length; j++) if (!doneIdx.has(j) && j >= base) list.push(j);
+    let li = 0, part = partDone[list[0]] || 0;
+    for (let guard = 0; li < list.length && guard < 900; guard++, d = addDays(d, 1)) {
+      for (const sl of free(d)) {
+        if (li >= list.length) break;
+        const j = list[li]; const w = sessions[j].w || 1;
+        const add = (v) => { if (!map[d]) map[d] = { ...v, extra: [] }; else map[d].extra.push(v); };
+        if (w > cap) { // 무거운 것: 여러 날에 나눠
+          const parts = Math.ceil(w / cap); part++; const s0 = sessions[j]; const sfx = ` (${part}/${parts})`;
+          add({ idx: j, n: part === parts ? 1 : 0, part, parts, session: { ...s0, short: s0.short + sfx, cell: s0.cell + sfx, title: s0.title + sfx }, start: sl.start, end: sl.end, k: sl.k });
+          if (part >= parts) { li++; part = 0; }
+          continue;
+        }
+        const g = [j]; let sum = w; li++;
+        while (li < list.length && list[li] === g[g.length - 1] + 1 && (sessions[list[li]].w || 1) <= cap && sum + (sessions[list[li]].w || 1) <= cap) { sum += sessions[list[li]].w || 1; g.push(list[li]); li++; }
+        add({ idx: g[0], n: g.length, session: g.length > 1 ? joinS(g.map((x) => sessions[x])) : sessions[g[0]], start: sl.start, end: sl.end, k: sl.k });
+      }
+    }
+    return map;
+  }
   for (let guard = 0; idx < sessions.length && guard < 600; guard++, d = addDays(d, 1)) {
     for (const sl of free(d)) { if (idx >= sessions.length) break; put(d, sl, 1); }
   }

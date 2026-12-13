@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { perText, isTextPer, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, ptsRate, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { perText, isTextPer, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, computeAssign, ptsRate, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -572,7 +572,7 @@ export function bookCards(canEdit) {
     let st, cls, pct, left, right;
     if (planned) { // 메인 스케줄에 넣은 교재는 회차 기준 하나로만
       const ps = planSummary(b);
-      const goal = b.due ? `목표 : ${Number(b.due.slice(5, 7))}월 ${Number(b.due.slice(8, 10))}일` : '목표 없음';
+      const goal = b.due ? `목표 : ${Number(b.due.slice(5, 7))}월 ${Number(b.due.slice(8, 10))}일` : ps.last ? `${Number(ps.last.slice(5, 7))}월 ${Number(ps.last.slice(8, 10))}일 끝 예정` : '목표 없음';
       [st, cls] = ps.done >= ps.total && ps.total ? ['완료', 'green'] : [goal, ps.late ? 'orange' : 'blue']; // 늦어질 것 같으면 주황
       if (pageMode(b)) { // 목차 없는 교재는 쪽수로 보여줘요
         const pg = ps.done >= ps.total ? b.total : pagesDone(b);
@@ -654,6 +654,14 @@ function ptsBase(bf) {
   const m = pointMismatch({ ...bf, plan: { ...bf.plan, points: -1e9 } }, true)[0];
   return m ? Math.max(0, m.want - m.others) : 0;
 }
+// 저장 전에 미리: 회차 수와 끝나는 날
+function previewEnd(bf) {
+  const us = unitsFromForm(bf, 0); const orig = bf.id ? state.books.find((x) => x.id === bf.id) : null;
+  const probe = { ...bf, id: bf.id || '_new', total: 9999, units: us, due: bf.plan.noDue ? '' : bf.due, plan: { ...bf.plan }, sessDone: orig ? orig.sessDone || 0 : Number(bf._sessDone) || 0, over: (orig && orig.over) || {} };
+  if (!us.length || !bf.plan.on) return { total: us.reduce((n, u) => n + u.lessons.length, 0), last: '' };
+  const map = computeAssign(probe, 'pack'); const ds = Object.keys(map).sort();
+  return { total: us.reduce((n, u) => n + u.lessons.length, 0), last: ds[ds.length - 1] || '' };
+}
 function bookSteps(bf) {
   const daily = bf.kind === 'daily';
   const on = daily || (bf.plan && bf.plan.on);
@@ -700,8 +708,13 @@ const BK_VIEWS = {
     </div><p class="lbl">처음 시작하면 0으로 두세요.</p>`,
   due: (bf) => `<h2 class="wz-q">언제부터 시작할까요?</h2>${startField(bf.plan).replace('<label for="bf-startdate">언제부터 시작할까요?</label>', '')}
     <h2 class="wz-q">언제까지 끝낼까요?</h2>
+    ${bf.split === 'session' ? `<div class="col-btns wz-when"><button class="wz-opt ${!bf.plan.noDue ? 'on' : ''}" data-act="bkNoDue" data-arg="0"><b>📅 날짜를 정할게요</b><span class="lbl">그날까지 회차를 고르게 나눠요</span></button>
+      <button class="wz-opt ${bf.plan.noDue ? 'on' : ''}" data-act="bkNoDue" data-arg="1"><b>🔢 날짜 없이 회차대로</b><span class="lbl">하루 몇 회차씩 할지만 정하면, 쉬는 날·가족 일정을 빼고 언제 끝나는지 알려 줘요</span></button></div>` : ''}
+    ${bf.plan.noDue && bf.split === 'session' ? `<h2 class="wz-q">하루에 몇 회차씩 할까요?</h2>
+      <div class="row wrap wz-hints">${[1, 2, 3, 4, 5].map((n) => `<button class="chip-sel big ${(Number(bf.plan.perDay) || 1) === n ? 'on' : ''}" data-act="bkPerDay" data-arg="${n}">${n}회차</button>`).join('')}</div>
+      <p class="lbl">단원평가처럼 무겁게 정한 것은 그만큼 여러 날에 나눠요. 끝나는 날은 마지막 화면에서 알려 줘요.</p>` : `
     <input id="b-due" class="inp big-inp" type="date" value="${esc(bf.due || '')}" min="${ymd()}">
-    <div class="row wrap wz-hints">${[[30, '한 달 뒤'], [60, '두 달 뒤'], [90, '세 달 뒤']].map(([n, l]) => `<button class="chip-sel ${bf.due === addDays(ymd(), n) ? 'on' : ''}" data-act="bkDue" data-arg="${n}">${l}</button>`).join('')}</div>`,
+    <div class="row wrap wz-hints">${[[30, '한 달 뒤'], [60, '두 달 뒤'], [90, '세 달 뒤']].map(([n, l]) => `<button class="chip-sel ${bf.due === addDays(ymd(), n) ? 'on' : ''}" data-act="bkDue" data-arg="${n}">${l}</button>`).join('')}</div>`}`,
   split: (bf) => `<h2 class="wz-q">계획을 어떻게 나눌까요?</h2>
     <div class="col-btns wz-when">
       <button class="wz-opt ${bf.split === 'session' ? 'on' : ''}" data-act="bfSplit" data-arg="session"><b>📑 목차(회차)로</b><span class="lbl">1-1, 1-2…처럼 하루에 한 회차씩 해요. 목차가 있는 문제집</span></button>
@@ -749,7 +762,8 @@ const BK_VIEWS = {
       ${row('종류', daily ? '🔁 매일 하는 교재' : '📚 문제집')}
       ${row('이름', esc(bf.name || ''))}
       ${daily ? row('하루 분량', `${esc(perText(bf.daily.per, bf.daily.unit || '쪽'))}${bf.daily.start ? ` · ${esc(bf.daily.prefix || '')} ${esc(bf.daily.start)}부터` : ''}`)
-        : row('쪽수', `${esc(bf.total)}쪽 (지금 ${esc(bf.done || 0)}쪽)`) + row('끝낼 날', fmtMD(bf.due)) + row('단원', units ? `${units}개` : '없음 (쪽수로 나눠요)')}
+        : bf.split === 'session' ? (() => { const pe = previewEnd(bf); return row('목차', `모두 ${pe.total}회차`) + row('끝', bf.plan.noDue ? (pe.last ? `하루 ${Number(bf.plan.perDay) || 1}회차씩 · 이대로면 <b>${fmtMD(pe.last)}</b>에 끝나요` : '—') : fmtMD(bf.due)); })()
+        : row('쪽수', `${esc(bf.total)}쪽 (지금 ${esc(bf.done || 0)}쪽)`) + row('끝낼 날', fmtMD(bf.due))}
       ${row('선생님', t.on ? `${DAYS[t.day]}요일에 오세요` : '안 오세요')}
       ${daily || p.on ? row('시작', fmtMD(p.startDate || ymd())) + row('언제', links.length ? links.map((x) => `📌 ${esc(x)} 시간에`).join(', ') : wk || '—') + row('포인트', `${p.points ?? 0}점${p.camCheck && isPremium() ? ' · 📷 사진 확인' : ''}`) : row('오늘 할 일', '안 넣어요 (진도만 기록)')}
       </div>
@@ -807,7 +821,7 @@ function bookCheck(bf, step) {
   if (step === 'amount' && !(Number(bf.daily.per) > 0) && !isTextPer(bf.daily.per)) return '하루 분량을 넣어 주세요.';
   if (step === 'pages') { if (!(Number(bf.total) > 0)) return '전체 쪽수를 숫자로 넣어 주세요.'; if (Number(bf.done) > Number(bf.total)) return '지금까지 한 쪽수가 전체 쪽수보다 많아요.'; }
   if (step === 'split' && !bf.split) return '목차(회차)로 할지, 쪽수로 할지 골라 주세요.';
-  if (step === 'due' && !bf.due) return '끝낼 날짜를 정해 주세요.';
+  if (step === 'due' && !bf.due && !(bf.plan.noDue && bf.split === 'session')) return '끝낼 날짜를 정해 주세요.';
   if (step === 'units' && bf.split === 'session') { const us = unitsFromForm(bf, 0); if (!us.length) return '몇 회차인지 숫자로 넣어 주세요.'; const nl = us.find((u) => !(u.lessons || []).length); if (nl) return `'${nl.name}' 단원의 회차를 적어 주세요. 예) 1-1~1-5`; }
   if (step === 'units' && missingStart(bf._unitText || '')) return `'${missingStart(bf._unitText).replace(' (시작 쪽?)', '').replace(/\s*\(\d+회차\)$/, '')}' 단원의 시작 쪽을 적어 주세요.`;
   if (step === 'units' && (bf._unitText || '').trim() && !unitsFromForm(bf, Number(bf.total)).length) return '단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어 주세요.';
@@ -859,6 +873,8 @@ function bookHandlers() {
     bkDay: (el) => { const bf = readBookForm(); const wk = bookWk(bf); const d = Number(el.dataset.arg); if (wk.days.includes(d)) { wk.days = wk.days.filter((x) => x !== d); delete wk.dayTimes[d]; } else wk.days = [...wk.days, d]; wkToPlan(bf); rerender(); },
     bfSplit: (el) => { const bf = readBookForm(); bf.split = el.dataset.arg; rerender(); },
     bkPlan: (el) => { const bf = readBookForm(); bf.plan.on = el.dataset.arg === '1'; rerender(); },
+    bkNoDue: (el) => { const bf = readBookForm(); bf.plan.noDue = el.dataset.arg === '1'; if (bf.plan.noDue) bf.due = ''; rerender(); },
+    bkPerDay: (el) => { const bf = readBookForm(); bf.plan.perDay = Number(el.dataset.arg); rerender(); },
     bkDue: (el) => { const bf = readBookForm(); bf.due = addDays(ymd(), Number(el.dataset.arg)); rerender(); },
     bkPts: (el) => { const bf = readBookForm(); bf.plan.points = Number(el.dataset.arg); rerender(); },
     bfKind: (el) => { const bf = readBookForm(); const k = el.dataset.arg || undefined; if (k === bf.kind) return; bf.kind = k; bf.plan = { ...(bf.plan || {}), on: true, startDate: (bf.plan && bf.plan.startDate) || ymd(), points: (bf.plan && bf.plan.points) ?? 0, camCheck: true, week: k === 'daily' ? DAILY_WEEK() : DEFAULT_WEEK() }; rerender(); },
@@ -907,7 +923,8 @@ function bookHandlers() {
       } else { bf._unitText = ''; delete bf._toc2; } // 쪽수로: 목차는 쓰지 않아요
       if (!(Number(data.total) > 0)) return fail('전체 쪽수를 숫자로 넣어주세요.');
       if (Number(data.done) > Number(data.total)) return fail('지금 한 쪽수가 전체 쪽수보다 많아요.');
-      if (!data.due) return fail('끝낼 날짜를 정해주세요.');
+      if (bySession && bf.plan.noDue) data.due = '';
+      else if (!data.due) return fail('끝낼 날짜를 정해주세요.');
       { const miss = missingStart(bf._unitText || ''); if (miss) return fail(`'${miss.replace(' (시작 쪽?)', '').replace(/\s*\(\d+회차\)$/, '')}' 단원의 시작 쪽을 적어 주세요.`); }
       data.units = unitsFromForm(bf, Number(data.total));
       if ((bf._unitText || '').trim() && !data.units.length) return fail('단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어주세요.');
@@ -953,8 +970,9 @@ function bookHandlers() {
         }
         bf._sibAsked = true;
       }
+      const endAt = bySession && bf.plan.noDue ? previewEnd(bf).last : '';
       try { const remap = data._remap; delete data._remap; const bid = await saveBook(data, bf.id); if (remap && bid) await remapBookComps(bid, remap);
-        if (bid && bf._sib && bf._sibUse) { const { id: _x, ...kd } = bf._sib.key; await setKidDoc(state.kid, 'keys', bid, { ...kd, from: bf._sib.kidName }); toast(`${bf._sib.kidName}의 정답지를 불러왔어요`); } state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? (!(data.units || []).length ? `저장했어요. ${fmtMD(data.due)}까지 하루 약 ${Math.ceil((Number(data.total) - Number(data.done)) / Math.max(1, fitCheck({ ...bf, id: bf.id || '_new', total: Number(data.total), done: Number(data.done), units: [], due: data.due, plan: bf.plan, sessDone: 0, over: {} }).days))}쪽씩 넣었어요` : packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}회차)` : '저장했어요. 메인 스케줄에 회차를 넣었어요') : '저장했어요'); rerender(); }
+        if (bid && bf._sib && bf._sibUse) { const { id: _x, ...kd } = bf._sib.key; await setKidDoc(state.kid, 'keys', bid, { ...kd, from: bf._sib.kidName }); toast(`${bf._sib.kidName}의 정답지를 불러왔어요`); } state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(endAt ? `저장했어요. 이대로면 ${fmtMD(endAt)}에 끝나요` : bf.plan && bf.plan.on ? (!(data.units || []).length ? `저장했어요. ${fmtMD(data.due)}까지 하루 약 ${Math.ceil((Number(data.total) - Number(data.done)) / Math.max(1, fitCheck({ ...bf, id: bf.id || '_new', total: Number(data.total), done: Number(data.done), units: [], due: data.due, plan: bf.plan, sessDone: 0, over: {} }).days))}쪽씩 넣었어요` : packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}회차)` : '저장했어요. 메인 스케줄에 회차를 넣었어요') : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },
     delBook: async (el) => {
