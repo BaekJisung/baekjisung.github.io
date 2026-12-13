@@ -335,6 +335,20 @@ export function earlyItems() {
   });
   return out.sort((a, b) => (a.date < b.date ? -1 : 1));
 }
+// 포인트는 교재 분량 기준: 저장할 때 '분량 1(회차 하나)당 점수'를 정해 두고, 그날 분량만큼 줘요
+// → 밀려서 하루에 이틀치를 하면 이틀치 점수, 미루거나 건너뛴 날은 0점 (교재 전체 점수는 그대로)
+export function itemWeight(b, x) {
+  const ss = sessionsOf(b); const s0 = ss[x.idx ?? x.sessionIdx]; if (!s0) return 1;
+  if (x.parts > 1) return (s0.w || 1) / x.parts;
+  let w = 0; for (let j = 0; j < Math.max(1, x.n ?? 1); j++) w += ((ss[(x.idx ?? x.sessionIdx) + j] || {}).w || 1); return w;
+}
+export function ptsRate(b) {
+  const pts = Number(b.plan && b.plan.points) || 0; if (!pts) return 0;
+  const map = computeAssign(b, 'pack'); let S = 0, W = 0;
+  Object.values(map).forEach((x0) => [x0, ...(x0.extra || [])].forEach((x) => { S++; W += itemWeight(b, x); }));
+  return W ? (pts * S) / W : 0;
+}
+const itemPts = (b, x, pts) => (b.plan.ptsPerW > 0 ? Math.max(1, Math.round(b.plan.ptsPerW * itemWeight(b, x))) : pts);
 export function bookItems(date) {
   const out = [];
   const today = ymd();
@@ -358,7 +372,7 @@ export function bookItems(date) {
       if (key !== base && !(key.startsWith(base + '_') && /^\d+$/.test(key.slice(base.length + 1)))) continue;
       const comp = state.comps[key]; const k = key === base ? 0 : Number(key.slice(base.length + 1));
       out.push({ kind: 'book', id: b.id, key, slot: k, title: `${b.name} · ${comp.sessionTitle || ''}`, full: comp.sessionFull || '', start: comp.start || '', end: comp.end || '', note: '',
-        leisure: false, points: pts, cam, status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n ?? 1, part: comp.part, parts: comp.parts, page: comp.page, any: !comp.start });
+        leisure: false, points: comp.sessionIdx != null ? itemPts(b, comp, pts) : pts, cam, status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n ?? 1, part: comp.part, parts: comp.parts, page: comp.page, any: !comp.start });
     }
     if (date < today) continue;
     const a = assignments(b)[date];
@@ -367,7 +381,7 @@ export function bookItems(date) {
       const key = slotKey(b, date, x.k);
       if (state.comps[key]) continue;
       out.push({ kind: 'book', id: b.id, key, slot: x.k, title: `${b.name} · ${x.session.short || x.session.title}`, sessionTitle: x.session.short || x.session.title, full: x.session.title, start: x.start, end: x.end, note: x.n > 1 ? `오늘 분량 ${x.n}회차` : x.parts > 1 ? `한 회차를 ${x.parts}일에 나눠 해요` : '',
-        leisure: false, points: pts, cam, status: 'todo', sessionIdx: x.idx, n: x.n ?? 1, part: x.part, parts: x.parts, page: x.session.page, any: !x.start });
+        leisure: false, points: itemPts(b, x, pts), cam, status: 'todo', sessionIdx: x.idx, n: x.n ?? 1, part: x.part, parts: x.parts, page: x.session.page, any: !x.start });
     }
   }
   return out;
