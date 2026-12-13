@@ -806,3 +806,4 @@ button.bd-row.today { background: var(--blue-soft); }
 .wk-sum .miss { color: #B45309; }
 .review-card.folded h2 { margin: 0; }
 .btn.ghost.del { color: #DC2626; }
+.note-box { background: var(--blue-soft, #EEF4FF); border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
