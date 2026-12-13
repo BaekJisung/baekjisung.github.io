@@ -107,17 +107,21 @@ function stepTime(fm) {
   const rows = (hi - lo) / 15;
   const tag = days.filter((d) => fm.dayTimes[d]).length;
   return `<h2 class="wz-q">몇 시에 하나요?</h2>
-    <div class="wz-times">${ORDER.filter((d) => days.includes(d)).map((d) => { const t = fm.dayTimes[d]; return `<span class="${t ? 'set' : ''}" id="wzt-${d}"><b>${DAYS[d]}</b> <i>${t ? `${t.start}~${t.end}` : '—'}</i></span>`; }).join('')}</div>
     <p class="lbl">고른 요일 칸을 손가락으로 위에서 아래로 끌어서 시간을 칠해 주세요. 15분 단위예요.</p>
     ${tag && tag < days.length ? '<button class="link-btn" data-act="wzCopyTime">처음 정한 시간을 다른 요일에도 똑같이</button>' : ''}
     <div class="tg" id="tg" data-lo="${lo}" style="--row:${ROW}px">
-      <div class="tg-head"><span></span>${ORDER.map((d) => `<span class="${days.includes(d) ? 'on' : ''} ${d === 0 ? 'sun' : ''}">${DAYS[d]}</span>`).join('')}</div>
       <div class="tg-body" style="height:${rows * ROW}px">
         <div class="tg-hours">${[...Array((hi - lo) / 60)].map((_, i) => `<span style="top:${i * 4 * ROW}px">${(lo / 60 + i) % 24}시</span>`).join('')}</div>
         ${ORDER.map((d, c) => { const t = days.includes(d) ? fm.dayTimes[d] : null; return `<div class="tg-col ${days.includes(d) ? 'on' : 'off'}" data-day="${d}" data-c="${c}">${t ? `<div class="tg-sel" style="top:${(toM(t.start) - lo) / 15 * ROW}px;height:${(toM(t.end) - toM(t.start)) / 15 * ROW}px"></div>` : ''}</div>`; }).join('')}
       </div>
     </div>
     <div class="row wz-more">${lo > 5 * 60 ? '<button class="link-btn" data-act="wzEarly">더 이른 시간 보기</button>' : '<span></span>'}${hi < 24 * 60 ? '<button class="link-btn" data-act="wzLate">더 늦은 시간 보기</button>' : ''}</div>`;
+}
+// 시간표를 아래로 내려도 고른 시간·요일이 보이도록 위쪽 고정 영역에 둬요
+function timeHead(fm) {
+  const days = pickedDays(fm);
+  return `<div class="wz-times">${ORDER.filter((d) => days.includes(d)).map((d) => { const t = fm.dayTimes[d]; return `<span class="${t ? 'set' : ''}" id="wzt-${d}"><b>${DAYS[d]}</b> <i>${t ? `${t.start}~${t.end}` : '—'}</i></span>`; }).join('')}</div>
+    <div class="tg-head"><span></span>${ORDER.map((d) => `<span class="${days.includes(d) ? 'on' : ''} ${d === 0 ? 'sun' : ''}">${DAYS[d]}</span>`).join('')}</div>`;
 }
 function stepBooks(fm) {
   const lb = fm.linkBooks || [];
@@ -186,6 +190,7 @@ export function wizardView() {
       <div class="row between"><button class="back" data-act="formCancel" aria-label="닫기">${icon.back}</button><h1 class="grow">${fm.id ? '일정 수정' : '일정 추가'}</h1><span class="lbl">${i + 1} / ${st.length}</span></div>
       ${voiceSupported() ? `<button class="wz-voice ${fm._listening ? 'listening' : ''}" data-act="wzMic">${icon.mic('#fff', 22)}<span><b>${fm._listening ? '듣고 있어요… 다 말하면 한 번 더 누르세요' : '말로 한 번에 넣기'}</b><span id="wz-spoken">${fm._spoken ? `“${esc(fm._spoken)}”` : '예: “월수금 3시부터 4시 반까지 수학 학원”'}</span></span></button>` : ''}
       <div class="wz-prog"><div style="width:${((i + 1) / st.length) * 100}%"></div></div>
+      ${st[i] === 'time' ? `<div class="wz-thead">${timeHead(fm)}</div>` : ''}
     </div>
     <div class="wz-body">${VIEWS[st[i]](fm)}<p class="err" id="wz-err2" hidden></p></div>
     <div class="wz-nav">

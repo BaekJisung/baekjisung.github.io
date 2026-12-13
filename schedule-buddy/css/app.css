@@ -757,3 +757,10 @@ button.bd-row.today { background: var(--blue-soft); }
 .wz-sq.on { border-color: var(--blue); background: var(--blue-soft); color: var(--blue-dark); }
 .chip-sel.big { font-size: 16px; padding: 10px 16px; }
 .wz-times i { font-style: normal; }
+/* 시간표: 고른 시간·요일 줄을 위에 고정 */
+.wz-thead { margin-top: 8px; }
+.wz-thead .wz-times { margin-bottom: 6px; }
+.wz-thead .wz-times span { padding: 4px 8px; font-size: 13px; }
+.wz-thead .tg-head { border: 1px solid #E5E7EB; border-radius: 10px 10px 0 0; overflow: hidden; }
+.wz-thead + * { }
+.wz-body .tg { border-top-left-radius: 0; border-top-right-radius: 0; }
