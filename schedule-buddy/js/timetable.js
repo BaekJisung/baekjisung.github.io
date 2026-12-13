@@ -194,7 +194,7 @@ export function bookTableRows(b) {
     if (!(k.endsWith('_bk_' + b.id) || new RegExp('_bk_' + b.id + '_\\d+$').test(k))) return;
     const list = sessions.slice(c.sessionIdx, c.sessionIdx + (c.n || 1));
     const s = list.length ? joinS(list) : {};
-    rows.push({ date: c.date || k.slice(0, 10), unit: s.unit ?? -1, todo: s.cell || c.sessionTitle || '', full: s.title || '', done: c.status, n: c.n, early: c.early, key: k });
+    rows.push({ date: c.date || k.slice(0, 10), unit: s.unit ?? -1, todo: (c.parts > 1 ? c.sessionTitle : s.cell) || c.sessionTitle || '', full: s.title || '', done: c.status, n: c.n, early: c.early, key: k });
   });
   const a = assignments(b);
   Object.entries(a).forEach(([d, x0]) => [x0, ...(x0.extra || [])].forEach((x) => { if (!rows.some((r) => r.key === slotKey(b, d, x.k))) rows.push({ date: d, unit: x.session.unit, todo: x.session.cell || shortTitle(x.session, { ...b, units }), full: x.session.title, done: null, n: x.n, key: slotKey(b, d, x.k), start: x.start }); }));

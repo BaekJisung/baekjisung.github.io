@@ -257,10 +257,10 @@ export async function markDone(item, date) {
   if (item.kind === 'book') {
     await setDoc(ref('completions', item.key), {
       date, bookId: item.id, title: item.title, sessionIdx: item.sessionIdx, sessionTitle: item.sessionTitle || item.title.split(' · ').slice(1).join(' · '), sessionFull: item.full || '',
-      start: item.start || '', end: item.end || '', page: item.page || 0, n: item.n || 1, status: 'done', by: state.user.uid, doneAt: serverTimestamp(), ...(date > ymd() ? { early: ymd() } : {})
+      start: item.start || '', end: item.end || '', page: item.page || 0, n: item.n ?? 1, ...(item.parts > 1 ? { part: item.part, parts: item.parts } : {}), status: 'done', by: state.user.uid, doneAt: serverTimestamp(), ...(date > ymd() ? { early: ymd() } : {})
     });
     const b = state.books.find((x) => x.id === item.id);
-    const upd = { sessDone: increment(item.n || 1) };
+    const upd = { sessDone: increment(item.n ?? 1) };
     if (b && item.page && item.page > (b.done || 0)) upd.done = Math.min(b.total, item.page);
     await updateDoc(ref('books', item.id), upd);
   } else if (item.kind === 'schedule') {
@@ -280,7 +280,7 @@ export async function undoDone(item) {
   }
   await deleteCheck(item.key);
   if (item.points > 0) await deleteDoc(ref('ledger', 'pt_' + item.key)).catch(() => {});
-  if (item.kind === 'book') { await deleteDoc(ref('completions', item.key)); await updateDoc(ref('books', item.id), { sessDone: increment(-(item.n || 1)) }); }
+  if (item.kind === 'book') { await deleteDoc(ref('completions', item.key)); await updateDoc(ref('books', item.id), { sessDone: increment(-(item.n ?? 1)) }); }
   else if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
   else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
 }
@@ -335,9 +335,10 @@ export async function remapBookComps(bookId, map) {
   for (const [key, c] of Object.entries(state.comps)) {
     const m = key.match(/^\d{4}-\d{2}-\d{2}_bk_(.+?)(?:_(\d+))?$/);
     if (!m || m[1] !== bookId || c.sessionIdx == null) continue;
-    const js = []; for (let k = 0; k < (c.n || 1); k++) { const j = map[c.sessionIdx + k]; if (j != null) js.push(j); }
-    const upd = js.length ? { sessionIdx: js[0], n: js.length } : { sessionIdx: null };
-    if (upd.sessionIdx === c.sessionIdx && (upd.n || 1) === (c.n || 1)) continue;
+    const cn = c.n ?? 1;
+    const js = []; for (let k = 0; k < Math.max(1, cn); k++) { const j = map[c.sessionIdx + k]; if (j != null) js.push(j); }
+    const upd = js.length ? { sessionIdx: js[0], n: cn ? js.length : 0 } : { sessionIdx: null };
+    if (upd.sessionIdx === c.sessionIdx && upd.n === cn) continue;
     await updateDoc(ref('completions', key), upd);
   }
 }

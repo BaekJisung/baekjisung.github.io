@@ -125,15 +125,12 @@ export function schedDay(s, d) {
 export function aheadBy(b) {
   if (!hasPlan(b)) return null;
   const total = sessionsOf(b).length;
-  const done = b.sessDone || 0;
-  if (done >= total) return null;
+  if ((b.sessDone || 0) >= total) return null;
+  // 끝낼 날짜에 맞춰 날마다 분량을 다시 나누므로: 날짜를 넘기면 넘친 만큼 '늦어요', 아니면 미리 한 만큼 '빨라요'
+  const a = assignments(b);
+  if (b.due) { const over = Object.entries(a).filter(([d]) => d > b.due).reduce((n, [, x]) => n + [x, ...(x.extra || [])].reduce((m, y) => m + (y.n ?? 1), 0), 0); if (over) return -over; }
   const today = ymd();
-  const from = b.plan.startDate || today;
-  const evSkip = skipEvents();
-  let expected = 0;
-  for (let d = from, g = 0; d < today && g < 800; d = addDays(d, 1), g++) if (isStudyDay(b, d, evSkip)) expected++;
-  if (state.comps[`${today}_bk_${b.id}`]) expected += state.comps[`${today}_bk_${b.id}`].n || 1;
-  return done - Math.min(total, expected);
+  return Object.entries(state.comps).filter(([k, c]) => k.includes('_bk_' + b.id) && k.slice(0, 10) > today).reduce((n, [, c]) => n + (c.n ?? 1), 0);
 }
 export function isStudyDay(b, d, evSkip) {
   const o = (b.over || {})[d];
@@ -172,12 +169,14 @@ export function computeAssign(b, fit) {
   const today = ymd();
   const map = {};
   // 이미 한 회차: 완료 기록에 적힌 회차 번호로 빼요 (같은 날 두 칸을 순서 바꿔 해도 겹치지 않게)
-  const doneIdx = new Set(); let compN = 0;
+  const doneIdx = new Set(); let compN = 0; const partDone = {};
   Object.entries(state.comps).forEach(([key, c]) => {
     const m = key.match(/^\d{4}-\d{2}-\d{2}_bk_(.+?)(?:_(\d+))?$/);
     if (!m || m[1] !== b.id || c.sessionIdx == null) return;
-    for (let j = 0; j < (c.n || 1); j++) doneIdx.add(c.sessionIdx + j);
-    compN += c.n || 1;
+    const cn = c.n ?? 1; // 한 회차를 며칠에 나눠 할 때 앞부분은 0회차
+    for (let j = 0; j < cn; j++) doneIdx.add(c.sessionIdx + j);
+    compN += cn;
+    if (c.parts > 1 && c.part < c.parts) partDone[c.sessionIdx] = Math.max(partDone[c.sessionIdx] || 0, c.part);
   });
   const base = Math.max(0, (b.sessDone || 0) - compN); // 등록할 때 이미 해 둔 회차
   let idx = 0;
@@ -199,6 +198,28 @@ export function computeAssign(b, fit) {
     const slots = [];
     for (let x = d, g = 0; x <= b.due && g < 800; x = addDays(x, 1), g++) free(x).forEach((sl) => slots.push([x, sl]));
     const left = sessions.length - idx;
+    // 회차가 공부하는 날보다 적으면: 끝낼 날짜까지 고르게 펴서, 한 회차를 이틀 이상에 나눠 해요 (목차 교재만)
+    const remain = []; for (let j = idx; j < sessions.length; j++) if (!doneIdx.has(j) && j >= base) remain.push(j);
+    if (!pageMode(b) && slots.length && remain.length && remain.length < slots.length) {
+      let q = 0;
+      const putPart = (j, part, parts) => {
+        const [x, sl] = slots[q++]; const s0 = sessions[j];
+        const sfx = parts > 1 ? ` (${part}/${parts})` : '';
+        const v = { idx: j, n: part === parts ? 1 : 0, part, parts, session: { ...s0, short: s0.short + sfx, cell: s0.cell + sfx, title: s0.title + sfx }, start: sl.start, end: sl.end, k: sl.k };
+        if (!map[x]) map[x] = { ...v, extra: [] }; else map[x].extra.push(v);
+      };
+      let list = remain;
+      const pd = partDone[list[0]];
+      if (pd) { // 나눠 하던 회차의 남은 부분 먼저
+        const parts = Math.max(pd + 1, Math.round(slots.length / list.length) || 2);
+        for (let p = pd + 1; p <= parts && q < slots.length; p++) putPart(list[0], p, parts);
+        list = list.slice(1);
+      }
+      const S = slots.length - q, L = list.length;
+      if (L && S >= L) list.forEach((j, i) => { const k = Math.floor(((i + 1) * S) / L) - Math.floor((i * S) / L); for (let p = 1; p <= k; p++) putPart(j, p, k); });
+      else list.forEach((j) => { if (q < slots.length) putPart(j, 1, 1); });
+      return map;
+    }
     if (slots.length && left > slots.length) {
       if (left <= slots.length * maxN) {
         slots.forEach(([x, sl], i) => {
@@ -304,7 +325,7 @@ export function bookItems(date) {
       if (key !== base && !(key.startsWith(base + '_') && /^\d+$/.test(key.slice(base.length + 1)))) continue;
       const comp = state.comps[key]; const k = key === base ? 0 : Number(key.slice(base.length + 1));
       out.push({ kind: 'book', id: b.id, key, slot: k, title: `${b.name} · ${comp.sessionTitle || ''}`, full: comp.sessionFull || '', start: comp.start || '', end: comp.end || '', note: '',
-        leisure: false, points: pts, cam, status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n || 1, page: comp.page, any: !comp.start });
+        leisure: false, points: pts, cam, status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n ?? 1, part: comp.part, parts: comp.parts, page: comp.page, any: !comp.start });
     }
     if (date < today) continue;
     const a = assignments(b)[date];
@@ -312,8 +333,8 @@ export function bookItems(date) {
     for (const x of [a, ...(a.extra || [])]) {
       const key = slotKey(b, date, x.k);
       if (state.comps[key]) continue;
-      out.push({ kind: 'book', id: b.id, key, slot: x.k, title: `${b.name} · ${x.session.short || x.session.title}`, sessionTitle: x.session.short || x.session.title, full: x.session.title, start: x.start, end: x.end, note: x.n > 1 ? `오늘 분량 ${x.n}회차` : '',
-        leisure: false, points: pts, cam, status: 'todo', sessionIdx: x.idx, n: x.n || 1, page: x.session.page, any: !x.start });
+      out.push({ kind: 'book', id: b.id, key, slot: x.k, title: `${b.name} · ${x.session.short || x.session.title}`, sessionTitle: x.session.short || x.session.title, full: x.session.title, start: x.start, end: x.end, note: x.n > 1 ? `오늘 분량 ${x.n}회차` : x.parts > 1 ? `한 회차를 ${x.parts}일에 나눠 해요` : '',
+        leisure: false, points: pts, cam, status: 'todo', sessionIdx: x.idx, n: x.n ?? 1, part: x.part, parts: x.parts, page: x.session.page, any: !x.start });
     }
   }
   return out;

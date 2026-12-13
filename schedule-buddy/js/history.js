@@ -27,7 +27,7 @@ export function historyView() {
       comps.filter((c) => new RegExp('_bk_' + b.id + '(_\\d+)?$').test(String(c.id))).forEach((c) => {
         const part = ss.slice(c.sessionIdx, c.sessionIdx + (c.n || 1));
         const s = part.length ? joinS(part) : null;
-        rows.push({ date: c.date, book: b.name, what: s ? (s.short || s.title) : (c.sessionTitle || ''), full: s ? s.title : '', status: c.status, m: mins[c.id] || 0 });
+        rows.push({ date: c.date, book: b.name, what: c.parts > 1 ? c.sessionTitle : s ? (s.short || s.title) : (c.sessionTitle || ''), full: s ? s.title : '', status: c.status, m: mins[c.id] || 0 });
       });
     });
   }
