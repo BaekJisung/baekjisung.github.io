@@ -85,7 +85,7 @@ export function childView() {
               ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : (() => { // 부모 스케줄처럼 한 줄 태그로: ⭐ 점수 · 📷 사진 확인 · 📘 교재
                 const note = String(i.note || '').split('\n').filter((l) => !l.startsWith('📘')).join(' ');
                 // 첫 줄: 해야 할 진도 / 둘째 줄: 사진 확인 · 포인트
-                const prog = (i.books || []).map((b) => '📘 ' + esc(b.title)).join(' · ');
+                const prog = (i.books || []).map((b) => esc(b.title)).join(' · ');
                 const tags = [i.cam && i.status === 'todo' ? '📷 사진 확인' : '', i.points ? `⭐ ${i.points}점` : '', studyMins(i.key) ? `⏱ ${studyMins(i.key)}분` : ''].filter(Boolean);
                 return `${prog ? `<p class="lbl">${prog}</p>` : ''}${note ? `<p class="lbl">${esc(note)}</p>` : ''}${tags.length ? `<div class="s-tags">${tags.map((t) => `<span>${t}</span>`).join('')}</div>` : ''}`; })()}</div>
             ${i.leisure ? '<span class="chip purple">놀이</span>'
