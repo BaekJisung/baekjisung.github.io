@@ -733,7 +733,7 @@ const BK_VIEWS = {
     if (!bf._ptsInit) { bf._ptsInit = true; if (!(Number(bf.plan.points) >= base)) bf.plan.points = base; }
     const extra = tot - base; const name = [...new Set(hosts.map((s) => s.title))].join(', ');
     return `<h2 class="wz-q">하루 분량을 끝내면 몇 포인트 줄까요?</h2>
-      <div class="note-box"><p>기존 입력한 일정 <b>${esc(name)}</b> 점수: <b>${base}점</b></p></div>
+      <div class="note-box"><p>기존 입력한 일정 <b>${esc(name)}</b> 점수: <b>${base}점</b></p><p class="lbl">일정과 교재가 묶이면 일정 점수는 주지 않고, 교재를 끝냈을 때 아래 합계만 줘요. 미리 끝낸 날의 점수도 한 번만 받아요.</p></div>
       <h2 class="wz-q" style="font-size:18px">추가 포인트</h2>
       <div class="row wrap wz-hints">${[...new Set([0, 5, 10, 20, extra])].sort((x, y) => x - y).map((p) => `<button class="chip-sel big ${extra === p ? 'on' : ''}" data-act="bkPts" data-arg="${base + p}">+${p}점</button>`).join('')}</div>
       <p class="big" style="margin:14px 0">하루 분량을 끝내면 <b>${base}점 + ${extra}점 = ${tot}점</b></p>
