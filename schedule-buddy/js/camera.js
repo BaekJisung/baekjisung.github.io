@@ -41,7 +41,6 @@ export function openCamera({ title, onSend, onSkip }) {
       <div class="cam-strip" id="cam-strip"></div>
       ${range ? `<p class="cam-range">말한 범위: “${esc(range)}”</p>` : '<p class="cam-range" id="cam-range" hidden></p>'}
       <div class="cam-actions">
-        ${voiceSupported() ? '<button class="btn cam-btn" data-c="say">말로 범위 말하기</button>' : ''}
         <button class="btn primary cam-btn" data-c="toggle" id="cam-toggle">시작</button>
       </div>
       <button class="btn cam-done" data-c="finish" id="cam-finish" hidden>다 했어요</button>
