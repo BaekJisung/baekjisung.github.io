@@ -53,11 +53,15 @@ export function remapSessions(oldB, newB) {
   return { map, sessDone };
 }
 
+// 단원 순서: 모든 단원에 시작 쪽이 있으면 쪽 순서, 아니면 적은 순서 그대로 (목차 교재는 쪽수가 없어도 돼요)
+export const orderUnits = (us) => { const a = (us || []).filter((u) => u.name); return a.every((u) => u.start > 0) ? a.slice().sort((x, y) => x.start - y.start) : a.slice(); };
+const unitEnd = (b, units, ui) => { const u = units[ui], nx = units[ui + 1]; if (!(u.start > 0)) return 0; return nx ? (nx.start > 0 ? Math.max(u.start, nx.start - 1) : 0) : b.total; };
+
 // 단원 목록을 "할 일 하나하나(회차)"로 펼쳐요
 export function sessionsOf(b) {
   const plan = b.plan || {};
   const extras = plan.extras || [];
-  const units = (b.units || []).filter((u) => u.name).slice().sort((x, y) => x.start - y.start);
+  const units = orderUnits(b.units);
   const pps = Math.max(1, plan.pps || 4); // 회차가 없는 단원은 하루 몇 쪽씩
   const out = [];
   const chunk = (label, from, to, unitIdx) => {
@@ -71,11 +75,11 @@ export function sessionsOf(b) {
   };
   if (!units.length) { chunk('', Math.max(1, (b.startDone || 0) + 1), b.total, -1); return out; }
   units.forEach((u, ui) => {
-    const end = ui < units.length - 1 ? Math.max(u.start, units[ui + 1].start - 1) : b.total;
+    const end = unitEnd(b, units, ui);
     const un = (String(u.name).match(/^\s*(\d+)/) || [])[1] || String(ui + 1); // 단원 번호
     const lessons = (u.lessons || []).filter(Boolean);
     if (lessons.length) {
-      lessons.forEach((l, li) => out.push({ unit: ui, un, li: li + 1, title: /^\d+$/.test(String(l).trim()) ? `${un}-${li + 1}` : `${un}-${li + 1} ${l}`, short: `${un}-${li + 1}`, cell: `${un}-${li + 1}`, page: Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 }));
+      lessons.forEach((l, li) => out.push({ unit: ui, un, li: li + 1, title: /^\d+$/.test(String(l).trim()) ? `${un}-${li + 1}` : `${un}-${li + 1} ${l}`, short: `${un}-${li + 1}`, cell: `${un}-${li + 1}`, page: end ? Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 : 0 }));
     } else chunk(u.name, u.start, end, ui);
     extras.forEach((x) => out.push({ unit: ui, un, title: `${u.name} · ${x}`, short: `${un}단원 ${x}`, cell: x, page: end, extra: true }));
   });
@@ -317,20 +321,36 @@ export function bookItems(date) {
 
 // 단원 입력 글 ↔ 단원 목록
 // "1. 곱셈 6" 다음 줄에 "- (세 자리 수)×(한 자리 수) (1)" 처럼 '-'로 시작하면 그 단원의 회차예요
+// 한 줄: "1 큰 수 1-1~1-5 6쪽" (회차 범위, 쪽은 있어도 없어도) · 예전 모양 "1 큰 수 6 (5회차)", "1 큰 수 6"도 읽어요
+export function parseUnitLine(t, total) {
+  t = String(t || '').trim();
+  let m = t.match(/(\d{1,2})\s*-\s*(\d{1,2})(?:\s*(?:~|부터|-|–)\s*(?:\d{1,2}\s*-\s*)?(\d{1,2}))?(?:\s*까지)?/);
+  if (m) {
+    const n = Number(m[3] || m[2]);
+    const name = t.slice(0, m.index).replace(/[\s:·,-]+$/, '').trim() || `${m[1]}단원`;
+    const pg = t.slice(m.index + m[0].length).match(/(\d{1,4})\s*(쪽|p|페이지)/i) || t.slice(0, m.index).match(/(\d{1,4})\s*(쪽|p|페이지)/i);
+    const start = pg ? Number(pg[1]) : 0;
+    return { name: name.replace(/\s*\d{1,4}\s*(쪽|p|페이지)\s*$/i, '').trim(), start: start && (!total || start <= total) ? start : 0, lessons: Array.from({ length: Math.max(1, n) }, (_, k) => String(k + 1)) };
+  }
+  const cm = t.match(/\s*\(?\s*(\d{1,2})\s*회차\s*\)?\s*$/);
+  const body = cm ? t.slice(0, cm.index) : t;
+  m = body.match(/^(.*?)[\s.·:~-]*(\d{1,4})\s*(쪽|p|페이지)?\s*$/i);
+  const lessons = cm ? Array.from({ length: Number(cm[1]) }, (_, k) => String(k + 1)) : [];
+  if (!m) return lessons.length ? { name: body.trim(), start: 0, lessons } : null;
+  const name = m[1].replace(/[\s.·:~-]+$/, '').trim();
+  const start = Number(m[2]);
+  if (!name) return null;
+  return { name, start: start >= 1 && (!total || start <= total) ? start : 0, lessons };
+}
 export function parseUnitText(text, total) {
   const units = [];
   (text || '').split(/\n+/).forEach((line) => {
     const t = line.trim(); if (!t) return;
     if (/^[-·•*]/.test(t)) { if (units.length) units[units.length - 1].lessons.push(t.replace(/^[-·•*]\s*/, '')); return; }
-    const cm = t.match(/\s*\(?\s*(\d{1,2})\s*회차\s*\)?\s*$/);
-    const body = cm ? t.slice(0, cm.index) : t;
-    const m = body.match(/^(.*?)[\s.·:~-]*(\d{1,4})\s*(쪽|p|페이지)?\s*$/i);
-    if (!m) return;
-    const name = m[1].replace(/[\s.·:~-]+$/, '').trim();
-    const start = Number(m[2]);
-    if (name && start >= 1 && (!total || start <= total)) units.push({ name, start, lessons: cm ? Array.from({ length: Number(cm[1]) }, (_, k) => String(k + 1)) : [] });
+    const u = parseUnitLine(t, total);
+    if (u && u.name && (u.lessons.length || u.start >= 1)) units.push(u);
   });
-  return units.sort((a, b) => a.start - b.start);
+  return orderUnits(units);
 }
 // 아이폰 '텍스트 인식'으로 복사한 차례 글을 단원·시작 쪽·회차로 정리해요 (AI 없이)
 // 줄 모양이 제각각이라: 끝이 '까요/요'이거나 긴 줄은 회차, 짧은 제목 줄은 단원, 숫자만 있는 줄은 단원 번호나 쪽수로 봐요
@@ -382,13 +402,14 @@ export function parseTocPaste(text) {
 }
 // 단원 줄인데 시작 쪽이 없는 줄 (저장 전에 알려줘요)
 export function missingStart(text) {
-  return (text || '').split(/\n+/).map((l) => l.trim()).find((t) => t && !/^[-·•*]/.test(t) && !/(\d{1,4})\s*(쪽|p|페이지)?\s*$/i.test(t.replace(/\s*\(?\s*\d{1,2}\s*회차\s*\)?\s*$/, ''))) || '';
+  return (text || '').split(/\n+/).map((l) => l.trim()).find((t) => { if (!t || /^[-·•*]/.test(t)) return false; const u = parseUnitLine(t); return !u || (!u.lessons.length && !u.start); }) || '';
 }
-export const unitText = (units) => (units || []).map((u) => `${u.name} ${u.start || '(시작 쪽?)'}${(u.lessons || []).length ? ` (${u.lessons.length}회차)` : ''}`).join('\n'); // 회차는 번호(1-1, 1-2…)로만 써서 제목은 적지 않아요
+export const unitText = (units) => (units || []).map((u, i) => { const n = (u.lessons || []).length; const un = (String(u.name).match(/^\s*(\d+)/) || [])[1] || String(i + 1);
+  return n ? `${u.name} ${un}-1${n > 1 ? `~${un}-${n}` : ''}${u.start ? ` ${u.start}쪽` : ''}` : `${u.name} ${u.start ? `${u.start}쪽` : '(시작 쪽?)'}`; }).join('\n'); // 회차는 1-1~1-5처럼 번호로, 쪽은 있으면만
 
 // 하루 몇 쪽(회차 없는 단원용)을 끝날 날짜에 맞춰 계산
 export function autoPps(b) {
-  const units = (b.units || []).filter((u) => u.name).slice().sort((x, y) => x.start - y.start);
+  const units = orderUnits(b.units);
   const done = Number(b.done) || 0;
   let days = 0;
   const evSkip = skipEvents();
@@ -396,11 +417,11 @@ export function autoPps(b) {
   let pages = 0, fixed = 0;
   if (!units.length) pages = Math.max(1, b.total - done);
   units.forEach((u, i) => {
-    const end = i < units.length - 1 ? Math.max(u.start, units[i + 1].start - 1) : b.total;
+    if ((u.lessons || []).length) { fixed += u.lessons.length + (b.plan.extras || []).length; return; }
+    const end = unitEnd(b, units, i);
     if (end <= done) return;
     fixed += (b.plan.extras || []).length;
-    if ((u.lessons || []).length) fixed += u.lessons.length;
-    else pages += end - Math.max(u.start, done + 1) + 1;
+    pages += end - Math.max(u.start, done + 1) + 1;
   });
   if (!pages) return b.plan.pps || 4;
   return Math.max(1, Math.ceil(pages / Math.max(1, days - fixed)));

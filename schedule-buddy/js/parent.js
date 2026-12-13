@@ -874,7 +874,7 @@ function bookHandlers() {
           data.sessDone = rm.sessDone; data._remap = rm.map;
         } else {
           const ss = sessionsOf({ ...bf, total: Number(data.total), units: data.units, startDone: Number(data.done) });
-          data.sessDone = ss.filter((x) => x.page <= Number(data.done)).length;
+          data.sessDone = ss.filter((x) => x.page > 0 && x.page <= Number(data.done)).length;
         }
       }
       let packed = 0;

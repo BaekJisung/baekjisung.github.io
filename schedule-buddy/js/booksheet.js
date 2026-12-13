@@ -33,8 +33,8 @@ export function unitsSection(bf) {
       ${tp.err ? `<p class="err">${esc(tp.err)}</p>` : ''}
     </div>
     <div class="field"><label for="b-units">단원과 회차 (목차)</label>
-      <textarea id="b-units" class="inp area" rows="8" placeholder="단원 이름, 시작 쪽, 회차 수\n예)\n1 큰 수 6 (5회차)\n2 각도 34 (5회차)\n3 곱셈과 나눗셈 64 (6회차)">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
-      <p class="lbl">회차 수를 적으면 1-1, 1-2…처럼 번호로 하루에 한 회차씩 배정해요. 회차 수를 안 적은 단원은 쪽수로 나눠요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
+      <textarea id="b-units" class="inp area" rows="8" placeholder="단원마다 한 줄: 단원 이름과 회차 (쪽은 안 적어도 돼요)\n예)\n1 큰 수 1-1~1-5\n2 각도 2-1~2-5\n3 곱셈과 나눗셈 3-1~3-6">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
+      <p class="lbl">1-1~1-5처럼 회차를 적으면 하루에 한 회차씩 배정해요. 목차가 있는 교재는 쪽수를 안 적어도 돼요. 회차 없이 쪽만 적은 단원(예: 1 큰 수 6쪽)은 쪽수로 나눠요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
     <div class="field"><label>단원마다 추가로 하는 것</label>
       <div class="row wrap">
         ${['응용력 기르기', '단원평가'].map((x) => `<button class="chip-sel ${ex.includes(x) ? 'on' : ''}" data-act="bfExtra" data-arg="${x}" aria-pressed="${ex.includes(x)}">${x}</button>`).join('')}
@@ -128,7 +128,7 @@ export function planFormHandlers(readAll) {
       const units = parseTocPaste(tp.text);
       if (!units.length) { tp.note = ''; tp.err = '단원을 찾지 못했어요. 아래 목차 칸에 직접 적어 주세요.'; rerender(); return; }
       f.units = units; f._unitText = unitText(units); tp.err = '';
-      const noPage = units.filter((u) => !u.start).length;
+      const noPage = units.filter((u) => !u.start && !u.lessons.length).length;
       tp.note = `단원 ${units.length}개 · 회차 ${units.reduce((n, u) => n + u.lessons.length, 0)}개를 찾았어요${noPage ? ` · 시작 쪽을 못 찾은 단원 ${noPage}개는 쪽수를 직접 적어 주세요` : ''}`;
       rerender();
     },
@@ -270,7 +270,7 @@ document.addEventListener('change', async (e) => {
     if (!r.units.length) tp.err = '차례를 읽지 못했어요. 차례 쪽이 화면에 크게, 반듯하게 나오게 다시 찍어 주세요.';
     else {
       f.units = r.units; f._unitText = unitText(r.units);
-      const noPage = r.units.filter((u) => !u.start).length;
+      const noPage = r.units.filter((u) => !u.start && !u.lessons.length).length;
       tp.note = `단원 ${r.units.length}개 · 회차 ${r.units.reduce((n, u) => n + u.lessons.length, 0)}개를 읽었어요${noPage ? ` · 시작 쪽을 못 읽은 단원 ${noPage}개는 쪽수를 직접 적어 주세요` : ''}. 사진에서 읽은 거라 틀릴 수 있어요`;
     }
   } catch (err) { console.error(err); tp.err = err.message || '사진을 읽지 못했어요'; }

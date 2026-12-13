@@ -1,6 +1,6 @@
 // 주간 계획표(시간표 모양)와 교재 일일 스케줄표
 import { state, itemsFor, rerender, childName } from './store.js';
-import { hasPlan, sessionsOf, assignments, joinS, DEFAULT_WEEK, slotKey } from './bookplan.js';
+import { hasPlan, sessionsOf, assignments, joinS, DEFAULT_WEEK, slotKey, orderUnits } from './bookplan.js';
 import { esc, DAYS, ymd, addDays, parseYmd, fmtMD, toMin, toast } from './util.js';
 
 const PAL = ['#FCE4D6', '#E2D3F2', '#DDEBF7', '#FFF2CC', '#E2EFDA', '#F8CBAD', '#D9E1F2', '#FBE5D6', '#EADCF8', '#DEEAF6'];
@@ -188,7 +188,7 @@ function shortTitle(s, b) {
 
 export function bookTableRows(b) {
   const sessions = sessionsOf(b);
-  const units = (b.units || []).filter((u) => u.name).slice().sort((x, y) => x.start - y.start);
+  const units = orderUnits(b.units);
   const rows = [];
   Object.entries(state.comps).forEach(([k, c]) => {
     if (!(k.endsWith('_bk_' + b.id) || new RegExp('_bk_' + b.id + '_\\d+$').test(k))) return;
