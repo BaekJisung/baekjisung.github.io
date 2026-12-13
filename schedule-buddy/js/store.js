@@ -318,7 +318,7 @@ export async function approve(item, date) {
 export async function saveBook(data, id) {
   const total = Math.max(1, Number(data.total) || 1);
   const done = Math.min(total, Math.max(0, Number(data.done) || 0));
-  const clean = { name: data.name.trim(), total, due: data.due, units: (data.units || []).filter((u) => u.name && ((u.lessons || []).length || (u.start >= 1 && u.start <= total))).map((u) => ({ name: u.name, start: u.start > 0 && u.start <= total ? u.start : 0, lessons: u.lessons || [], ...(u.flat ? { flat: u.flat } : {}) })), updatedAt: serverTimestamp() };
+  const clean = { name: data.name.trim(), total, due: data.due, units: (data.units || []).filter((u) => u.name && ((u.lessons || []).length || (u.start >= 1 && u.start <= total))).map((u) => ({ name: u.name, start: u.start > 0 && u.start <= total ? u.start : 0, lessons: u.lessons || [], ...(u.flat ? { flat: u.flat } : {}), ...(u.un ? { un: u.un } : {}), ...(u.group != null ? { group: u.group, gl: u.gl || '단원' } : {}) })), updatedAt: serverTimestamp() };
   if (data.plan) clean.plan = data.plan;
   if (data.sessDone != null) clean.sessDone = data.sessDone;
   if (data.kind) { clean.kind = data.kind; clean.daily = data.daily || {}; }

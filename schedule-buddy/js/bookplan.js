@@ -86,16 +86,48 @@ export function sessionsOf(b) {
   if (!units.length) { chunk('', Math.max(1, (b.startDone || 0) + 1), b.total, -1); return out; }
   units.forEach((u, ui) => {
     const end = unitEnd(b, units, ui);
-    const un = (String(u.name).match(/^\s*(\d+)/) || [])[1] || String(ui + 1); // 단원 번호
+    const un = u.un || (String(u.name).match(/^\s*(\d+)/) || [])[1] || String(ui + 1); // 단원 번호 (챕터가 있으면 "1-2")
     const lessons = (u.lessons || []).filter(Boolean);
     if (lessons.length && u.flat) { // 회차만 있는 교재: 12회차처럼
       lessons.forEach((l, li) => { const no = u.flat + li; out.push({ unit: ui, un, fl: no, title: `${no}회차`, short: `${no}회차`, cell: `${no}회차`, page: 0 }); });
     } else if (lessons.length) {
       lessons.forEach((l, li) => out.push({ unit: ui, un, li: li + 1, title: /^\d+$/.test(String(l).trim()) ? `${un}-${li + 1}` : `${un}-${li + 1} ${l}`, short: `${un}-${li + 1}`, cell: `${un}-${li + 1}`, page: end ? Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 : 0 }));
     } else chunk(u.name, u.start, end, ui);
-    extras.forEach((x) => out.push({ unit: ui, un, title: `${u.name} · ${x}`, short: u.flat ? x : `${un}단원 ${x}`, cell: x, page: end, extra: true, w: extraW(plan, x) }));
+    const nx = units[ui + 1];
+    if (u.group != null && nx && nx.group === u.group) return; // 단원 안의 챕터: 추가 활동은 단원 마지막 챕터 뒤에만
+    const gn = u.group != null ? `${u.group}${u.gl || '단원'}` : `${un}단원`;
+    extras.forEach((x) => out.push({ unit: ui, un, title: `${u.group != null ? gn : u.name} · ${x}`, short: u.flat ? x : `${gn} ${x}`, cell: x, page: end, extra: true, w: extraW(plan, x) }));
   });
   return out;
+}
+
+// ---- 목차를 숫자로: 대분류(단원)·중분류(챕터)·소분류(회차) 개수 → 단원 목록 ----
+// t = { n1, n2, n3, rows: [{ c, l }] }  (0이면 그 단계가 없어요)
+export function buildToc(t) {
+  const n1 = Math.max(0, Number(t.n1) || 0), n2 = Math.max(0, Number(t.n2) || 0), n3 = Math.max(0, Number(t.n3) || 0);
+  const L = (n) => Array.from({ length: Math.max(0, Number(n) || 0) }, (_, k) => String(k + 1));
+  const rows = t.rows || []; const out = [];
+  if (n1 > 0) for (let i = 1; i <= n1; i++) {
+    const r = rows[i - 1] || {}; const c = r.c != null ? Math.max(0, Number(r.c) || 0) : n2; const l = r.l != null ? r.l : n3;
+    if (c > 0) for (let j = 1; j <= c; j++) out.push({ name: `${i}단원 ${j}챕터`, un: `${i}-${j}`, group: i, gl: '단원', start: 0, lessons: L(l) });
+    else out.push({ name: `${i}단원`, un: `${i}`, group: i, gl: '단원', start: 0, lessons: L(l) });
+  } else if (n2 > 0) for (let j = 1; j <= n2; j++) {
+    const r = rows[j - 1] || {}; out.push({ name: `${j}챕터`, un: `${j}`, group: j, gl: '챕터', start: 0, lessons: L(r.l != null ? r.l : n3) });
+  } else if (n3 > 0) out.push({ name: '회차', flat: 1, start: 0, lessons: L(n3) });
+  return out.filter((u) => u.lessons.length);
+}
+// 이미 있는 단원 목록 → 숫자 입력 칸
+export function tocFromUnits(units) {
+  const us = (units || []).filter((u) => (u.lessons || []).length);
+  if (!us.length) return { n1: '', n2: 0, n3: '', rows: [] };
+  if (us.length === 1 && us[0].flat) return { n1: 0, n2: 0, n3: us[0].lessons.length, rows: [] };
+  if (us.every((u) => u.group != null)) {
+    const gs = [...new Set(us.map((u) => u.group))];
+    if (us[0].gl === '챕터') return { n1: 0, n2: us.length, n3: us[0].lessons.length, rows: us.map((u) => ({ l: u.lessons.length })) };
+    const rows = gs.map((g) => { const cs = us.filter((u) => u.group === g); const ch = cs.some((u) => /-/.test(u.un || '')); return { c: ch ? cs.length : 0, l: cs[0].lessons.length }; });
+    return { n1: gs.length, n2: rows[0].c, n3: rows[0].l, rows };
+  }
+  return { n1: us.length, n2: 0, n3: us[0].lessons.length, rows: us.map((u) => ({ c: 0, l: u.lessons.length })) };
 }
 
 // 목차 없이 쪽수로만 나누는 교재

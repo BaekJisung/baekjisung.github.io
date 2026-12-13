@@ -1,6 +1,6 @@
 // 부모 화면: 교재 계획 설정(교재 등록 화면 안)과, 메인 스케줄에서 교재 일정 바꾸기
 import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms, setBookFields } from './store.js';
-import { linkIds, DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt, uniqExtras, hasExtra, exKey, parseTocPaste, EX_PRESET } from './bookplan.js';
+import { linkIds, DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt, uniqExtras, hasExtra, exKey, parseTocPaste, EX_PRESET, buildToc, tocFromUnits, orderUnits, sessionsOf } from './bookplan.js';
 import { warnOverlap } from './overlap.js';
 import { catchupNote } from './catchup.js';
 import { isPremium, premiumBadge } from './member.js';
@@ -41,6 +41,41 @@ export function unitsSection(bf) {
       <p class="lbl">1-1~1-5처럼 회차를 적으면 하루에 한 회차씩 배정해요. 목차가 있는 교재는 쪽수를 안 적어도 돼요. 회차 없이 쪽만 적은 단원(예: 1 큰 수 6쪽)은 쪽수로 나눠요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
 `;
 }
+// ---------- 목차를 숫자로: 대분류(단원) · 중분류(챕터) · 소분류(회차) ----------
+const T2 = (bf) => bf._toc2 || (bf._toc2 = tocFromUnits(bf.units));
+export function readToc2(bf) {
+  const g = (id) => document.getElementById(id); if (!g('t2-n1')) return false;
+  const t = T2(bf); const v = (id) => (g(id).value === '' ? '' : Math.max(0, Number(g(id).value) || 0));
+  const top = [v('t2-n1'), v('t2-n2'), v('t2-n3')];
+  const changed = top[0] !== t.n1 || top[1] !== t.n2 || top[2] !== t.n3;
+  [t.n1, t.n2, t.n3] = top;
+  if (changed) t.rows = []; // 위 숫자를 바꾸면 아래 표를 다시 만들어요
+  else document.querySelectorAll('[data-t2row]').forEach((el) => { const i = Number(el.dataset.t2row); const r = t.rows[i] || (t.rows[i] = {}); r[el.dataset.t2k] = el.value === '' ? 0 : Math.max(0, Number(el.value) || 0); });
+  return changed;
+}
+export function tocNumSection(bf) {
+  const t = T2(bf); const n1 = Number(t.n1) || 0, n2 = Number(t.n2) || 0;
+  const us = buildToc(t); const total = us.reduce((n, u) => n + u.lessons.length, 0);
+  const ss = sessionsOf({ total: 1, units: us, plan: { extras: [] } });
+  const top = n1 > 0 ? n1 : n2;
+  const rowsHtml = top > 0 && (t.n3 !== '' || (t.rows || []).length) ? `<p class="lbl" style="margin-top:14px">${n1 > 0 ? '단원' : '챕터'}마다 다르면 고쳐요</p>
+    <div class="t2-rows">${Array.from({ length: top }, (_, i) => { const r = (t.rows || [])[i] || {}; const c = r.c != null ? r.c : n2; const l = r.l != null ? r.l : t.n3;
+      return `<div class="row t2-row"><b style="min-width:64px">${i + 1}${n1 > 0 ? '단원' : '챕터'}</b>
+        ${n1 > 0 && n2 > 0 ? `<input class="inp" type="number" inputmode="numeric" min="0" value="${esc(c)}" data-t2row="${i}" data-t2k="c" id="t2-c-${i}" style="width:70px"><span>챕터 ×</span>` : ''}
+        <input class="inp" type="number" inputmode="numeric" min="0" value="${esc(l)}" data-t2row="${i}" data-t2k="l" id="t2-l-${i}" style="width:70px"><span>회차</span></div>`; }).join('')}</div>` : '';
+  return `
+    <div class="field"><label for="t2-n1">대분류는 몇 단원인가요?</label><div class="row"><input id="t2-n1" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(t.n1)}" placeholder="예: 6" style="width:120px"><span class="lbl">단원 (없으면 0)</span></div></div>
+    <div class="field"><label for="t2-n2">중분류는 ${n1 > 0 ? '단원마다 ' : ''}몇 챕터인가요?</label><div class="row"><input id="t2-n2" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(t.n2)}" placeholder="0" style="width:120px"><span class="lbl">챕터 (없으면 0)</span></div></div>
+    <div class="field"><label for="t2-n3">소분류는 ${n2 > 0 ? '챕터마다 ' : n1 > 0 ? '단원마다 ' : '모두 '}몇 회차인가요?</label><div class="row"><input id="t2-n3" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(t.n3)}" placeholder="예: 5" style="width:120px"><span class="lbl">회차</span></div></div>
+    ${rowsHtml}
+    ${total ? `<p class="ai-done">✅ 모두 ${total}회차 · ${esc(ss[0].short)}부터 ${esc(ss[ss.length - 1].short)}까지</p>` : ''}`;
+}
+// 숫자를 바꾸면(칸에서 나오면) 바로 다시 그려요
+document.addEventListener('change', (e) => {
+  if (!e.target || !/^t2-/.test(e.target.id || '')) return;
+  const f = state.ui.bookForm; if (!f) return;
+  readToc2(f); rerender();
+});
 // 단원마다 추가로 하는 것 + 회차 몇 개 분량인지
 export function extrasSection(bf) {
   const plan = bf.plan; const ex = plan.extras || (plan.extras = []); const W = plan.extraW || (plan.extraW = {});
@@ -107,6 +142,7 @@ export function readPlanForm(bf) {
     if (r && r.mode === 'time' && g('bw-s-' + wd)) { r.start = g('bw-s-' + wd).value; r.end = g('bw-e-' + wd).value; }
   }
   if (g('b-units')) bf._unitText = g('b-units').value;
+  readToc2(bf);
   if (g('toc-paste') && bf._toc) bf._toc.text = g('toc-paste').value;
 }
 
@@ -156,6 +192,8 @@ export function planFormHandlers(readAll) {
 }
 
 export function unitsFromForm(bf, total) {
+  if (bf._toc2) return buildToc(bf._toc2); // 숫자로 넣은 목차
+  if (bf._unitText == null && (bf.units || []).length) return orderUnits(bf.units); // 손대지 않았으면 저장된 그대로
   const text = bf._unitText ?? unitText(bf.units);
   return parseUnitText(text, total);
 }

@@ -3,7 +3,7 @@ import { kidPushOff, setScheduleDays } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, remapBookComps, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
-import { whenSection, planFormSection, unitsSection, extrasSection, startField, linkField, weekField, pointsField, isLinked, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
+import { whenSection, planFormSection, unitsSection, extrasSection, tocNumSection, startField, linkField, weekField, pointsField, isLinked, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable, bookDailyInline, colorOf, strongOf } from './timetable.js';
 import { gradeRow, gradeView, gradeHandlers, keySheet } from './grade.js';
 import { ttImportView, ttImportHandlers } from './ttimport.js';
@@ -706,9 +706,9 @@ const BK_VIEWS = {
     <div class="col-btns wz-when">
       <button class="wz-opt ${bf.split === 'session' ? 'on' : ''}" data-act="bfSplit" data-arg="session"><b>📑 목차(회차)로</b><span class="lbl">1-1, 1-2…처럼 하루에 한 회차씩 해요. 목차가 있는 문제집</span></button>
       <button class="wz-opt ${bf.split === 'page' ? 'on' : ''}" data-act="bfSplit" data-arg="page"><b>📄 쪽수로</b><span class="lbl">전체 쪽수를 끝낼 날까지 하루 몇 쪽씩 고르게 나눠요</span></button></div>`,
-  units: (bf) => `<h2 class="wz-q">목차를 넣어 주세요</h2><p class="lbl">차례 사진을 고르거나, 단원마다 한 줄씩 직접 적어요.</p>${unitsSection(bf)}`,
+  units: (bf) => `<h2 class="wz-q">목차를 숫자로 넣어 주세요</h2><p class="lbl">예) 6단원, 챕터 없음(0), 단원마다 5회차 → 1-1부터 6-5까지</p>${tocNumSection(bf)}`,
   extras: (bf) => `<h2 class="wz-q">단원마다 추가로 하는 것이 있나요?</h2><p class="lbl">단원이 끝날 때마다 하는 것을 골라요. 없으면 그냥 다음을 누르세요.</p>${extrasSection(bf)}`,
-  progress: (bf) => { const ss = sessionsOf({ ...bf, total: 9999, units: unitsFromForm(bf, 0), plan: bf.plan }); const v = Number(bf._sessDone) || 0;
+  progress: (bf) => { const us = unitsFromForm(bf, 0); const ss = us.length ? sessionsOf({ ...bf, total: 9999, units: us, plan: bf.plan }) : []; const v = Number(bf._sessDone) || 0;
     return `<h2 class="wz-q">어디까지 했나요?</h2><p class="lbl">처음 시작하면 그대로 두세요.</p>
     <select id="b-sessdone" class="inp big-inp"><option value="0">처음부터 시작해요</option>${ss.map((s, i) => `<option value="${i + 1}" ${v === i + 1 ? 'selected' : ''}>${esc(s.short)}까지 했어요</option>`).join('')}</select>`; },
   teacher: (bf) => { const t = bf.teacher || {}; return `<h2 class="wz-q">선생님이 오시나요?</h2><p class="lbl">방문 학습지·과외처럼 선생님이 오시는 날, 진도가 맞는지 확인 카드를 띄워 드려요.</p>
@@ -808,7 +808,7 @@ function bookCheck(bf, step) {
   if (step === 'pages') { if (!(Number(bf.total) > 0)) return '전체 쪽수를 숫자로 넣어 주세요.'; if (Number(bf.done) > Number(bf.total)) return '지금까지 한 쪽수가 전체 쪽수보다 많아요.'; }
   if (step === 'split' && !bf.split) return '목차(회차)로 할지, 쪽수로 할지 골라 주세요.';
   if (step === 'due' && !bf.due) return '끝낼 날짜를 정해 주세요.';
-  if (step === 'units' && bf.split === 'session') { const us = unitsFromForm(bf, 0); if (!us.length) return '목차를 넣어 주세요. 예) 1 큰 수 1-1~1-5'; const nl = us.find((u) => !(u.lessons || []).length); if (nl) return `'${nl.name}' 단원의 회차를 적어 주세요. 예) 1-1~1-5`; }
+  if (step === 'units' && bf.split === 'session') { const us = unitsFromForm(bf, 0); if (!us.length) return '몇 회차인지 숫자로 넣어 주세요.'; const nl = us.find((u) => !(u.lessons || []).length); if (nl) return `'${nl.name}' 단원의 회차를 적어 주세요. 예) 1-1~1-5`; }
   if (step === 'units' && missingStart(bf._unitText || '')) return `'${missingStart(bf._unitText).replace(' (시작 쪽?)', '').replace(/\s*\(\d+회차\)$/, '')}' 단원의 시작 쪽을 적어 주세요.`;
   if (step === 'units' && (bf._unitText || '').trim() && !unitsFromForm(bf, Number(bf.total)).length) return '단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어 주세요.';
   if (step === 'days') {
@@ -903,8 +903,8 @@ function bookHandlers() {
       if (bySession) { // 회차로: 쪽수는 안 물어요. 쪽이 적힌 단원이 있으면 그보다 넉넉하게
         const us = unitsFromForm(bf, 0);
         data.total = Math.max(Number(bf.total) || 0, ...us.map((u) => (u.start || 0) + 10), 1); data.done = 0;
-        if (!us.some((u) => (u.lessons || []).length)) return fail('목차를 넣어 주세요. 예) 1 큰 수 1-1~1-5');
-      } else bf._unitText = ''; // 쪽수로: 목차는 쓰지 않아요
+        if (!us.some((u) => (u.lessons || []).length)) return fail('몇 회차인지 숫자로 넣어 주세요.');
+      } else { bf._unitText = ''; delete bf._toc2; } // 쪽수로: 목차는 쓰지 않아요
       if (!(Number(data.total) > 0)) return fail('전체 쪽수를 숫자로 넣어주세요.');
       if (Number(data.done) > Number(data.total)) return fail('지금 한 쪽수가 전체 쪽수보다 많아요.');
       if (!data.due) return fail('끝낼 날짜를 정해주세요.');
