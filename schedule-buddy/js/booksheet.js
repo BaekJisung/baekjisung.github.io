@@ -32,6 +32,10 @@ export function unitsSection(bf) {
       ${tp.note ? `<p class="ai-done">✅ ${esc(tp.note)}<br><span class="lbl">아래 목차를 확인하고, 틀린 곳은 고친 다음 넘어가세요.</span></p>` : ''}
       ${tp.err ? `<p class="err">${esc(tp.err)}</p>` : ''}
     </div>
+    <div class="field"><label>단원 없이 1회차, 2회차…로만 되어 있나요?</label>
+      <div class="row"><input id="fl-from" class="inp" type="number" inputmode="numeric" min="1" value="1" style="width:80px"><span>회차부터</span>
+        <input id="fl-to" class="inp" type="number" inputmode="numeric" min="1" placeholder="40" style="width:80px"><span>회차까지</span>
+        <button class="btn soft small" data-act="flatFill">넣기</button></div></div>
     <div class="field"><label for="b-units">단원과 회차 (목차)</label>
       <textarea id="b-units" class="inp area" rows="8" placeholder="단원마다 한 줄: 단원 이름과 회차 (쪽은 안 적어도 돼요)\n예)\n1 큰 수 1-1~1-5\n2 각도 2-1~2-5\n3 곱셈과 나눗셈 3-1~3-6">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
       <p class="lbl">1-1~1-5처럼 회차를 적으면 하루에 한 회차씩 배정해요. 목차가 있는 교재는 쪽수를 안 적어도 돼요. 회차 없이 쪽만 적은 단원(예: 1 큰 수 6쪽)은 쪽수로 나눠요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
@@ -130,6 +134,11 @@ export function planFormHandlers(readAll) {
       rerender();
     },
     bfCopyMon: () => { readAll(); const m = bf().plan.week[1]; [2, 3, 4, 5].forEach((d) => { bf().plan.week[d] = { ...m }; }); rerender(); },
+    flatFill: () => {
+      readAll(); const f = bf(); const a = Number(document.getElementById('fl-from').value) || 1, z = Number(document.getElementById('fl-to').value) || 0;
+      if (!(z >= a)) { toast('마지막 회차 번호를 넣어 주세요'); return; }
+      f._unitText = `${a}~${z}회차`; f.units = parseUnitText(f._unitText, 0); rerender();
+    },
     tocParse: () => {
       readAll();
       const f = bf(); const tp = f._toc;

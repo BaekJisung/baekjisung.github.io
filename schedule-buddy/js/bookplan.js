@@ -88,10 +88,12 @@ export function sessionsOf(b) {
     const end = unitEnd(b, units, ui);
     const un = (String(u.name).match(/^\s*(\d+)/) || [])[1] || String(ui + 1); // 단원 번호
     const lessons = (u.lessons || []).filter(Boolean);
-    if (lessons.length) {
+    if (lessons.length && u.flat) { // 회차만 있는 교재: 12회차처럼
+      lessons.forEach((l, li) => { const no = u.flat + li; out.push({ unit: ui, un, fl: no, title: `${no}회차`, short: `${no}회차`, cell: `${no}회차`, page: 0 }); });
+    } else if (lessons.length) {
       lessons.forEach((l, li) => out.push({ unit: ui, un, li: li + 1, title: /^\d+$/.test(String(l).trim()) ? `${un}-${li + 1}` : `${un}-${li + 1} ${l}`, short: `${un}-${li + 1}`, cell: `${un}-${li + 1}`, page: end ? Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 : 0 }));
     } else chunk(u.name, u.start, end, ui);
-    extras.forEach((x) => out.push({ unit: ui, un, title: `${u.name} · ${x}`, short: `${un}단원 ${x}`, cell: x, page: end, extra: true, w: extraW(plan, x) }));
+    extras.forEach((x) => out.push({ unit: ui, un, title: `${u.name} · ${x}`, short: u.flat ? x : `${un}단원 ${x}`, cell: x, page: end, extra: true, w: extraW(plan, x) }));
   });
   return out;
 }
@@ -279,11 +281,12 @@ function joinShort(list, key) {
   const parts = [];
   list.forEach((x) => {
     const last = parts[parts.length - 1];
+    if (last && x.fl && last.fl && last.flEnd + 1 === x.fl) { last.flEnd = x.fl; return; }
     if (last && x.li && last.li && last.un === x.un && last.liEnd + 1 === x.li) { last.liEnd = x.li; return; }
     if (last && x.pa && last.pa && last.pzEnd + 1 === x.pa) { last.pzEnd = x.pz; return; }
-    parts.push({ ...x, liEnd: x.li, pzEnd: x.pz });
+    parts.push({ ...x, liEnd: x.li, pzEnd: x.pz, flEnd: x.fl });
   });
-  return parts.map((p) => (p.li && p.liEnd !== p.li ? `${p.un}-${p.li}~${p.un}-${p.liEnd}` : p.pa && p.pzEnd !== p.pz ? `${p.pa}~${p.pzEnd}쪽` : p[key])).join(', ');
+  return parts.map((p) => (p.fl && p.flEnd !== p.fl ? `${p.fl}~${p.flEnd}회차` : p.li && p.liEnd !== p.li ? `${p.un}-${p.li}~${p.un}-${p.liEnd}` : p.pa && p.pzEnd !== p.pz ? `${p.pa}~${p.pzEnd}쪽` : p[key])).join(', ');
 }
 export const joinS = (list) => (list.length === 1 ? list[0] : { unit: list[0].unit, page: list[list.length - 1].page, title: list.map((x) => x.title).join(' + '), short: joinShort(list, 'short'), cell: joinShort(list, new Set(list.map((x) => x.unit)).size > 1 ? 'short' : 'cell'), multi: list.length });
 
@@ -394,6 +397,9 @@ export function bookItems(date) {
 // 한 줄: "1 큰 수 1-1~1-5 6쪽" (회차 범위, 쪽은 있어도 없어도) · 예전 모양 "1 큰 수 6 (5회차)", "1 큰 수 6"도 읽어요
 export function parseUnitLine(t, total) {
   t = String(t || '').trim();
+  // 단원 없이 회차만: "1~40회", "1회~40회차"
+  let f = t.match(/^(?:(.*?)\s+)?(\d{1,3})\s*(?:회차|회)?\s*(?:~|부터|-|–)\s*(\d{1,3})\s*(?:회차|회)\s*(?:까지)?$/);
+  if (f && Number(f[3]) >= Number(f[2])) return { name: (f[1] || '').trim() || '회차', start: 0, flat: Number(f[2]), lessons: Array.from({ length: Number(f[3]) - Number(f[2]) + 1 }, (_, k) => String(k + 1)) };
   let m = t.match(/(\d{1,2})\s*-\s*(\d{1,2})(?:\s*(?:~|부터|-|–)\s*(?:\d{1,2}\s*-\s*)?(\d{1,2}))?(?:\s*까지)?/);
   if (m) {
     const n = Number(m[3] || m[2]);
@@ -475,6 +481,7 @@ export function missingStart(text) {
   return (text || '').split(/\n+/).map((l) => l.trim()).find((t) => { if (!t || /^[-·•*]/.test(t)) return false; const u = parseUnitLine(t); return !u || (!u.lessons.length && !u.start); }) || '';
 }
 export const unitText = (units) => (units || []).map((u, i) => { const n = (u.lessons || []).length; const un = (String(u.name).match(/^\s*(\d+)/) || [])[1] || String(i + 1);
+  if (u.flat && n) return `${u.name === '회차' ? '' : u.name + ' '}${u.flat}~${u.flat + n - 1}회차`;
   return n ? `${u.name} ${un}-1${n > 1 ? `~${un}-${n}` : ''}${u.start ? ` ${u.start}쪽` : ''}` : `${u.name} ${u.start ? `${u.start}쪽` : '(시작 쪽?)'}`; }).join('\n'); // 회차는 1-1~1-5처럼 번호로, 쪽은 있으면만
 
 // 하루 몇 쪽(회차 없는 단원용)을 끝날 날짜에 맞춰 계산
