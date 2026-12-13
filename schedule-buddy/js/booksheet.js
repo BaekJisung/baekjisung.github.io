@@ -12,7 +12,14 @@ const MODES = [['off', '안 함'], ['any', '아무 때나'], ['time', '시간']]
 // ---------- 교재 등록 화면의 "단원·회차"와 "언제 할까요" ----------
 export function planFormSection(bf) {
   const plan = bf.plan || (bf.plan = { on: false, week: DEFAULT_WEEK(), extras: [], points: 0, camCheck: true, alarm: true, startDate: ymd() });
-  const ex = plan.extras || [];
+  return `${unitsSection(bf)}
+    <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 분량(회차나 쪽수)이 오늘 할 일로 떠요</span></span>
+      <button class="toggle ${plan.on ? 'on' : ''}" data-act="bfPlanOn" aria-pressed="${!!plan.on}">${plan.on ? '켜짐' : '꺼짐'}</button></div>
+    ${plan.on ? whenSection(plan) : ''}`;
+}
+// 차례 글 붙여넣기 + 단원·회차 + 단원마다 추가로 하는 것
+export function unitsSection(bf) {
+  const plan = bf.plan; const ex = plan.extras || (plan.extras = []);
   const tp = bf._toc || (bf._toc = { text: '', note: '', err: '' });
   return `
     <div class="ai-box">
