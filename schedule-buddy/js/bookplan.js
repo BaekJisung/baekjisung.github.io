@@ -25,12 +25,16 @@ function dailyIndex(b, d) {
   dmemo.set(key, idx);
   return { no, idx };
 }
+// 단위가 '하루분·하루치'면 "하루분 41", "하루분 2개"처럼 단위를 앞에 써요
+export const dayUnit = (u) => /^하루/.test(u || '');
+export const perText = (per, unit) => (dayUnit(unit) ? (Number(per) > 1 ? `${unit} ${per}개씩` : `${unit}씩`) : `하루 ${per}${unit}`);
 export function dailyRange(b, d) {
   const dl = b.daily || {}; const per = Math.max(1, Number(dl.per) || 1); const unit = dl.unit || '쪽';
-  if (!(Number(dl.start) > 0) && !Object.keys(b.resets || {}).some((x) => x <= d)) return { label: `${per}${unit}`, from: 0, to: 0 };
+  if (!(Number(dl.start) > 0) && !Object.keys(b.resets || {}).some((x) => x <= d)) return { label: dayUnit(unit) ? (per > 1 ? `${unit} ${per}개` : unit) : `${per}${unit}`, from: 0, to: 0 };
   const { no, idx } = dailyIndex(b, d);
   const from = no + idx * per, to = from + per - 1;
   const pre = dl.prefix ? dl.prefix.trim() + ' ' : '';
+  if (dayUnit(unit) && !pre) return { from, to, label: per === 1 ? `${unit} ${from}` : `${unit} ${from}~${to}` };
   return { from, to, label: per === 1 ? `${pre}${from}${pre ? '' : unit}` : `${pre}${from}~${to}${pre ? '' : unit}` };
 }
 

@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { perText, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -544,7 +544,7 @@ function dailyCard(b, canEdit) {
   const icon2 = { ok: '✓', done: '✓', miss: '✕', today: '오늘', todo: '', off: '–' };
   return `<div class="card">
     <div class="row between"><h2>${esc(b.name)}</h2><span class="chip ${t.on ? 'purple' : 'blue'}">${t.on ? `선생님 ${DAYS[t.day]}요일` : '🔁 매일'}</span></div>
-    <div class="row between wrap"><p class="lbl">하루 ${esc(dl.per)}${esc(dl.unit || '쪽')}${dl.prefix || dl.start ? ` · 다음 ${esc(dailyRange(b, todayItem && todayItem.status === 'todo' ? today : addDays(today, 1)).label)}` : ''}</p><p class="lbl"><b>이번 주 ${doneN}/${study.length}일</b></p></div>
+    <div class="row between wrap"><p class="lbl">${esc(perText(dl.per, dl.unit || '쪽'))}${dl.prefix || dl.start ? ` · 다음 ${esc(dailyRange(b, todayItem && todayItem.status === 'todo' ? today : addDays(today, 1)).label)}` : ''}</p><p class="lbl"><b>이번 주 ${doneN}/${study.length}일</b></p></div>
     <div class="dw">${marks.map(([d, x]) => `<div class="dw-d ${x}"><span>${DAYS[parseYmd(d).getDay()]}</span><b>${icon2[x]}</b></div>`).join('')}</div>
     ${todayItem ? `<div class="bd-row today"><span class="bd-d">오늘</span><span class="grow"><b>${esc(todayItem.sessionTitle || todayItem.title.split(' · ').slice(1).join(' · '))}</b>${todayItem.start ? `<span class="lbl"> · ${esc(todayItem.start)}</span>` : ''}</span>${todayItem.status === 'approved' ? '<span class="chip green bd-st">완료 ✓</span>' : todayItem.status === 'done' ? '<span class="chip blue bd-st">완료</span>' : ''}</div>` : '<p class="lbl" style="margin:8px 0">오늘은 쉬는 날이에요</p>'}
     <div class="row bd-bar" style="justify-content:flex-end">
@@ -630,7 +630,7 @@ function dailyFields(bf) {
   const d = bf.daily || (bf.daily = { per: 10, unit: '쪽', prefix: '', start: '' });
   return `<div class="grid2">
       <div class="field"><label for="d-per">하루 분량</label><input id="d-per" class="inp" type="number" inputmode="numeric" min="1" value="${esc(d.per)}"></div>
-      <div class="field"><label>단위</label><div class="row wrap">${['쪽', '장', '개', '번'].map((u) => `<button class="chip-sel ${d.unit === u ? 'on' : ''}" data-act="bfUnit" data-arg="${u}">${u}</button>`).join('')}</div></div>
+      <div class="field"><label>단위</label><div class="row wrap">${['쪽', '장', '개', '번', '하루분', '하루치'].map((u) => `<button class="chip-sel ${d.unit === u ? 'on' : ''}" data-act="bfUnit" data-arg="${u}">${u}</button>`).join('')}</div></div>
     </div>
     <div class="grid2">
       <div class="field"><label for="d-prefix">앞 글자 <span class="opt">(선택)</span></label><input id="d-prefix" class="inp" value="${esc(d.prefix || '')}" placeholder="예: C, Day" maxlength="10"></div>
@@ -722,7 +722,7 @@ const BK_VIEWS = {
       <div class="wz-sums">
       ${row('종류', daily ? '🔁 매일 하는 교재' : '📚 문제집')}
       ${row('이름', esc(bf.name || ''))}
-      ${daily ? row('하루 분량', `${esc(bf.daily.per)}${esc(bf.daily.unit || '쪽')}${bf.daily.start ? ` · ${esc(bf.daily.prefix || '')} ${esc(bf.daily.start)}부터` : ''}`)
+      ${daily ? row('하루 분량', `${esc(perText(bf.daily.per, bf.daily.unit || '쪽'))}${bf.daily.start ? ` · ${esc(bf.daily.prefix || '')} ${esc(bf.daily.start)}부터` : ''}`)
         : row('쪽수', `${esc(bf.total)}쪽 (지금 ${esc(bf.done || 0)}쪽)`) + row('끝낼 날', fmtMD(bf.due)) + row('단원', units ? `${units}개` : '없음 (쪽수로 나눠요)')}
       ${row('선생님', t.on ? `${DAYS[t.day]}요일에 오세요` : '안 오세요')}
       ${daily || p.on ? row('시작', fmtMD(p.startDate || ymd())) + row('언제', links.length ? links.map((x) => `📌 ${esc(x)} 시간에`).join(', ') : wk || '—') + row('포인트', `${p.points ?? 0}점${p.camCheck && isPremium() ? ' · 📷 사진 확인' : ''}`) : row('오늘 할 일', '안 넣어요 (진도만 기록)')}
