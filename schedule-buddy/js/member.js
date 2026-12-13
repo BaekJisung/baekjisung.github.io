@@ -34,7 +34,7 @@ export function planCard() {
   const p = isPremium();
   return `<div class="card plan-card ${p ? 'on' : ''}">
     <div class="row between"><h2>요금제</h2><span class="chip ${p ? 'orange' : ''}">${TEST_PERIOD ? '🎁 테스트 기간' : p ? '👑 유료 회원' : '무료'}</span></div>
-    <p class="lbl">${TEST_PERIOD ? '지금은 테스트 기간이라 유료 기능(숙제 사진 확인, AI 채점, 정답지 등록)도 모두 무료로 쓸 수 있어요.' : p ? '숙제 사진 확인, AI 채점, 정답지 등록을 쓸 수 있어요.' : '스케줄·알림·보상·교재 계획은 무료예요. 숙제 사진 확인과 AI 채점은 유료 회원 기능이에요.'}</p>
+    <p class="lbl">${TEST_PERIOD ? '지금은 테스트 기간이라 유료 기능(숙제 사진 확인, 빠뜨린 문제 찾기)도 모두 무료로 쓸 수 있어요.' : p ? '숙제 사진 확인과 빠뜨린 문제 찾기를 쓸 수 있어요.' : '스케줄·알림·보상·교재 계획은 무료예요. 숙제 사진 확인과 빠뜨린 문제 찾기는 유료 회원 기능이에요.'}</p>
     ${p ? '' : '<button class="btn soft full" data-act="upsellOpen">유료 회원 기능 보기</button>'}
   </div>`;
 }

@@ -612,6 +612,8 @@ export async function moveSession(bookId, from, to, time) {
   return !!(b && isStudyDay(b, to));
 }
 export const saveFamilyFields = (fields) => updateDoc(doc(db, 'families', fid()), fields);
+// 연결된 기기 이름 바꾸기 (예: 정연 아이폰, 아빠 폰 테스트)
+export const renameMember = (uid, name) => updateDoc(doc(db, 'families', fid(), 'members', uid), { device: name });
 export const setBookFields = (id, fields) => updateDoc(ref('books', id), fields);
 export async function setWeekRule(bookId, wd, rule) {
   await updateDoc(ref('books', bookId), { ['plan.week.' + wd]: rule });

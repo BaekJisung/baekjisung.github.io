@@ -1,6 +1,6 @@
 // 부모 화면
 import { kidPushOff } from './store.js';
-import { ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
+import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { whenSection, planFormSection, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
@@ -91,6 +91,8 @@ export function parentView(ctx) {
     editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days], once: s.range ? '' : (s.until || ''), range: !!s.range, rangeFrom: s.range ? (s.startDate || ymd()) : '', rangeTo: s.range ? s.until : '', linkBooks: state.books.filter((b) => linkIds(b).includes(s.id)).map((b) => b.id) }; rerender(); } },
     ...formHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
+    devNameEdit: (el) => { state.ui.renameDev = el.dataset.arg; rerender(); setTimeout(() => { const i = document.getElementById('dev-name'); if (i) { i.focus(); i.select(); } }, 50); },
+    devNameSave: async (el) => { const v = (document.getElementById('dev-name') || {}).value || ''; if (!v.trim()) { toast('이름을 적어 주세요'); return; } try { await renameMember(el.dataset.arg, v.trim()); state.ui.renameDev = null; toast('이름을 바꿨어요'); rerender(); } catch (e) { console.error(e); toast('바꾸지 못했어요'); } },
     reviewToggle: () => { state.ui.reviewOpen = !state.ui.reviewOpen; rerender(); },
     revSet: async (el) => { const [k, v] = el.dataset.arg.split('|'); try { await setReview(ymd(), [k], v); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
     revAll: async (el) => { const keys = reviewable(itemsFor(ymd())).map((i) => i.key); try { await setReview(ymd(), keys, el.dataset.arg); toast(el.dataset.arg === 'carry' ? '내일 밀린 숙제로 남겨요' : '오늘 것은 넘어가요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
@@ -820,7 +822,9 @@ function moreTab(ctx) {
       : `<p class="lbl">아이 기기에서 먼저 이 앱을 <b>홈 화면에 추가</b>한 다음, 그 아이콘으로 열어 '아이 기기 연결하기'를 누르고 여기서 만든 숫자를 넣어주세요.</p>
         <button class="btn primary full" data-act="newCode" data-arg="child">${esc(childName())} 폰 연결 코드 만들기</button>`}
       ${kids.map((m) => `
-        <div class="list-item"><div class="grow"><p class="big">${esc(m.device || '아이 기기')}</p>
+        <div class="list-item"><div class="grow">${state.ui.renameDev === m.id
+            ? `<div class="row"><input id="dev-name" class="inp grow" value="${esc(m.device || '')}" maxlength="20" placeholder="예: 정연 아이폰"><button class="btn primary small" data-act="devNameSave" data-arg="${esc(m.id)}">저장</button></div>`
+            : `<button class="dev-name" data-act="devNameEdit" data-arg="${esc(m.id)}"><b>${esc(m.device || '아이 기기')}</b> <span class="lbl">✏️ 이름 바꾸기</span></button>`}
           <p class="lbl">${m.joinedAt && m.joinedAt.toDate ? '연결: ' + fmtMD(m.joinedAt.toDate()) + ' ' + m.joinedAt.toDate().toTimeString().slice(0, 5) : '방금 연결됨'}</p></div>
           <button class="btn ghost small" data-act="removeMember" data-arg="${esc(m.id)}">연결 끊기</button></div>`).join('')}
     </div>
