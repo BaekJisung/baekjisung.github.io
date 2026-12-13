@@ -1,6 +1,6 @@
 // 주간 계획표(시간표 모양)와 교재 일일 스케줄표
 import { state, itemsFor, rerender, childName } from './store.js';
-import { hasPlan, sessionsOf, assignments, joinS, DEFAULT_WEEK, slotKey, orderUnits } from './bookplan.js';
+import { hasPlan, sessionsOf, assignments, joinS, DEFAULT_WEEK, slotKey, orderUnits, linksOf } from './bookplan.js';
 import { esc, DAYS, ymd, addDays, parseYmd, fmtMD, toMin, toast } from './util.js';
 
 const PAL = ['#FCE4D6', '#E2D3F2', '#DDEBF7', '#FFF2CC', '#E2EFDA', '#F8CBAD', '#D9E1F2', '#FBE5D6', '#EADCF8', '#DEEAF6'];
@@ -243,7 +243,8 @@ export function bookTable(child) {
   if (!b) return '';
   const { rows, units } = bookTableRows(b);
   const study = rows.filter((r) => !r.rest);
-  const off = hasPlan(b) ? [1, 2, 3, 4, 5, 6, 0].filter((d) => !b.plan.week[d] || b.plan.week[d].mode === 'off').map((d) => DAYS[d]) : [];
+  const hostDays = new Set(linksOf(b).flatMap((s) => s.days || []));
+  const off = hasPlan(b) ? [1, 2, 3, 4, 5, 6, 0].filter((d) => (linksOf(b).length ? !hostDays.has(d) : !b.plan.week[d] || b.plan.week[d].mode === 'off')).map((d) => DAYS[d]) : [];
   const rests = rows.filter((r) => r.rest).map((r) => `${fmtMD(r.date)}~${fmtMD(r.until)}`);
   const md = (d) => { const x = parseYmd(d); return `${String(x.getMonth() + 1).padStart(2, '0')}월 ${String(x.getDate()).padStart(2, '0')}일`; };
   // 같은 단원이 이어지면 단원 칸을 합쳐요

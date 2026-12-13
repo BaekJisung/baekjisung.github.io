@@ -302,7 +302,7 @@ export function bookSheetHandlers() {
 // 요일별 화면에 보여줄 "매주 교재" 줄
 export function weeklyBookRows(wd) {
   const next = (() => { let d = ymd(); for (let i = 0; i < 7; i++) { if (parseYmd(d).getDay() === wd) return d; d = addDays(d, 1); } return ymd(); })();
-  return state.books.filter((b) => hasPlan(b) && b.plan.week && b.plan.week[wd] && b.plan.week[wd].mode !== 'off').map((b) => {
+  return state.books.filter((b) => hasPlan(b) && !linkIds(b).length && b.plan.week && b.plan.week[wd] && b.plan.week[wd].mode !== 'off').map((b) => { // 기존 일정에 붙인 교재는 그 일정 안에 보여요
     const r = b.plan.week[wd];
     return `<div class="list-item">
       <div class="time">${r.mode === 'time' ? esc(r.start) + `<span class="lbl">${esc(r.end || '')}</span>` : '언제든'}</div>
