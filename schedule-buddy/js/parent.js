@@ -198,7 +198,7 @@ function todayTab() {
     ${myScheduleCard()}
     ${freeParentLine()}
     <div class="card stats">
-      <div><p class="lbl">오늘 할 일</p><p class="num">${work.length}</p></div>
+      <div><p class="lbl">${esc(childName())}의 할 일</p><p class="num">${work.length}</p></div>
       <div><p class="lbl">완료</p><p class="num">${done}</p></div>
       <div><p class="lbl">확인 대기</p><p class="num ${waiting ? 'warn' : ''}">${waiting}</p></div>
     </div>
