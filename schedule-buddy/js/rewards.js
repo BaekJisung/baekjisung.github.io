@@ -1,11 +1,42 @@
 // 부모용 보상 탭: 포인트, 지급할 보상, 위시리스트, 메뉴판, 조건 보상
 import {
   state, rerender, points, saveMenu, deleteMenu, markPaid, cancelRedeem, decideWish, deleteWish,
-  saveGoal, setGoalStatus, deleteGoal, goalProgress, goalCond, bonusPoints, childName } from './store.js';
-import { esc, toast, fmtMD } from './util.js';
+  saveGoal, setGoalStatus, deleteGoal, goalProgress, goalCond, bonusPoints, childName, itemsFor } from './store.js';
+import { esc, toast, fmtMD, ymd, addDays, parseYmd, DAYS } from './util.js';
 
 const TEMPLATES = [['게임 30분', 50], ['좋아하는 간식', 100], ['용돈 5,000원', 500], ['보드게임 카페', 800], ['놀이공원 가기', 2000]];
 
+// 이번 주(월~일) 할 일을 다 하면 받을 수 있는 포인트 예상
+function weekForecast() {
+  const today = ymd(); const off = state.ui.fcWeek || 0;
+  const mon = addDays(addDays(today, -parseYmd(today).getDay()), off * 7); // 일요일부터 토요일까지 (요일 버튼 순서와 같게)
+  let total = 0, got = 0, waiting = 0, left = 0;
+  const days = [...Array(7)].map((_, i) => {
+    const d = addDays(mon, i);
+    const its = itemsFor(d).filter((x) => !x.leisure && !x.carried && (x.points || 0) > 0);
+    const sum = its.reduce((n, x) => n + (x.points || 0), 0);
+    its.forEach((x) => {
+      if (x.status === 'approved') got += x.points; else if (x.status === 'done') waiting += x.points; else if (d >= today) left += x.points;
+    });
+    total += sum;
+    return { d, sum, past: d < today, isToday: d === today };
+  });
+  const missed = total - got - waiting - left;
+  return `<div class="card wk-fc">
+    <div class="row between"><button class="icon-btn" data-act="fcWeek" data-arg="-1" aria-label="지난 주">‹</button>
+      <h2 style="text-align:center">📅 ${off === 0 ? '이번 주' : off === 1 ? '다음 주' : off === -1 ? '지난 주' : fmtMD(mon) + ' 주'} 예상 포인트<br><span class="lbl" style="font-weight:500">${fmtMD(mon)} ~ ${fmtMD(addDays(mon, 6))}</span></h2>
+      <button class="icon-btn" data-act="fcWeek" data-arg="1" aria-label="다음 주">›</button></div>
+    <p class="lbl">이 주의 할 일을 다 하면 받을 수 있는 포인트예요. (놀이·여가는 빼고)</p>
+    <p class="num">${total.toLocaleString()}점</p>
+    <div class="wk-days">${days.map((x) => `<div class="${x.isToday ? 'today' : ''} ${x.past ? 'past' : ''}"><span>${DAYS[parseYmd(x.d).getDay()]}</span><b>${x.sum}</b></div>`).join('')}</div>
+    <div class="wk-sum">
+      <span>✅ 받은 것 <b>${got}점</b></span>
+      ${waiting ? `<span>⏳ 확인 대기 <b>${waiting}점</b></span>` : ''}
+      <span>🎯 남은 것 <b>${left}점</b></span>
+      ${missed > 0 ? `<span class="miss">놓친 것 <b>${missed}점</b></span>` : ''}
+    </div>
+  </div>`;
+}
 export function rewardsTab() {
   const ui = state.ui;
   const p = points();
@@ -22,6 +53,7 @@ export function rewardsTab() {
       <div style="text-align:right"><p class="lbl">확인 대기 +${p.pending}점</p>
         <button class="btn soft small" data-act="bonusOpen" style="margin-top:6px">칭찬 포인트 주기</button></div>
     </div>
+    ${weekForecast()}
     ${ui.bonus ? `
       <div class="card">
         <h2>칭찬 포인트</h2>
@@ -129,6 +161,7 @@ export function rewardHandlers() {
   const ui = state.ui;
   const safe = (fn, ok) => async (el) => { try { await fn(el); if (ok) toast(ok); } catch (e) { console.error(e); toast('저장하지 못했어요'); } };
   return {
+    fcWeek: (el) => { ui.fcWeek = (ui.fcWeek || 0) + Number(el.dataset.arg); rerender(); },
     bonusOpen: () => { ui.bonus = true; rerender(); },
     bonusCancel: () => { ui.bonus = false; rerender(); },
     bonusSave: safe(async () => {
