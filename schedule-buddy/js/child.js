@@ -74,7 +74,7 @@ export function childView() {
       ${''/* AI 채점은 뺐어요 */}
       <div class="card pts-card">
         <div class="row between">
-          <div class="grow"><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +${p.pending}점 <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
+          <div class="grow"><p class="lbl" style="color:#7A3B00">내 별 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num">⭐ <span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span></p>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +⭐${p.pending} <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
           ${lvBadge()}
         </div>
       </div>
@@ -90,7 +90,7 @@ export function childView() {
                 const note = String(i.note || '').split('\n').filter((l) => !l.startsWith('📘')).join(' ');
                 // 첫 줄: 해야 할 진도 / 둘째 줄: 사진 확인 · 포인트
                 const prog = (i.books || []).map((b) => esc(b.title)).join(' · ');
-                const tags = [i.cam && i.status === 'todo' ? '📷 사진 확인' : '', i.points ? `⭐ ${i.points}점` : '', studyMins(i.key) ? `⏱ ${studyMins(i.key)}분` : ''].filter(Boolean);
+                const tags = [i.cam && i.status === 'todo' ? '📷 사진 확인' : '', i.points ? `⭐ ${i.points}` : '', studyMins(i.key) ? `⏱ ${studyMins(i.key)}분` : ''].filter(Boolean);
                 return `${prog ? `<p class="lbl">${prog}</p>` : ''}${note ? `<p class="lbl">${esc(note)}</p>` : ''}${tags.length ? `<div class="s-tags">${tags.map((t) => `<span>${t}</span>`).join('')}</div>` : ''}`; })()}</div>
             ${i.leisure ? '<span class="chip purple">놀이</span>'
               : i.status === 'todo' ? `<button class="btn primary small ${(state.highlight === i.id || state.highlight === 'bk_' + i.id) ? 'glow' : ''}" data-act="done" data-arg="${esc(i.key)}">완료</button>`
@@ -112,37 +112,37 @@ export function childView() {
       ${kt === 'books' ? (state.books.length ? `<div class="row between"><h2 class="section-title">교재 진도</h2><button class="btn soft small" data-act="histOpen" data-arg="all">📖 내 공부 기록</button></div>${bookCards(false)}` : '<div class="card"><p class="lbl">아직 교재가 없어요. 부모님이 교재를 넣으면 여기에 나와요.</p></div>') : ''}
       ${kt === 'reward' ? `      <div class="card pts-card">
         <div class="row between">
-          <div class="grow"><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +${p.pending}점 <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
+          <div class="grow"><p class="lbl" style="color:#7A3B00">내 별 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num">⭐ <span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span></p>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +⭐${p.pending} <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
           ${lvBadge()}
         </div>
         ${news.pts.length ? `<div class="news">
-          ${news.pts.map((l) => `<p>${dot(true)}${l.kind === 'bonus' ? `🎉 칭찬 포인트 <b>+${l.amount}점</b>${l.reason ? ' · ' + esc(l.reason) : ''}` : `🎁 <b>${esc(l.reason || l.title || '보상')}</b> 받았어요!`}</p>`).join('')}
+          ${news.pts.map((l) => `<p>${dot(true)}${l.kind === 'bonus' ? `🎉 칭찬 별 포인트 <b>+⭐${l.amount}</b>${l.reason ? ' · ' + esc(l.reason) : ''}` : `🎁 <b>${esc(l.reason || l.title || '선물')}</b> 받았어요!`}</p>`).join('')}
           <button class="btn soft small" data-act="seenPts">확인했어요</button></div>` : ''}
       </div>
 
-      ${goals.length ? `<h2 class="section-title">도전 중인 보상</h2>
+      ${goals.length ? `<h2 class="section-title">도전 중인 선물</h2>
       <div class="card">${goals.map((g) => { const pr = goalProgress(g); return `
         <div class="goal">
           <div class="row between"><p class="big" style="font-size:17px">${esc(g.reward)}</p><p class="pct">${pr.done ? '달성!' : pr.pct + '%'}</p></div>
           <div class="bar orange"><div style="width:${pr.pct}%"></div></div>
           <p class="lbl">${esc(goalCond(g))} · ${esc(pr.label)}</p>
         </div>`; }).join('')}</div>` : ''}
-      ${state.menu.length ? `<h2 class="section-title">포인트로 바꾸기</h2>
+      ${state.menu.length ? `<h2 class="section-title">🎁 별 포인트로 선물 받기</h2>
       <div class="card">
         ${state.menu.map((m) => {
           const can = p.balance >= m.cost;
           const asked = requested.some((l) => l.menuId === m.id);
           return `<div class="list-item">
-            <div class="grow"><p class="big" style="font-weight:500">${esc(m.name)}</p><p class="lbl">${m.cost.toLocaleString()}점</p></div>
+            <div class="grow"><p class="big" style="font-weight:500">${esc(m.name)}</p><p class="lbl">⭐ ${m.cost.toLocaleString()}</p></div>
             ${asked ? '<span class="chip green">부모님께 요청함</span>'
-              : can ? `<button class="btn orange small" data-act="redeem" data-arg="${esc(m.id)}">바꾸기</button>`
-              : total >= m.cost ? '<span class="lbl">부모님 확인 후 바꿀 수 있어요</span>'
-              : `<span class="lbl">${(m.cost - total).toLocaleString()}점 더 모으기</span>`}
+              : can ? `<button class="btn orange small" data-act="redeem" data-arg="${esc(m.id)}">받기</button>`
+              : total >= m.cost ? '<span class="lbl">부모님 확인 후 받을 수 있어요</span>'
+              : `<span class="lbl">⭐ ${(m.cost - total).toLocaleString()} 더 모으기</span>`}
           </div>`; }).join('')}
       </div>` : ''}
       <div class="card">
         <h2>갖고 싶은 것 제안하기${dot(news.wishes.length > 0, '부모님 답이 왔어요')}</h2>
-        ${news.wishes.map((w) => `<div class="list-item news-item">${dot(true)}<p class="grow">${esc(w.title)}</p><span class="chip ${w.status === 'approved' ? 'green' : 'orange'}">${w.status === 'approved' ? `OK! ${w.cost ? w.cost.toLocaleString() + '점이면 바꿀 수 있어요' : ''}` : '다음에 다시 이야기해요'}</span></div>`).join('')}
+        ${news.wishes.map((w) => `<div class="list-item news-item">${dot(true)}<p class="grow">${esc(w.title)}</p><span class="chip ${w.status === 'approved' ? 'green' : 'orange'}">${w.status === 'approved' ? `OK! ${w.cost ? '⭐ ' + w.cost.toLocaleString() + ' 모으면 받을 수 있어요' : ''}` : '다음에 다시 이야기해요'}</span></div>`).join('')}
         ${news.wishes.length ? '<button class="btn soft small" data-act="seenWish">부모님 답 확인했어요</button>' : ''}
         <div class="row">
           <label for="wish" class="sr">갖고 싶은 것</label>
@@ -156,9 +156,9 @@ export function childView() {
       ${!isStandalone() ? '<div class="card"><h2>홈 화면에 추가하기</h2><p class="lbl">아래쪽 공유 버튼을 누르고 "홈 화면에 추가"를 고르면 앱처럼 쓸 수 있어요.</p></div>' : ''}
     </div>
     ${historyView()}
-    <nav class="tabbar kid">${[['today', '오늘'], ['week', '일정'], ['books', '진도'], ['reward', '보상']].map(([k, l]) => `<button class="tab ${kt === k ? 'on' : ''}" data-act="kidTab" data-arg="${k}" aria-pressed="${kt === k}">${l}${dot(kdots[k], l + ' 탭에 새 소식이 있어요')}</button>`).join('')}</nav>
+    <nav class="tabbar kid">${[['today', '오늘'], ['week', '일정'], ['books', '진도'], ['reward', '선물 상자']].map(([k, l]) => `<button class="tab ${kt === k ? 'on' : ''}" data-act="kidTab" data-arg="${k}" aria-pressed="${kt === k}">${l}${dot(kdots[k], l + ' 탭에 새 소식이 있어요')}</button>`).join('')}</nav>
     ${state.celebrate ? `
-      <div class="celebrate" role="dialog" aria-label="보상 달성">
+      <div class="celebrate" role="dialog" aria-label="선물 달성">
         <div class="celebrate-box">
           <p class="big-emoji" aria-hidden="true">🎉</p>
           <h2>${esc(state.celebrate.title)}</h2>
@@ -200,10 +200,10 @@ export function childView() {
       const it = find(el.dataset.arg); if (!it) return;
       const finish = async (anchor) => {
         confettiFrom(anchor, 70); yay(); buzz([20, 40, 20]);
-        if (it.points) floatText(anchor, `+${it.points}점`);
+        if (it.points) floatText(anchor, `+⭐${it.points}`);
         const d = dateOf(it.key) > ymd() ? dateOf(it.key) : ymd();
         await markDone(it, d);
-        toast(d > ymd() ? `미리 했구나, 대단해! ${it.points ? `+${it.points}점 ` : ''}(부모님 확인 대기)` : it.points ? `잘했어! +${it.points}점 (부모님 확인 대기)` : '잘했어! 부모님께 알렸어요');
+        toast(d > ymd() ? `미리 했구나, 대단해! ${it.points ? `+⭐${it.points} ` : ''}(부모님 확인 대기)` : it.points ? `잘했어! +⭐${it.points} (부모님 확인 대기)` : '잘했어! 부모님께 알렸어요');
       };
       if (it.cam && !el.dataset.how) { state.ui.camAsk = it.key; rerender(); return; } // 사진 보내기 / 엄마 확인 요청 중에서 골라요
       state.ui.camAsk = null;
@@ -229,7 +229,7 @@ export function childView() {
     },
     redeem: async (el) => {
       const m = state.menu.find((x) => x.id === el.dataset.arg); if (!m) return;
-      if (!confirm(`${m.cost}점으로 '${m.name}'(으)로 바꿀까요?`)) return;
+      if (!confirm(`별 포인트 ⭐${m.cost}로 '${m.name}' 선물을 받을까요?`)) return;
       try { await redeem(m); confettiFrom(el, 40); toast('부모님께 요청했어요!'); } catch (e) { console.error(e); toast('요청하지 못했어요'); }
     },
     wishAdd: async () => {
@@ -279,8 +279,8 @@ export function childView() {
       try {
         await arrive(it, ymd(), type);
         confettiFrom(el, type === 'arrive' ? 50 : 30); buzz(30);
-        if (type === 'arrive') { floatText(el, '+10점'); yay(); }
-        toast(type === 'arrive' ? '부모님께 도착을 알렸어요! +10점' : '부모님께 출발을 알렸어요');
+        if (type === 'arrive') { floatText(el, '+⭐10'); yay(); }
+        toast(type === 'arrive' ? '부모님께 도착을 알렸어요! +⭐10' : '부모님께 출발을 알렸어요');
       } catch (e) { console.error(e); toast('알리지 못했어요'); el.disabled = false; }
     },
     snooze: (el) => { snoozed[el.dataset.arg] = Date.now() + 10 * 60000; toast('알겠어, 조심히 가! 조금 뒤에 다시 물어볼게'); rerender(); },
@@ -325,7 +325,7 @@ function arrivalPrompt(items, today, nowM) {
     const arrived = state.arrivals[arrivalKey(today, i.id, 'arrive')];
     const left = state.arrivals[arrivalKey(today, i.id, 'leave')];
     if (!arrived && nowM >= st - 10 && nowM <= st + 40 && !(snoozed[i.id] > Date.now())) {
-      return `<div class="arrive-card" role="alert"><p class="arrive-q">${esc(i.title)}에 도착했어?</p><p class="lbl">부모님께 알릴까요? 알리면 +10점</p>
+      return `<div class="arrive-card" role="alert"><p class="arrive-q">${esc(i.title)}에 도착했어?</p><p class="lbl">부모님께 알릴까요? 알리면 +⭐10</p>
         <div class="row"><button class="btn ghost grow" data-act="snooze" data-arg="${esc(i.id)}">아직 가는 중</button>
         <button class="btn primary grow" data-act="arrive" data-arg="${esc(i.id)}|arrive">도착했어요</button></div></div>`;
     }
