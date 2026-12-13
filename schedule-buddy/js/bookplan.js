@@ -55,7 +55,7 @@ export function remapSessions(oldB, newB) {
 
 // 단원 순서: 모든 단원에 시작 쪽이 있으면 쪽 순서, 아니면 적은 순서 그대로 (목차 교재는 쪽수가 없어도 돼요)
 export const orderUnits = (us) => { const a = (us || []).filter((u) => u.name); return a.every((u) => u.start > 0) ? a.slice().sort((x, y) => x.start - y.start) : a.slice(); };
-const unitEnd = (b, units, ui) => { const u = units[ui], nx = units[ui + 1]; if (!(u.start > 0)) return 0; return nx ? (nx.start > 0 ? Math.max(u.start, nx.start - 1) : 0) : b.total; };
+const unitEnd = (b, units, ui) => { const u = units[ui], nx = units[ui + 1]; if (!(u.start > 0)) return 0; return nx ? (nx.start > 0 ? Math.max(u.start, nx.start - 1) : 0) : (b.total > u.start ? b.total : 0); };
 
 // 단원 목록을 "할 일 하나하나(회차)"로 펼쳐요
 export function sessionsOf(b) {
