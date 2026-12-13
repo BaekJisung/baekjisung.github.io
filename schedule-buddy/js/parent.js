@@ -174,15 +174,13 @@ function todayTab() {
     ${roleAskCard()}
     ${myScheduleCard()}
     ${freeParentLine()}
-    <div class="row"><button class="btn soft grow" data-act="reportOpen">📊 이번 주 리포트</button><button class="btn soft grow" data-act="histOpen" data-arg="all">📖 공부 기록</button></div>
-    <button class="btn ghost full ring-btn" data-act="ringKid">🔔 ${esc(childName())} 폰 소리 울리기 <span class="lbl">(무음이어도 울려요 · 나의 찾기)</span></button>
     <div class="card stats">
       <div><p class="lbl">오늘 할 일</p><p class="num">${work.length}</p></div>
       <div><p class="lbl">완료</p><p class="num">${done}</p></div>
       <div><p class="lbl">확인 대기</p><p class="num ${waiting ? 'warn' : ''}">${waiting}</p></div>
     </div>
     <div class="card">
-      <h2>오늘 할 일</h2>
+      <h2>${esc(childName())}의 오늘 할 일</h2>
       ${items.length ? items.map((i) => `
         <div class="list-item subj" style="--c:${strongOf(i)}">
           <div class="time">${esc(i.start || '언제든')}</div>
@@ -216,7 +214,9 @@ function todayTab() {
       <p class="lbl">시간을 넣으면 그날만 하는 일정으로 시간표에 들어가고 아이 폰 알림도 가요. "오늘 2시부터 4시까지 친구네 집에서 놀기"처럼 말해도 돼요.</p>
       <button class="btn primary full" data-act="quickTask">추가</button>
     </div>
-    ${tomorrow.length ? `<div class="card"><h2>내일 미리보기</h2>${tomorrow.map((i) => `<div class="list-item subj" style="--c:${strongOf(i)}"><div class="time">${esc(i.start || '언제든')}</div><p class="grow big" style="font-weight:500">${esc(i.title)}</p></div>`).join('')}</div>` : ''}`;
+    ${tomorrow.length ? `<div class="card"><h2>내일 미리보기</h2>${tomorrow.map((i) => `<div class="list-item subj" style="--c:${strongOf(i)}"><div class="time">${esc(i.start || '언제든')}</div><p class="grow big" style="font-weight:500">${esc(i.title)}</p></div>`).join('')}</div>` : ''}    <div class="row"><button class="btn soft grow" data-act="reportOpen">📊 이번 주 리포트</button><button class="btn soft grow" data-act="histOpen" data-arg="all">📖 공부 기록</button></div>
+    <button class="btn ghost full ring-btn" data-act="ringKid">🔔 ${esc(childName())} 폰 소리 울리기 <span class="lbl">(무음이어도 울려요 · 나의 찾기)</span></button>
+  `;
 }
 
 function photoRow(i) {
