@@ -170,8 +170,9 @@ export function viewPhotos(frames, startIdx = 0, caption = '') {
   let i = startIdx;
   const wrap = document.createElement('div');
   wrap.className = 'lightbox';
+  let dir = '';
   const draw = () => {
-    wrap.innerHTML = `<img src="${frames[i]}" alt="장면 ${i + 1}">
+    wrap.innerHTML = `<img class="${dir ? 'lb-in-' + dir : ''}" src="${frames[i]}" alt="장면 ${i + 1}">
       <div class="lb-bar"><button data-l="prev" ${i === 0 ? 'disabled' : ''} aria-label="이전">‹</button>
       <span>${i + 1} / ${frames.length}${caption ? ' · ' + esc(caption) : ''}</span>
       <button data-l="next" ${i === frames.length - 1 ? 'disabled' : ''} aria-label="다음">›</button></div>
@@ -184,6 +185,22 @@ export function viewPhotos(frames, startIdx = 0, caption = '') {
     else if (b.dataset.l === 'prev' && i > 0) { i--; draw(); }
     else if (b.dataset.l === 'next' && i < frames.length - 1) { i++; draw(); }
   });
+  // 손가락으로 옆으로 밀어 넘기기
+  let sx = 0, sy = 0, sw = false;
+  const go = (d) => { if (d > 0 && i < frames.length - 1) { i++; dir = 'r'; draw(); } else if (d < 0 && i > 0) { i--; dir = 'l'; draw(); } };
+  wrap.addEventListener('touchstart', (e) => { if (e.touches.length !== 1) { sw = false; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; sw = true; }, { passive: true });
+  wrap.addEventListener('touchmove', (e) => {
+    if (!sw) return; const img = wrap.querySelector('img'); const dx = e.touches[0].clientX - sx;
+    if (img && Math.abs(dx) > Math.abs(e.touches[0].clientY - sy)) img.style.transform = `translateX(${dx}px)`;
+  }, { passive: true });
+  wrap.addEventListener('touchend', (e) => {
+    if (!sw) return; sw = false;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    const img = wrap.querySelector('img'); if (img) img.style.transform = '';
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+  });
+  const key = (e) => { if (!wrap.isConnected) { document.removeEventListener('keydown', key); return; } if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'Escape') wrap.remove(); };
+  document.addEventListener('keydown', key);
   draw();
   document.body.appendChild(wrap);
 }
