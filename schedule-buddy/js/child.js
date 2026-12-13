@@ -6,6 +6,7 @@ import {
   arrive, arrivalKey
 } from './store.js';
 import { openCamera } from './camera.js';
+import { aiCheckMissing } from './ai.js';
 import { pushStatus, enablePush } from './push.js';
 import { esc, toast, DAYS, ymd, nowHM, toMin, icon, isStandalone } from './util.js';
 import { listen, voiceSupported } from './voice.js';
@@ -39,7 +40,7 @@ export function childView() {
 
   const news = childNews();
   const kt = ui.kidTab || 'today';
-  const kdots = { today: childGradeDot() || news.missed > 0 || !!arrivalPrompt(items, today, nowM), reward: news.pts.length + news.wishes.length > 0 || state.goals.some((g) => g.status !== 'paid' && goalProgress(g).done) };
+  const kdots = { today: news.missed > 0 || !!arrivalPrompt(items, today, nowM), reward: news.pts.length + news.wishes.length > 0 || state.goals.some((g) => g.status !== 'paid' && goalProgress(g).done) };
   const arrivalCard = arrivalPrompt(items, today, nowM);
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p>
@@ -66,7 +67,7 @@ export function childView() {
 
       ${freeCard()}
       ${pushCard()}
-      ${childGradeCards()}
+      ${''/* AI 채점은 뺐어요 */}
       <div class="card pts-card">
         <div class="row between">
           <div><p class="lbl" style="color:#7A3B00">내 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num"><span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span>점</p></div>
@@ -207,7 +208,8 @@ export function childView() {
       if (it.cam) {
         openCamera({
           title: it.title,
-          onSend: async ({ frames, hi, range }) => { if (!frames || !frames.length) throw new Error('no photo'); await saveCheck(it, dateOf(it.key) > ymd() ? dateOf(it.key) : ymd(), frames, range, hi); await finish(null); }
+          check: async (imgs) => aiCheckMissing(imgs.map((x) => x.split(',')[1]), it.sessionTitle || it.title.split(' · ').slice(1).join(' · ') || it.title),
+          onSend: async ({ frames, hi, range, missing }) => { if (!frames || !frames.length) throw new Error('no photo'); await saveCheck(it, dateOf(it.key) > ymd() ? dateOf(it.key) : ymd(), frames, range, hi, missing); await finish(null); }
           // 부모님이 사진 확인을 켠 할 일은 사진 없이(말로만) 끝낼 수 없어요
         });
         return;

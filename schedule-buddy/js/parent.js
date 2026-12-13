@@ -222,11 +222,11 @@ function todayTab() {
 function photoRow(i) {
   if (i.status === 'todo' || !i.cam) return '';
   const c = state.checks[i.key];
-  if (!c || !c.frames || !c.frames.length) return state.grades[i.key] ? gradeRow(i) : (i.status === 'done' ? '<p class="lbl">사진 없이 완료했어요</p>' : '');
+  if (!c || !c.frames || !c.frames.length) return i.status === 'done' ? '<p class="lbl">사진 없이 완료했어요</p>' : '';
   return `<div class="thumbs">${c.frames.slice(0, 4).map((f, n) => `<button class="thumb" data-act="photo" data-arg="${esc(i.key)}" data-n="${n}" aria-label="숙제 사진 ${n + 1} 크게 보기"><img src="${f}" alt=""></button>`).join('')}${c.frames.length > 4 ? `<button class="thumb more" data-act="photo" data-arg="${esc(i.key)}" data-n="4">+${c.frames.length - 4}</button>` : ''}</div>
     ${c.range ? `<p class="lbl">“${esc(c.range)}”</p>` : ''}
-    <p class="keep-note">ⓘ 선명한 사진은 7일간만 보관됩니다${c.date ? ` (${fmtMD(addDays(c.date, 7))}까지)` : ''}</p>
-    ${gradeRow(i)}`;
+    ${(c.missing || []).length ? `<div class="miss-warn">⚠️ 빠뜨린 게 있을 수 있어요 (아이가 그대로 보냈어요)${c.missing.map((x) => `<br>· ${esc(x)}`).join('')}</div>` : ''}
+    <p class="keep-note">ⓘ 선명한 사진은 7일간만 보관됩니다${c.date ? ` (${fmtMD(addDays(c.date, 7))}까지)` : ''}</p>`;
 }
 
 // 놀이로 볼 말
@@ -497,7 +497,7 @@ function dailyCard(b, canEdit) {
     ${todayItem ? `<div class="bd-row today"><span class="bd-d">오늘</span><span class="grow"><b>${esc(todayItem.sessionTitle || todayItem.title.split(' · ').slice(1).join(' · '))}</b>${todayItem.start ? `<span class="lbl"> · ${esc(todayItem.start)}</span>` : ''}</span>${todayItem.status === 'approved' ? '<span class="chip green bd-st">완료 ✓</span>' : todayItem.status === 'done' ? '<span class="chip blue bd-st">완료</span>' : ''}</div>` : '<p class="lbl" style="margin:8px 0">오늘은 쉬는 날이에요</p>'}
     <div class="row bd-bar">
       <button class="btn soft small grow" data-act="histOpen" data-arg="${esc(b.id)}">📖 공부 기록</button>
-      ${canEdit ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button><button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
+      ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
     </div>
   </div>`;
 }
@@ -540,7 +540,7 @@ export function bookCards(canEdit) {
       <div class="bar"><div style="width:${pct}%"></div></div>
       <div class="row between wrap"><p class="lbl">${left}</p><p class="lbl">${right}</p></div>
       ${planned ? '' : planSummaryHtml(b)}
-      ${hasPlan(b) ? bookDailyInline(b, canEdit ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button><button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : '') : unitList(b)}
+      ${hasPlan(b) ? bookDailyInline(b, canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : '') : unitList(b)}
       ${state.ui.logBook === b.id ? `
         <div class="row">
           <label for="log-${esc(b.id)}" class="lbl">몇 쪽까지 했나요?</label>
@@ -551,7 +551,7 @@ export function bookCards(canEdit) {
           ${!canEdit && planned ? (() => { const nx = nextAhead(b); return nx ? `<button class="btn soft small grow" data-act="done" data-arg="${esc(nx.key)}">⏩ 미리 했어요 · ${DAYS[parseYmd(nx.date).getDay()]} ${esc(nx.session.cell || nx.session.short || '')}</button>` : ''; })() : ''}
           <button class="btn soft small grow" data-act="histOpen" data-arg="${esc(b.id)}">📖 공부 기록</button>
           ${planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`}
-          ${canEdit && !planned ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}
+          ${canEdit && !planned ? `` : ''}
           ${canEdit && !planned ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
         </div>`}
     </div>`;

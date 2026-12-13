@@ -6,7 +6,7 @@ import { esc, icon } from './util.js';
 const MAX_FRAMES = 10;
 const W = 480; // 저장하는 사진 가로 크기
 
-export function openCamera({ title, onSend, onSkip }) {
+export function openCamera({ title, onSend, onSkip, check }) {
   const wrap = document.createElement('div');
   wrap.className = 'cam';
   wrap.setAttribute('role', 'dialog');
@@ -14,7 +14,7 @@ export function openCamera({ title, onSend, onSkip }) {
   document.body.appendChild(wrap);
   document.body.style.overflow = 'hidden';
 
-  let stream = null, timer = null, rec = null, frames = [], hi = [], range = '', lastSig = null, scanning = false;
+  let stream = null, timer = null, rec = null, frames = [], hi = [], range = '', lastSig = null, scanning = false, issues = null, checked = -1;
   const canvas = document.createElement('canvas');
   const small = document.createElement('canvas'); small.width = 32; small.height = 24;
 
@@ -124,8 +124,11 @@ export function openCamera({ title, onSend, onSkip }) {
       ${range ? `<p class="cam-range">말한 범위: “${esc(range)}”</p>` : ''}
       <p class="cam-note">영상은 저장하지 않았어요. 이 장면들은 부모님이 확인하면 지워져요.</p>
       <p class="cam-keep">선명한 사진은 7일간만 보관됩니다</p>
+      ${issues ? `<div class="cam-warn" role="alert"><b>⚠️ 빠뜨린 게 있는 것 같아요</b>${issues.map((x) => `<p>${esc(x)}</p>`).join('')}<p class="lbl">빠진 곳을 더 찍거나, 다 했으면 그대로 보내도 돼요.</p></div>
+      <button class="btn primary cam-done" data-c="back">📷 빠진 곳 더 찍기</button>
+      <button class="link-btn cam-skip" data-c="sendAnyway">그래도 보내기</button>` : `
       <button class="btn primary cam-done" data-c="send" ${frames.length ? '' : 'disabled'}>부모님께 보내고 완료하기</button>
-      <button class="link-btn cam-skip" data-c="back">다시 찍기</button>`;
+      <button class="link-btn cam-skip" data-c="back">다시 찍기</button>`}`;
   }
 
   wrap.addEventListener('click', async (e) => {
@@ -151,11 +154,19 @@ export function openCamera({ title, onSend, onSkip }) {
         onEnd: (t) => { rec = null; if (t) range = t; b.classList.remove('listening'); b.textContent = '범위 다시 말하기'; },
         onError: () => { rec = null; b.classList.remove('listening'); b.textContent = '말로 범위 말하기'; }
       });
-    } else if (c === 'back') { screenLive(); }
+    } else if (c === 'back') { issues = null; screenLive(); }
     else if (c === 'del') { frames.splice(Number(b.dataset.i), 1); hi.splice(Number(b.dataset.i), 1); screenReview(); }
-    else if (c === 'send') {
+    else if (c === 'send' || c === 'sendAnyway') {
+      // 보내기 전에 빠뜨린 쪽·문제가 있는지 한 번 봐요 (사진이 바뀌었을 때만, 오래 걸리면 그냥 보내요)
+      if (c === 'send' && check && checked !== frames.length) {
+        b.disabled = true; b.innerHTML = '<span class="spin"></span> 빠뜨린 게 있는지 보는 중…';
+        let r = null;
+        try { r = await Promise.race([check(hi.length ? hi : frames), new Promise((ok) => setTimeout(() => ok(null), 25000))]); } catch (er) { console.error(er); }
+        checked = frames.length;
+        if (r && r.length) { issues = r; screenReview(); return; }
+      }
       b.disabled = true; b.textContent = '보내는 중…';
-      try { await onSend({ frames, hi, range }); close(); }
+      try { await onSend({ frames, hi, range, missing: c === 'sendAnyway' ? issues || [] : [] }); close(); }
       catch (err) { console.error(err); b.disabled = false; b.textContent = '다시 보내기'; }
     }
   });

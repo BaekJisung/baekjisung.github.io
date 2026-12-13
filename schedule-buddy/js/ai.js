@@ -246,6 +246,42 @@ export async function aiReadHomework(images, bookName) {
   return [...m.entries()].sort((a, b) => a[0] - b[0]).map(([page, qs]) => ({ page, problems: [...qs.values()] }));
 }
 
+// ================= 숙제 사진: 빠뜨린 쪽·문제 찾기 (채점은 하지 않아요) =================
+const MISS_SCHEMA = { type: 'OBJECT', properties: { shots: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+  img: { type: 'INTEGER' }, pages: { type: 'ARRAY', items: { type: 'INTEGER' } }, blanks: { type: 'ARRAY', items: { type: 'STRING' } } } } } }, required: ['shots'] };
+// images: base64(앞 'data:' 빼고). hint: 오늘 할 범위 글 (예: "40~45쪽", "C 41~50")
+export async function aiCheckMissing(images, hint) {
+  const prompt = [
+    '사진은 초등학생이 다 푼 숙제를 책장을 넘기며 순서대로 찍은 거야. 채점은 하지 마.',
+    `오늘 할 범위: "${String(hint || '').slice(0, 60)}"`,
+    '사진마다 (img는 0부터):',
+    '- pages: 사진에 보이는 쪽 번호(모서리·아래의 인쇄된 숫자). 펼친 두 쪽이면 둘 다. 안 보이면 빈 목록. 문제 번호와 헷갈리지 마.',
+    '- blanks: 답을 전혀 안 쓴 문제 번호. 확실히 비어 있을 때만. 개념 설명·예시는 빼. 없으면 빈 목록.'
+  ].join('\n');
+  const r = await call({ kind: 'gen', purpose: 'check', prompt, schema: MISS_SCHEMA, images: images.slice(0, 10) });
+  const shots = r.shots || [];
+  const seen = [...new Set(shots.flatMap((s) => s.pages || []).filter((n) => n > 0 && n < 2000))].sort((a, b) => a - b);
+  const out = [];
+  // 쪽 번호가 건너뛴 곳 (두 장이 같이 넘어간 경우)
+  const gaps = [];
+  for (let i = 1; i < seen.length; i++) if (seen[i] - seen[i - 1] > 1 && seen[i] - seen[i - 1] <= 9) gaps.push([seen[i - 1] + 1, seen[i] - 1]);
+  // 오늘 범위 안인데 안 찍힌 쪽 (범위가 쪽 번호일 때)
+  const m = String(hint || '').match(/(\d+)\s*~\s*(\d+)\s*쪽/);
+  if (m && seen.length) {
+    const a = Number(m[1]), b = Number(m[2]);
+    if (b >= a && b - a < 40) { const miss = []; for (let p = a; p <= b; p++) if (!seen.includes(p)) miss.push(p); if (miss.length && miss.length < b - a + 1) {
+      let s0 = miss[0], prev = miss[0];
+      miss.slice(1).concat([null]).forEach((p) => { if (p === prev + 1) { prev = p; return; } if (!gaps.some(([x, y]) => x <= s0 && prev <= y)) gaps.push([s0, prev]); s0 = p; prev = p; });
+    } }
+  }
+  gaps.sort((x, y) => x[0] - y[0]).forEach(([x, y]) => out.push(x === y ? `${x}쪽 사진이 없어요` : `${x}~${y}쪽 사진이 없어요 (두 장이 같이 넘어갔을 수 있어요)`));
+  // 답이 빈 문제
+  const bl = new Map();
+  shots.forEach((s) => { const pg = (s.pages || [])[0] || 0; (s.blanks || []).forEach((no) => { const k = pg ? `${pg}쪽` : `${(s.img ?? 0) + 1}번째 사진`; if (!bl.has(k)) bl.set(k, new Set()); bl.get(k).add(String(no).trim()); }); });
+  bl.forEach((nos, k) => out.push(`${k} ${[...nos].slice(0, 6).join(', ')}번 답이 비어 있어요`));
+  return out;
+}
+
 // 답 비교 (정답지가 있으면 코드로 정확하게)
 export function normAns(a) {
   return String(a || '').normalize('NFKC').replace(/\s+/g, '').replace(/[,，]/g, ',').replace(/(\d),(?=\d{3}\b)/g, '$1')

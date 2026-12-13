@@ -443,12 +443,12 @@ export function goalCond(g) {
 }
 
 // ---- 숙제 확인 사진 (부모가 확인하면 지워져요) ----
-export async function saveCheck(item, date, frames, range, hi) {
+export async function saveCheck(item, date, frames, range, hi, missing) {
   const pages = (hi || []).slice(0, 10);
   // 선명한 사진은 한 장씩 따로 저장해요 (한 문서에 너무 크게 넣지 않으려고)
   for (let n = 0; n < pages.length; n++) await setDoc(ref('checks', item.key, 'pages', 'p' + n), { img: pages[n] });
   await setDoc(ref('checks', item.key), {
-    date, title: item.title, frames: frames.slice(0, 10), range: range || '', pages: pages.length,
+    date, title: item.title, frames: frames.slice(0, 10), range: range || '', pages: pages.length, missing: missing || [],
     bookId: item.kind === 'book' ? item.id : '', by: state.user.uid, createdAt: serverTimestamp()
   });
 }
