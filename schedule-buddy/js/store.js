@@ -229,6 +229,7 @@ export async function saveSchedule(data, id) {
   return nid;
 }
 export const deleteSchedule = (id) => deleteDoc(ref('schedules', id));
+export const setScheduleDays = (id, days) => updateDoc(ref('schedules', id), { days });
 
 // ---- 단발성 할 일 (학원 숙제 등) ----
 export async function addTask({ title, date, time, note, bookId, wrongIds, camCheck }) {

@@ -1,5 +1,5 @@
 // 부모 화면
-import { kidPushOff } from './store.js';
+import { kidPushOff, setScheduleDays } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
@@ -53,6 +53,7 @@ export function parentView(ctx) {
       <button class="my-all-btn" data-act="myAllOpen">📅 ${esc(myTitle())} 전체 일정</button></div>` : ''}
     <div class="content ${showTabs ? 'with-tabs' : ''}">${state.alarm && showTabs ? `<div class="alarm-card parent" role="alert"><div class="grow"><p class="alarm-sub">${esc(state.alarm.sub)}</p><p class="alarm-title" style="font-size:16px">${esc(state.alarm.title)}</p></div><button class="btn small" style="background:#fff;color:#1B2333" data-act="alarmOk">확인</button></div>` : ''}${body}</div>
     ${bookSheet()}
+    ${delSchedSheet()}
     ${schedSheet()}
     ${gradeView()}
     ${keySheet()}
@@ -89,6 +90,20 @@ export function parentView(ctx) {
       if (q.start || q.date) toast('내용을 확인하고 추가를 눌러 주세요');
     }),
     newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '', type: 'study', points: 30, camCheck: false }; rerender(); },
+    delSched: (el) => { const [id, d] = el.dataset.arg.split('|'); ui.delSched = { id, day: d === '' ? '' : Number(d) }; rerender(); },
+    delClose: () => { ui.delSched = null; rerender(); },
+    delDo: async (el) => {
+      const f = ui.delSched; const s = state.schedules.find((x) => x.id === f.id); if (!s) { ui.delSched = null; rerender(); return; }
+      el.disabled = true;
+      try {
+        if (el.dataset.arg === 'day') { await setScheduleDays(s.id, s.days.filter((x) => x !== f.day)); toast(`${DAYS[f.day]}요일에서 뺐어요`); }
+        else {
+          for (const b of state.books.filter((x) => linkIds(x).includes(s.id))) await setBookLink(b.id, s.id, false);
+          await deleteSchedule(s.id); toast('지웠어요');
+        }
+        ui.delSched = null; rerender();
+      } catch (e) { console.error(e); el.disabled = false; toast('지우지 못했어요'); }
+    },
     editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days], once: s.range ? '' : (s.until || ''), range: !!s.range, rangeFrom: s.range ? (s.startDate || ymd()) : '', rangeTo: s.range ? s.until : '', linkBooks: state.books.filter((b) => linkIds(b).includes(s.id)).map((b) => b.id) }; rerender(); } },
     ...formHandlers(),
     ...wizardHandlers(),
@@ -311,7 +326,7 @@ function dayView() {
         <div class="list-item">
           <div class="time">${esc(s.start)}<span class="lbl">${esc(s.end)}</span></div>
           <div class="grow"><p class="big">${esc(s.title)}</p><p class="lbl">${s.range ? `<b class="tag-range ${s.until < ymd() ? 'ended' : ''}">${s.startDate.slice(5).replace('-', '/').replace(/^0/, '')}~${s.until.slice(5).replace('-', '/').replace(/^0/, '')}${s.until < ymd() ? ' 끝남' : ''}</b> · ` : ''}${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${s.days.map((x) => DAYS[x]).join('·')} · ${alarmText(s)}${s.type !== 'leisure' && (s.points ?? 30) ? ' · ' + (s.points ?? 30) + '점' : ''}${s.askArrival ? ' · 도착 묻기' : ''}</p></div>
-          <button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button>
+          <div class="pill-col"><button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button><button class="edit-pill del" data-act="delSched" data-arg="${esc(s.id)}|${d}">삭제</button></div>
         </div>`).join('') : (weeklyBookRows(d) ? '' : '<p class="lbl">아직 일정이 없어요.</p>')}
       ${weeklyBookRows(d)}
     </div>
@@ -319,12 +334,27 @@ function dayView() {
         <div class="list-item">
           <div class="time">${esc(fmtMD(s.until))}<span class="lbl">${DAYS[parseYmd(s.until).getDay()]} ${esc(s.start)}</span></div>
           <div class="grow"><p class="big">${esc(s.title)}${((s.over || {})[s.until] || {}).skip ? ' <span class="chip orange">이날 쉬기로 바꿈</span>' : ''}</p><p class="lbl">${s.type === 'leisure' ? '<b class="tag-leisure">여가</b> · ' : ''}${esc(s.start)}~${esc(s.end || '')} · ${alarmText(s)}</p></div>
-          <button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button>
+          <div class="pill-col"><button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button><button class="edit-pill del" data-act="delSched" data-arg="${esc(s.id)}|">삭제</button></div>
         </div>`).join('')}</div>` : ''}
     <button class="btn primary full" data-act="newSched">${icon.mic('#fff', 18)} 일정 추가 (말로도 가능)</button>
     <p class="lbl center">여기서 넣은 일정은 아이의 폰에 바로 보여요.</p>`;
 }
 
+// 일정 삭제: 여러 요일 일정이면 이 요일만 뺄지, 전체를 지울지 골라요
+function delSchedSheet() {
+  const f = state.ui.delSched; if (!f) return '';
+  const s = state.schedules.find((x) => x.id === f.id); if (!s) return '';
+  const multi = f.day !== '' && (s.days || []).length > 1;
+  const links = state.books.filter((b) => linkIds(b).includes(s.id));
+  return `<div class="sheet-back" data-act="delClose"></div>
+    <div class="sheet" role="dialog" aria-label="일정 삭제">
+      <div class="row between"><h2 style="font-size:18px">'${esc(s.title)}' 삭제</h2><button class="icon-btn" data-act="delClose" aria-label="닫기">✕</button></div>
+      <p class="lbl">${(s.days || []).map((x) => DAYS[x]).join('·')} ${esc(s.start || '')}~${esc(s.end || '')}${links.length ? ` · 연결된 교재: ${links.map((b) => esc(b.name)).join(', ')}` : ''}</p>
+      ${multi ? `<button class="share-opt" data-act="delDo" data-arg="day"><b>${DAYS[f.day]}요일에서만 빼기</b><span>다른 요일(${s.days.filter((x) => x !== f.day).map((x) => DAYS[x]).join('·')})은 그대로 둬요</span></button>` : ''}
+      <button class="share-opt danger" data-act="delDo" data-arg="all"><b>🗑 ${multi ? '모든 요일에서 지우기' : '이 일정 지우기'}</b><span>지우면 되돌릴 수 없어요${links.length ? '. 연결된 교재는 남고 연결만 풀려요' : ''}</span></button>
+      <button class="btn soft full" data-act="delClose">취소</button>
+    </div>`;
+}
 function scheduleForm() {
   const fm = state.ui.form;
   const editing = !!fm.id;

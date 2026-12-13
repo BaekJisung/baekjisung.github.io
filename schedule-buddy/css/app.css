@@ -783,3 +783,7 @@ button.bd-row.today { background: var(--blue-soft); }
 .ti-ghead { margin: 2px 6px 8px; font-size: 14px; color: var(--blue-dark); }
 .ti-group .ti-item.in-g { margin-bottom: 8px; }
 .ti-group .ti-item.in-g:last-child { margin-bottom: 0; }
+.pill-col { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+.edit-pill.del { color: #DC2626; }
+.edit-pill.del:active { background: #FEE2E2; }
+.share-opt.danger b { color: #DC2626; }
