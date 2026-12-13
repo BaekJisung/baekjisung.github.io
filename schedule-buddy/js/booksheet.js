@@ -1,6 +1,6 @@
 // 부모 화면: 교재 계획 설정(교재 등록 화면 안)과, 메인 스케줄에서 교재 일정 바꾸기
 import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms, setBookFields } from './store.js';
-import { linkIds, DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt } from './bookplan.js';
+import { linkIds, DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt, uniqExtras, hasExtra, exKey } from './bookplan.js';
 import { warnOverlap } from './overlap.js';
 import { catchupNote } from './catchup.js';
 import { isPremium, premiumBadge } from './member.js';
@@ -105,8 +105,8 @@ export function readPlanForm(bf) {
 export function planFormHandlers(readAll) {
   const bf = () => state.ui.bookForm;
   return {
-    bfExtra: (el) => { readAll(); const p = bf().plan; const x = el.dataset.arg; p.extras = p.extras.includes(x) ? p.extras.filter((y) => y !== x) : [...p.extras, x]; rerender(); },
-    bfExtraAdd: () => { readAll(); const v = document.getElementById('bf-extra').value.trim(); if (v && !bf().plan.extras.includes(v)) bf().plan.extras.push(v); rerender(); },
+    bfExtra: (el) => { readAll(); const p = bf().plan; const x = el.dataset.arg; p.extras = hasExtra(p.extras, x) ? p.extras.filter((y) => exKey(y) !== exKey(x)) : uniqExtras([...p.extras, x]); rerender(); },
+    bfExtraAdd: () => { readAll(); const v = document.getElementById('bf-extra').value.trim(); if (v) bf().plan.extras = uniqExtras([...bf().plan.extras, v]); rerender(); },
     bfPlanOn: () => { readAll(); bf().plan.on = !bf().plan.on; rerender(); },
     bfLink: (el) => {
       readAll(); const p = bf().plan; const t = el.dataset.arg;

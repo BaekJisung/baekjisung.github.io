@@ -330,6 +330,17 @@ export async function saveBook(data, id) {
   });
   return nid;
 }
+// 목차·추가 활동을 고친 뒤, 이미 한 기록의 회차 번호를 새 번호로 옮겨요
+export async function remapBookComps(bookId, map) {
+  for (const [key, c] of Object.entries(state.comps)) {
+    const m = key.match(/^\d{4}-\d{2}-\d{2}_bk_(.+?)(?:_(\d+))?$/);
+    if (!m || m[1] !== bookId || c.sessionIdx == null) continue;
+    const js = []; for (let k = 0; k < (c.n || 1); k++) { const j = map[c.sessionIdx + k]; if (j != null) js.push(j); }
+    const upd = js.length ? { sessionIdx: js[0], n: js.length } : { sessionIdx: null };
+    if (upd.sessionIdx === c.sessionIdx && (upd.n || 1) === (c.n || 1)) continue;
+    await updateDoc(ref('completions', key), upd);
+  }
+}
 export async function logBook(book, page) {
   const done = Math.min(book.total, Math.max(0, Number(page) || 0));
   const log = (book.log || []).slice(-60);

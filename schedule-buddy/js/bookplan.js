@@ -34,6 +34,25 @@ export function dailyRange(b, d) {
   return { from, to, label: per === 1 ? `${pre}${from}${pre ? '' : unit}` : `${pre}${from}~${to}${pre ? '' : unit}` };
 }
 
+// 단원마다 추가로 하는 것: 띄어쓰기만 다른 건 같은 것으로 봐요 ("응용력기르기" = "응용력 기르기")
+export const exKey = (x) => String(x || '').replace(/\s+/g, '');
+const EX_PRESET = ['응용력 기르기', '단원평가'];
+export function uniqExtras(list) {
+  const seen = new Set(); const out = [];
+  (list || []).forEach((x) => { const t = String(x || '').trim(); const k = exKey(t); if (!k || seen.has(k)) return; seen.add(k); out.push(EX_PRESET.find((p) => exKey(p) === k) || t); });
+  return out;
+}
+export const hasExtra = (list, x) => (list || []).some((y) => exKey(y) === exKey(x));
+// 목차나 추가 활동을 고쳤을 때, 이미 한 회차를 제목으로 찾아 새 번호로 옮겨요
+export function remapSessions(oldB, newB) {
+  const os = sessionsOf(oldB), ns = sessionsOf(newB);
+  const key = (s) => exKey(s.title);
+  const map = []; let p = 0;
+  os.forEach((s, i) => { let j = p; while (j < ns.length && key(ns[j]) !== key(s)) j++; if (j < ns.length) { map[i] = j; p = j + 1; } else map[i] = null; });
+  const sessDone = map.slice(0, Math.min(oldB.sessDone || 0, os.length)).filter((j) => j != null).length;
+  return { map, sessDone };
+}
+
 // 단원 목록을 "할 일 하나하나(회차)"로 펼쳐요
 export function sessionsOf(b) {
   const plan = b.plan || {};

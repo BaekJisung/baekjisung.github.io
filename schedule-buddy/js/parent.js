@@ -1,7 +1,7 @@
 // 부모 화면
 import { kidPushOff, setScheduleDays } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
-import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, bookPlan, parseUnits, unitsToText } from './store.js';
+import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, remapBookComps, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers } from './plan.js';
 import { whenSection, planFormSection, unitsSection, startField, linkField, weekField, pointsField, isLinked, readPlanForm, planFormHandlers, unitsFromForm, planSummaryHtml, bookSheet, bookSheetHandlers, weeklyBookRows } from './booksheet.js';
 import { bookTable, bookDailyInline, colorOf, strongOf } from './timetable.js';
@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, remapSessions, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -656,7 +656,7 @@ function bookSteps(bf) {
 function bookInit(bf) {
   if (!bf.plan) bf.plan = { on: !bf.id, week: DEFAULT_WEEK(), extras: [], points: 0, camCheck: true, alarm: true, startDate: ymd() };
   if (!bf.plan.week) bf.plan.week = DEFAULT_WEEK();
-  if (!bf.plan.extras) bf.plan.extras = [];
+  bf.plan.extras = uniqExtras(bf.plan.extras); // 띄어쓰기만 다른 같은 활동은 하나로
   if (bf.kind === 'daily') { bf.plan.on = true; if (!bf.daily) bf.daily = { per: 10, unit: '쪽', prefix: '', start: '' }; }
   if (bf._whenMode == null && bf.id) bf._whenMode = isLinked(bf.plan) ? 'sched' : 'new';
   const st = bookSteps(bf);
@@ -867,8 +867,13 @@ function bookHandlers() {
       data.plan = bf.plan;
       const orig = bf.id ? state.books.find((x) => x.id === bf.id) : null;
       if (bf.plan && bf.plan.on && (!orig || !(orig.plan && orig.plan.on) || JSON.stringify(orig.units) !== JSON.stringify(data.units) || JSON.stringify(orig.plan.extras) !== JSON.stringify(bf.plan.extras))) {
-        const ss = sessionsOf({ ...bf, total: Number(data.total), units: data.units, startDone: Number(data.done) });
-        data.sessDone = ss.filter((x) => x.page <= Number(data.done)).length;
+        if (orig && orig.plan && orig.plan.on && (orig.sessDone || 0) > 0) { // 이미 한 회차는 제목으로 찾아 그대로 두어요
+          const rm = remapSessions(orig, { ...orig, total: Number(data.total), units: data.units, plan: { ...orig.plan, ...bf.plan } });
+          data.sessDone = rm.sessDone; data._remap = rm.map;
+        } else {
+          const ss = sessionsOf({ ...bf, total: Number(data.total), units: data.units, startDone: Number(data.done) });
+          data.sessDone = ss.filter((x) => x.page <= Number(data.done)).length;
+        }
       }
       let packed = 0;
       if (bf.plan && bf.plan.on) {
@@ -893,7 +898,7 @@ function bookHandlers() {
         }
         bf._sibAsked = true;
       }
-      try { const bid = await saveBook(data, bf.id);
+      try { const remap = data._remap; delete data._remap; const bid = await saveBook(data, bf.id); if (remap && bid) await remapBookComps(bid, remap);
         if (bid && bf._sib && bf._sibUse) { const { id: _x, ...kd } = bf._sib.key; await setKidDoc(state.kid, 'keys', bid, { ...kd, from: bf._sib.kidName }); toast(`${bf._sib.kidName}의 정답지를 불러왔어요`); } state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast(bf.plan && bf.plan.on ? (!(data.units || []).length ? `저장했어요. ${fmtMD(data.due)}까지 하루 약 ${Math.ceil((Number(data.total) - Number(data.done)) / Math.max(1, fitCheck({ ...bf, id: bf.id || '_new', total: Number(data.total), done: Number(data.done), units: [], due: data.due, plan: bf.plan, sessDone: 0, over: {} }).days))}쪽씩 넣었어요` : packed > 1 ? `저장했어요. ${fmtMD(data.due)}까지 끝내려고 하루 분량을 늘렸어요 (하루 최대 ${packed}회차)` : '저장했어요. 메인 스케줄에 회차를 넣었어요') : '저장했어요'); rerender(); }
       catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
     },

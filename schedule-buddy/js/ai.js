@@ -1,6 +1,7 @@
 // AI(Gemini) 연결: 차례 사진 + 부모님 말 → 교재 단원·회차·기간·요일
 // 키는 앱에 없고, 구글 앱스 스크립트(서버)에만 있어요. 앱은 로그인 표시(idToken)만 보내요.
 import { auth } from './firebase.js';
+import { uniqExtras } from './bookplan.js';
 
 export const AI_URL = 'https://script.google.com/macros/s/AKfycbyookv760IDYhsJHzWPyb1DzSEKiiUpR2gT_YzdLd0I4onmZ3E___vRO3pYurqPEXB6Xw/exec';
 
@@ -152,7 +153,7 @@ export function applyToc(bf, r, unitText, text = '') {
   }
   const p = bf.plan;
   const extras = (r.extras || []).map((x) => String(x).trim()).filter(Boolean);
-  extras.forEach((x) => { if (!p.extras.includes(x)) p.extras.push(x); });
+  p.extras = uniqExtras([...(p.extras || []), ...extras]);
   if (extras.length) notes.push('단원마다: ' + extras.join(', '));
   if (isDate(r.startDate)) { p.startDate = r.startDate; notes.push('시작 ' + r.startDate); }
   const locDue = parseWeekText(text).due;
