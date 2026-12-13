@@ -23,10 +23,12 @@ export function unitsSection(bf) {
   const tp = bf._toc || (bf._toc = { text: '', note: '', err: '' });
   return `
     <div class="ai-box">
-      <p class="ai-title">📷 차례 사진 글자를 붙여 넣으면 자동 정리</p>
-      <p class="lbl"><b>1.</b> 카메라로 차례 쪽을 찍어요 (한 쪽이 화면에 다 들어오게)<br><b>2.</b> 사진 앱에서 그 사진을 열고 오른쪽 아래 <b>글자 인식 버튼</b>(네모 안 줄 모양)을 눌러요<br><b>3.</b> 글자를 길게 눌러 <b>모두 선택 → 복사</b>하고 아래 칸에 붙여 넣어요<br>차례가 두 쪽이면 두 번째 사진도 이어서 붙여 넣으세요.</p>
-      <textarea id="toc-paste" class="inp area" rows="5" placeholder="여기에 붙여 넣기">${esc(tp.text)}</textarea>
-      <button class="btn primary full" data-act="tocParse">목차로 정리하기</button>
+      <p class="ai-title">📷 차례 사진을 고르면 단원·쪽수·회차를 자동으로 채워요</p>
+      <p class="lbl">차례 쪽을 미리 찍어 두고 여기서 골라요 (여러 장 한 번에). 폰 안에서 읽어서 AI를 쓰지 않아요. 처음 한 번은 글자 인식 준비로 조금 걸려요.</p>
+      <label class="btn primary full ai-file ${tp.busy ? 'disabled' : ''}">${tp.busy ? `<span class="spin"></span> ${esc(tp.busy)}` : '📷 차례 사진 고르기'}<input id="toc-photo" type="file" accept="image/*" multiple hidden ${tp.busy ? 'disabled' : ''}></label>
+      <details class="toc-paste-box" ${tp.text ? 'open' : ''}><summary class="lbl">글자를 직접 붙여 넣기</summary>
+      <textarea id="toc-paste" class="inp area" rows="5" placeholder="사진 앱 글자 인식으로 복사한 글을 여기에 붙여 넣기">${esc(tp.text)}</textarea>
+      <button class="btn soft full" data-act="tocParse">목차로 정리하기</button></details>
       ${tp.note ? `<p class="ai-done">✅ ${esc(tp.note)}<br><span class="lbl">아래 목차를 확인하고, 틀린 곳은 고친 다음 넘어가세요.</span></p>` : ''}
       ${tp.err ? `<p class="err">${esc(tp.err)}</p>` : ''}
     </div>
@@ -253,3 +255,24 @@ export function weeklyBookRows(wd) {
 }
 
 
+
+// 차례 사진 고르기 → 폰 안에서 글자 인식 → 목차 칸 채우기
+document.addEventListener('change', async (e) => {
+  if (!e.target || e.target.id !== 'toc-photo') return;
+  const f = state.ui.bookForm; if (!f || !f._toc) return;
+  const files = [...e.target.files].slice(0, 6); if (!files.length) return;
+  readPlanForm(f);
+  const tp = f._toc; tp.err = ''; tp.note = '';
+  const step = (m) => { tp.busy = m; rerender(); };
+  try {
+    const { readTocPhotos } = await import('./ocr.js');
+    const r = await readTocPhotos(files, step);
+    if (!r.units.length) tp.err = '차례를 읽지 못했어요. 차례 쪽이 화면에 크게, 반듯하게 나오게 다시 찍어 주세요.';
+    else {
+      f.units = r.units; f._unitText = unitText(r.units);
+      const noPage = r.units.filter((u) => !u.start).length;
+      tp.note = `단원 ${r.units.length}개 · 회차 ${r.units.reduce((n, u) => n + u.lessons.length, 0)}개를 읽었어요${noPage ? ` · 시작 쪽을 못 읽은 단원 ${noPage}개는 쪽수를 직접 적어 주세요` : ''}. 사진에서 읽은 거라 틀릴 수 있어요`;
+    }
+  } catch (err) { console.error(err); tp.err = err.message || '사진을 읽지 못했어요'; }
+  tp.busy = ''; rerender();
+});
