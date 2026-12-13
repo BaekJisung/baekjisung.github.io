@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, remapSessions, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -856,6 +856,7 @@ function bookHandlers() {
       if (!(Number(data.total) > 0)) return fail('전체 쪽수를 숫자로 넣어주세요.');
       if (Number(data.done) > Number(data.total)) return fail('지금 한 쪽수가 전체 쪽수보다 많아요.');
       if (!data.due) return fail('끝낼 날짜를 정해주세요.');
+      { const miss = missingStart(bf._unitText || ''); if (miss) return fail(`'${miss.replace(' (시작 쪽?)', '')}' 단원의 시작 쪽을 적어 주세요.`); }
       data.units = unitsFromForm(bf, Number(data.total));
       if ((bf._unitText || '').trim() && !data.units.length) return fail('단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어주세요.');
       if (bf.plan && bf.plan.on) {

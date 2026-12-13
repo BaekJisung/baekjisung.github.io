@@ -330,7 +330,59 @@ export function parseUnitText(text, total) {
   });
   return units.sort((a, b) => a.start - b.start);
 }
-export const unitText = (units) => (units || []).map((u) => [`${u.name} ${u.start}`].concat((u.lessons || []).map((l) => `- ${l}`)).join('\n')).join('\n');
+// 아이폰 '텍스트 인식'으로 복사한 차례 글을 단원·시작 쪽·회차로 정리해요 (AI 없이)
+// 줄 모양이 제각각이라: 끝이 '까요/요'이거나 긴 줄은 회차, 짧은 제목 줄은 단원, 숫자만 있는 줄은 단원 번호나 쪽수로 봐요
+export function parseTocPaste(text) {
+  const raw = String(text || '').replace(/\r/g, '').split('\n')
+    .map((l) => l.replace(/[.·…‥_\-─—]{2,}/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const toks = [];
+  raw.forEach((l) => {
+    if (/^이\s*책의\s*차례$|^차례$|^목차$|^contents$/i.test(l)) return;
+    if (/^[-•*]\s*/.test(l)) { toks.push({ t: l.replace(/^[-•*]\s*/, ''), bullet: true }); return; }
+    const m = l.match(/^(\d{1,3})\s*[.)]?\s*(.*?)\s*(?:(\d{1,3})\s*(?:쪽|p)?)?$/i);
+    if (m && !m[2] && !m[3]) { toks.push({ n: Number(m[1]) }); return; }
+    if (m && !m[2] && m[3]) { toks.push({ n: Number(m[1]) }); toks.push({ n: Number(m[3]) }); return; }
+    let lead = null, body = l, trail = null;
+    if (m && m[2]) { lead = Number(m[1]); body = m[2]; trail = m[3] ? Number(m[3]) : null; }
+    else { const t = l.match(/^(.*?\D)\s+(\d{1,3})\s*(?:쪽|p)?$/i); if (t) { body = t[1].trim(); trail = Number(t[2]); } }
+    // "(1)" 같은 끝 표시는 쪽수가 아니에요
+    toks.push({ t: body, lead, trail });
+  });
+  const isLesson = (t) => /(까요|어요|아요|해요|봐요|요)\s*(\(\d+\))?$/.test(t) || t.replace(/\s/g, '').length > 14;
+  const units = []; let pend = []; // 아직 쓰지 않은 숫자들
+  const lastStart = () => (units.length ? units[units.length - 1].start || 0 : 0);
+  const pickPage = (cands) => cands.find((n) => n > lastStart() && n >= 2);
+  toks.forEach((k, i) => {
+    if (k.n != null) {
+      const u = units[units.length - 1];
+      if (u && !u.start && !u.lessons.length && k.n > lastStartBefore(units) && k.n >= 2) { u.start = k.n; return; }
+      pend.push(k.n); return;
+    }
+    const lesson = (k.bullet || isLesson(k.t)) && units.length;
+    if (lesson) {
+      const u = units[units.length - 1];
+      if (!u.start) { const p = pickPage(pend); if (p) u.start = p; }
+      u.lessons.push(k.t);
+      pend = []; return;
+    }
+    // 단원 제목
+    const lastNo = units.length ? Number(units[units.length - 1].name.match(/^\d+/)) || units.length : 0;
+    const pl = pend[pend.length - 1]; const nextIsNum = toks[i + 1] && toks[i + 1].n != null;
+    const numLike = pl != null && pl <= 20 && (pl === lastNo + 1 || pend.length > 1 || nextIsNum);
+    const no = k.lead != null ? k.lead : numLike ? pend.pop() : lastNo + 1;
+    let start = k.trail && k.trail > lastStart() ? k.trail : 0;
+    if (!start) { const p = pickPage(pend.filter((n) => n !== no)); if (p) start = p; }
+    units.push({ name: `${no} ${k.t}`, start, lessons: [] });
+    pend = [];
+  });
+  function lastStartBefore(us) { return us.length > 1 ? us[us.length - 2].start || 0 : 0; }
+  return units.filter((u) => u.name);
+}
+// 단원 줄인데 시작 쪽이 없는 줄 (저장 전에 알려줘요)
+export function missingStart(text) {
+  return (text || '').split(/\n+/).map((l) => l.trim()).find((t) => t && !/^[-·•*]/.test(t) && !/(\d{1,4})\s*(쪽|p|페이지)?\s*$/i.test(t)) || '';
+}
+export const unitText = (units) => (units || []).map((u) => [u.start ? `${u.name} ${u.start}` : `${u.name} (시작 쪽?)`].concat((u.lessons || []).map((l) => `- ${l}`)).join('\n')).join('\n');
 
 // 하루 몇 쪽(회차 없는 단원용)을 끝날 날짜에 맞춰 계산
 export function autoPps(b) {

@@ -1,10 +1,9 @@
 // 부모 화면: 교재 계획 설정(교재 등록 화면 안)과, 메인 스케줄에서 교재 일정 바꾸기
 import { state, rerender, setOverride, moveSession, setWeekRule, syncBookAlarms, setBookFields } from './store.js';
-import { linkIds, DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt, uniqExtras, hasExtra, exKey } from './bookplan.js';
+import { linkIds, DEFAULT_WEEK, hasPlan, planSummary, unitText, parseUnitText, assignments, timeFor, PACES, targetCheck, amt, uniqExtras, hasExtra, exKey, parseTocPaste } from './bookplan.js';
 import { warnOverlap } from './overlap.js';
 import { catchupNote } from './catchup.js';
 import { isPremium, premiumBadge } from './member.js';
-import { fileToB64, aiToc, applyToc } from './ai.js';
 import { listen, voiceSupported } from './voice.js';
 import { icon, esc, toast, DAYS, ymd, addDays, parseYmd, fmtMD } from './util.js';
 
@@ -14,27 +13,15 @@ const MODES = [['off', '안 함'], ['any', '아무 때나'], ['time', '시간']]
 export function planFormSection(bf) {
   const plan = bf.plan || (bf.plan = { on: false, week: DEFAULT_WEEK(), extras: [], points: 0, camCheck: true, alarm: true, startDate: ymd() });
   const ex = plan.extras || [];
-  const ai = bf._ai || (bf._ai = { imgs: [], text: '', busy: false, notes: null });
-  return `${unitsSection(bf)}
-    <div class="row between"><span><b>메인 스케줄에 넣기</b><br><span class="lbl">공부하는 날마다 그날 할 분량(회차나 쪽수)이 오늘 할 일로 떠요</span></span>
-      <button class="toggle ${plan.on ? 'on' : ''}" data-act="bfPlanOn" aria-pressed="${!!plan.on}">${plan.on ? '켜짐' : '꺼짐'}</button></div>
-    ${plan.on ? whenSection(plan) : ''}`;
-}
-// 차례 사진 AI + 단원·회차 + 단원마다 추가로 하는 것
-export function unitsSection(bf) {
-  const plan = bf.plan; const ex = plan.extras || (plan.extras = []);
-  const ai = bf._ai || (bf._ai = { imgs: [], text: '', busy: false, notes: null });
+  const tp = bf._toc || (bf._toc = { text: '', note: '', err: '' });
   return `
     <div class="ai-box">
-      <p class="ai-title">✨ 차례 사진 + 말 한마디로 자동 입력</p>
-      <p class="lbl">차례 사진을 찍고 이렇게 말해 보세요: "다음 주 월요일부터 2월 말까지, 평일 저녁 7시 반에 하고, 단원마다 응용력 기르기랑 단원평가가 있어"</p>
-      ${ai.imgs.length ? `<div class="ai-thumbs">${ai.imgs.map((b, i) => `<div class="ai-th"><img src="data:image/jpeg;base64,${b}" alt="차례 사진 ${i + 1}"><button data-act="aiDel" data-arg="${i}" aria-label="사진 지우기">✕</button></div>`).join('')}</div>` : ''}
-      <label class="btn soft full ai-file">📷 차례 사진 ${ai.imgs.length ? '더 넣기' : '찍기 / 고르기'} (최대 4장)<input id="ai-file" type="file" accept="image/*" multiple hidden></label>
-      <div class="row"><textarea id="ai-text" class="inp area grow" rows="3" placeholder="언제부터 언제까지, 무슨 요일 몇 시에, 단원마다 추가로 하는 것">${esc(ai.text)}</textarea>
-        ${voiceSupported() ? `<button class="mic-btn" data-act="aiMic" aria-label="말로 입력">${icon.mic()}</button>` : ''}</div>
-      <button class="btn primary full" data-act="aiRun" ${ai.busy ? 'disabled' : ''}>${ai.busy ? '<span class="spin"></span> AI가 읽는 중… (10~30초)' : 'AI로 채우기'}</button>
-      ${ai.notes ? `<p class="ai-done">✅ AI가 채웠어요: ${esc(ai.notes.join(' · '))}<br><span class="lbl">아래 내용을 확인하고 고친 다음 저장하세요.</span></p>` : ''}
-      ${ai.err ? `<p class="err">${esc(ai.err)}</p>` : ''}
+      <p class="ai-title">📋 차례 사진 글자를 붙여 넣으면 자동 정리</p>
+      <p class="lbl">아이폰 <b>사진 앱</b>에서 차례 사진을 열고, 오른쪽 아래 <b>글자 인식 버튼</b>(네모 안 줄 모양)을 누른 다음 <b>모두 선택 → 복사</b>하세요. 차례가 여러 장이면 이어서 붙여 넣으면 돼요.</p>
+      <textarea id="toc-paste" class="inp area" rows="5" placeholder="여기에 붙여 넣기">${esc(tp.text)}</textarea>
+      <button class="btn primary full" data-act="tocParse">목차로 정리하기</button>
+      ${tp.note ? `<p class="ai-done">✅ ${esc(tp.note)}<br><span class="lbl">아래 목차를 확인하고, 틀린 곳은 고친 다음 넘어가세요.</span></p>` : ''}
+      ${tp.err ? `<p class="err">${esc(tp.err)}</p>` : ''}
     </div>
     <div class="field"><label for="b-units">단원과 회차 (목차)</label>
       <textarea id="b-units" class="inp area" rows="8" placeholder="단원 이름과 시작 쪽, 회차는 '-'로 시작\n예)\n1. 곱셈 6\n- (세 자리 수)×(한 자리 수) (1)\n- (세 자리 수)×(한 자리 수) (2)\n2. 나눗셈 40\n- (몇십)÷(몇)">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
@@ -99,7 +86,7 @@ export function readPlanForm(bf) {
     if (r && r.mode === 'time' && g('bw-s-' + wd)) { r.start = g('bw-s-' + wd).value; r.end = g('bw-e-' + wd).value; }
   }
   if (g('b-units')) bf._unitText = g('b-units').value;
-  if (g('ai-text') && bf._ai) bf._ai.text = g('ai-text').value;
+  if (g('toc-paste') && bf._toc) bf._toc.text = g('toc-paste').value;
 }
 
 export function planFormHandlers(readAll) {
@@ -125,28 +112,16 @@ export function planFormHandlers(readAll) {
       rerender();
     },
     bfCopyMon: () => { readAll(); const m = bf().plan.week[1]; [2, 3, 4, 5].forEach((d) => { bf().plan.week[d] = { ...m }; }); rerender(); },
-    aiDel: (el) => { readAll(); bf()._ai.imgs.splice(Number(el.dataset.arg), 1); rerender(); },
-    aiMic: (el) => {
-      if (aiRec) { aiRec.stop(); return; }
-      const inp = document.getElementById('ai-text'); const base = inp.value ? inp.value + ' ' : '';
-      el.classList.add('listening');
-      aiRec = listen({
-        onText: (t) => { inp.value = base + t; },
-        onEnd: () => { aiRec = null; el.classList.remove('listening'); readAll(); },
-        onError: (e) => { aiRec = null; el.classList.remove('listening'); if (e === 'not-allowed') toast('마이크 사용을 허용해 주세요'); }
-      });
-    },
-    aiRun: async () => {
+    tocParse: () => {
       readAll();
-      const f = bf(); const ai = f._ai;
-      if (!ai.imgs.length && !ai.text.trim()) { toast('차례 사진이나 말을 넣어 주세요'); return; }
-      ai.busy = true; ai.err = ''; ai.notes = null; rerender();
-      try {
-        const r = await aiToc({ images: ai.imgs, text: ai.text });
-        ai.notes = applyToc(f, r, unitText, ai.text); ai.raw = r;
-        if (!ai.notes.length) ai.err = 'AI가 읽은 내용이 없어요. 사진이 잘 보이게 다시 찍어 주세요.';
-      } catch (e) { console.error(e); ai.err = 'AI가 답하지 못했어요: ' + (e.message || e); }
-      ai.busy = false; rerender();
+      const f = bf(); const tp = f._toc;
+      if (!tp.text.trim()) { toast('차례 글자를 먼저 붙여 넣어 주세요'); return; }
+      const units = parseTocPaste(tp.text);
+      if (!units.length) { tp.note = ''; tp.err = '단원을 찾지 못했어요. 아래 목차 칸에 직접 적어 주세요.'; rerender(); return; }
+      f.units = units; f._unitText = unitText(units); tp.err = '';
+      const noPage = units.filter((u) => !u.start).length;
+      tp.note = `단원 ${units.length}개 · 회차 ${units.reduce((n, u) => n + u.lessons.length, 0)}개를 찾았어요${noPage ? ` · 시작 쪽을 못 찾은 단원 ${noPage}개는 쪽수를 직접 적어 주세요` : ''}`;
+      rerender();
     },
     bfPace: (el) => { readAll(); bf().plan.pace = el.dataset.arg; bf()._tightOk = false; rerender(); },
     bfCam: () => { readAll(); bf().plan.camCheck = !bf().plan.camCheck; rerender(); }
@@ -270,13 +245,4 @@ export function weeklyBookRows(wd) {
   }).join('');
 }
 
-let aiRec = null;
-// 사진 고르기 (클릭이 아니라 change라서 따로 들어요)
-document.addEventListener('change', async (e) => {
-  if (!e.target || e.target.id !== 'ai-file') return;
-  const f = state.ui.bookForm; if (!f || !f._ai) return;
-  readPlanForm(f);
-  const files = [...e.target.files].slice(0, 4 - f._ai.imgs.length);
-  for (const file of files) { try { f._ai.imgs.push(await fileToB64(file)); } catch (err) { toast(err.message); } }
-  rerender();
-});
+
