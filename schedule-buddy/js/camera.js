@@ -48,11 +48,11 @@ export function openCamera({ title, onSend, onSkip }) {
       ${onSkip ? '<button class="link-btn cam-skip" data-c="skip">사진 없이 완료하기</button>' : ''}`;
     const video = wrap.querySelector('video');
     const guide = wrap.querySelector('#cam-guide');
-    if (stream) { video.srcObject = stream; guide.textContent = '책을 네모 안에 맞추고 시작을 누르세요'; }
+    if (stream) { video.srcObject = stream; video.play().catch(() => {}); guide.textContent = '책을 네모 안에 맞추고 시작을 누르세요'; }
     else {
       navigator.mediaDevices && navigator.mediaDevices.getUserMedia
         ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false })
-          .then((s) => { stream = s; video.srcObject = s; guide.textContent = '책을 네모 안에 맞추고 시작을 누르세요'; })
+          .then((s) => { stream = s; video.srcObject = s; video.play().catch(() => {}); guide.textContent = '책을 네모 안에 맞추고 시작을 누르세요'; }) // 아이폰은 play()를 불러야 화면이 나올 때가 있어요
           .catch(() => { guide.textContent = '카메라를 쓸 수 없어요. 설정에서 카메라를 허용하거나, 아래 “사진 없이 완료하기”를 눌러주세요.'; })
         : (guide.textContent = '이 기기에서는 카메라를 쓸 수 없어요.');
     }
