@@ -210,6 +210,12 @@ export function childView() {
         await markDone(it, d);
         toast(d > ymd() ? `미리 했구나, 대단해! ${it.points ? `+${it.points}점 ` : ''}(부모님 확인 대기)` : it.points ? `잘했어! +${it.points}점 (부모님 확인 대기)` : '잘했어! 부모님께 알렸어요');
       };
+      if (it.cam && !el.dataset.how) { state.ui.camAsk = it.key; rerender(); return; } // 사진 보내기 / 엄마 확인 요청 중에서 골라요
+      state.ui.camAsk = null;
+      if (it.cam && el.dataset.how === 'mom') { // 사진 대신 엄마가 직접 보고 확인
+        try { await markDone({ ...it, askCheck: true }, dateOf(it.key) > ymd() ? dateOf(it.key) : ymd()); toast('엄마께 확인해 달라고 알렸어요'); rerender(); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
+        return;
+      }
       if (it.cam) {
         openCamera({
           title: it.title,
@@ -275,9 +281,18 @@ export function childView() {
         toast(e.message === 'denied' ? '알림이 꺼져 있어요. 설정 → 스케줄버디 → 알림을 켜주세요' : '알림을 켜지 못했어요');
       }
     },
+    camAskClose: () => { state.ui.camAsk = null; rerender(); },
     celebrateOk: () => { state.celebrate = null; rerender(); }
   };
-  return { html, handlers, after };
+  const askIt = state.ui.camAsk && find(state.ui.camAsk);
+  const camAskSheet = askIt ? `<div class="sheet-back" data-act="camAskClose"></div>
+    <div class="sheet" role="dialog" aria-label="확인 방법 고르기">
+      <div class="row between"><h2 style="font-size:18px">${esc(askIt.title)}</h2><button class="icon-btn" data-act="camAskClose" aria-label="닫기">✕</button></div>
+      <p class="lbl">부모님이 확인하는 숙제예요. 어떻게 알릴까요?</p>
+      <button class="btn primary full big-btn" data-act="done" data-arg="${esc(askIt.key)}" data-how="photo">📷 사진 찍어 보내기</button>
+      <button class="btn soft full big-btn" data-act="done" data-arg="${esc(askIt.key)}" data-how="mom">🙋 엄마 확인 요청</button>
+    </div>` : '';
+  return { html: html + camAskSheet, handlers, after };
 }
 
 // 학원 시작 무렵 "도착했어?", 끝날 무렵 "집에 가요?" 묻기

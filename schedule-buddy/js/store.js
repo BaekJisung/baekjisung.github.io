@@ -248,8 +248,9 @@ export const deleteTask = (id) => deleteDoc(ref('tasks', id));
 export async function markDone(item, date) {
   if (item.books && item.books.length) {
     // 교재가 붙은 스케줄: 교재마다 완료(포인트도 교재 것), 스케줄은 표시만
-    for (const bi of item.books) if (bi.status === 'todo') await markDone({ ...bi, quiet: true }, date);
-    await setDoc(ref('completions', item.key), { date, scheduleId: item.id, title: item.title, status: 'done', by: state.user.uid, doneAt: serverTimestamp() });
+    for (const bi of item.books) if (bi.status === 'todo') await markDone({ ...bi, quiet: true, askCheck: item.askCheck }, date);
+    await setDoc(ref('completions', item.key), { date, scheduleId: item.id, title: item.title, status: 'done', by: state.user.uid, doneAt: serverTimestamp(), ...(item.askCheck ? { askCheck: true } : {}) });
+    if (item.askCheck) { notifyParent(`🙋 ${childName()}이(가) 확인해 달래요`, `${item.title} · ${item.books.map((bi) => bi.title).join(', ')} · 직접 봐 주세요`, 'done_book'); return; }
     notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title} · ${item.books.map((bi) => bi.title).join(', ')}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, 'done_book');
     return;
   }
@@ -261,7 +262,7 @@ export async function markDone(item, date) {
   if (item.kind === 'book') {
     await setDoc(ref('completions', item.key), {
       date, bookId: item.id, title: item.title, sessionIdx: item.sessionIdx, sessionTitle: item.sessionTitle || item.title.split(' · ').slice(1).join(' · '), sessionFull: item.full || '',
-      start: item.start || '', end: item.end || '', page: item.page || 0, n: item.n ?? 1, ...(item.parts > 1 ? { part: item.part, parts: item.parts } : {}), status: 'done', by: state.user.uid, doneAt: serverTimestamp(), ...(date > ymd() ? { early: ymd() } : {})
+      start: item.start || '', end: item.end || '', page: item.page || 0, n: item.n ?? 1, ...(item.parts > 1 ? { part: item.part, parts: item.parts } : {}), status: 'done', by: state.user.uid, doneAt: serverTimestamp(), ...(date > ymd() ? { early: ymd() } : {}), ...(item.askCheck ? { askCheck: true } : {})
     });
     const b = state.books.find((x) => x.id === item.id);
     const upd = { sessDone: increment(item.n ?? 1) };
@@ -269,12 +270,13 @@ export async function markDone(item, date) {
     await updateDoc(ref('books', item.id), upd);
   } else if (item.kind === 'schedule') {
     await setDoc(ref('completions', item.key), {
-      date, scheduleId: item.id, title: item.title, status: 'done', by: state.user.uid, doneAt: serverTimestamp()
+      date, scheduleId: item.id, title: item.title, status: 'done', by: state.user.uid, doneAt: serverTimestamp(), ...(item.askCheck ? { askCheck: true } : {})
     });
   } else {
     await updateDoc(ref('tasks', item.id), { status: 'done', doneAt: serverTimestamp(), doneBy: state.user.uid });
   }
-  if (!item.quiet) notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, item.kind === 'book' ? 'done_book' : 'done');
+  if (!item.quiet && item.askCheck) notifyParent(`🙋 ${childName()}이(가) 확인해 달래요`, `${item.title} · 직접 봐 주세요`, item.kind === 'book' ? 'done_book' : 'done');
+  else if (!item.quiet) notifyParent(`✅ ${childName()} 할 일 완료`, `${item.title}${item.points ? ` (+${item.points}점)` : ''} · 확인해 주세요`, item.kind === 'book' ? 'done_book' : 'done');
 }
 export async function undoDone(item) {
   if (item.books && item.books.length) {

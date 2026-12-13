@@ -245,6 +245,7 @@ function todayTab() {
 function photoRow(i) {
   if (i.status === 'todo' || !i.cam) return '';
   const c = state.checks[i.key];
+  if ((state.comps[i.key] || {}).askCheck && i.status === 'done') return '<p class="warn-text">🙋 직접 확인해 달라고 했어요 · 보고 확인을 눌러 주세요</p>';
   if (!c || !c.frames || !c.frames.length) return i.status === 'done' ? '<p class="lbl">사진 없이 완료했어요</p>' : '';
   return `<div class="thumbs">${c.frames.slice(0, 4).map((f, n) => `<button class="thumb" data-act="photo" data-arg="${esc(i.key)}" data-n="${n}" aria-label="숙제 사진 ${n + 1} 크게 보기"><img src="${f}" alt=""></button>`).join('')}${c.frames.length > 4 ? `<button class="thumb more" data-act="photo" data-arg="${esc(i.key)}" data-n="4">+${c.frames.length - 4}</button>` : ''}</div>
     ${c.range ? `<p class="lbl">“${esc(c.range)}”</p>` : ''}
