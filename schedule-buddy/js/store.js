@@ -170,7 +170,7 @@ export function itemsFor(date) {
   state.tasks.forEach((t) => {
     if (t.date !== date) return;
     items.push({ kind: 'task', id: t.id, key: t.id, title: t.title, start: t.time || '', end: '', note: t.note || '',
-      leisure: false, points: t.points ?? 0, cam: t.camCheck !== false && isPremium(), status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt });
+      leisure: false, points: t.points ?? 0, cam: t.camCheck !== false && isPremium(), status: t.status || 'todo', bookId: t.bookId, doneAt: t.doneAt, by: t.createdBy || '' });
   });
   bks.forEach((x) => { if (!used.has(x.key)) items.push(x); });
   if (date === ymd()) carriedItems(date).forEach((x) => items.push(x));
@@ -246,6 +246,7 @@ export async function addTask({ title, date, time, note, bookId, wrongIds, camCh
   });
 }
 export const deleteTask = (id) => deleteDoc(ref('tasks', id));
+export const updateTask = (id, data) => updateDoc(ref('tasks', id), data);
 
 // ---- 완료 / 승인 ----
 export async function markDone(item, date) {

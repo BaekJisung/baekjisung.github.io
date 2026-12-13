@@ -4,7 +4,7 @@ import { childGradeCards, childGradeDot, gradeHandlers } from './grade.js';
 import {
   state, rerender, childName, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck,
   arrive, arrivalKey
-  , lvBadge } from './store.js';
+  , lvBadge, updateTask, deleteTask } from './store.js';
 import { openCamera } from './camera.js';
 import { aiCheckMissing } from './ai.js';
 import { pushStatus, enablePush } from './push.js';
@@ -91,6 +91,8 @@ export function childView() {
                 // 첫 줄: 해야 할 진도 / 둘째 줄: 사진 확인 · 포인트
                 const prog = (i.books || []).map((b) => esc(b.title)).join(' · ');
                 const tags = [i.cam && i.status === 'todo' ? '📷 사진 확인' : '', i.points ? `⭐ ${i.points}점` : '', studyMins(i.key) ? `⏱ ${studyMins(i.key)}분` : ''].filter(Boolean);
+                const mine = i.kind === 'task' && i.status === 'todo' && i.by && state.user && i.by === state.user.uid; // 내가 넣은 할 일은 고치고 지울 수 있어요
+                if (mine) tags.push(`<button class="link-btn" data-act="hwEdit" data-arg="${esc(i.id)}">✏️ 수정·삭제</button>`);
                 return `${prog ? `<p class="lbl">${prog}</p>` : ''}${note ? `<p class="lbl">${esc(note)}</p>` : ''}${tags.length ? `<div class="s-tags">${tags.map((t) => `<span>${t}</span>`).join('')}</div>` : ''}`; })()}</div>
             ${i.leisure ? '<span class="chip purple">놀이</span>'
               : i.status === 'todo' ? `<button class="btn primary small ${(state.highlight === i.id || state.highlight === 'bk_' + i.id) ? 'glow' : ''}" data-act="done" data-arg="${esc(i.key)}">완료</button>`
@@ -242,7 +244,23 @@ export function childView() {
       const inp = document.getElementById('hw');
       const title = inp.value.trim();
       if (!title) { inp.focus(); return; }
-      try { await addTask({ title, date: ymd() }); inp.value = ''; toast('오늘 할 일에 넣었어요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
+      ui.hwSheet = { title, time: '', id: null }; inp.value = ''; rerender(); // 몇 시에 할지 고르고 넣어요
+    },
+    hwEdit: (el) => { const t = state.tasks.find((x) => x.id === el.dataset.arg); if (t) { ui.hwSheet = { title: t.title, time: t.time || '', id: t.id }; rerender(); } },
+    hwClose: () => { ui.hwSheet = null; rerender(); },
+    hwAny: () => { const f = ui.hwSheet; f.title = document.getElementById('hw-t').value; f.any = !f.any; if (f.any) f.time = ''; rerender(); },
+    hwSave: async () => {
+      const f = ui.hwSheet; const title = document.getElementById('hw-t').value.trim(); const time = f.any ? '' : document.getElementById('hw-time').value;
+      if (!title) { toast('할 일을 적어 주세요'); return; }
+      try {
+        if (f.id) { await updateTask(f.id, { title, time }); toast('고쳤어요'); }
+        else { await addTask({ title, date: ymd(), time }); toast('오늘 할 일에 넣었어요'); }
+        ui.hwSheet = null; rerender();
+      } catch (e) { console.error(e); toast('저장하지 못했어요'); }
+    },
+    hwDel: async () => {
+      const f = ui.hwSheet; if (!f.id || !confirm(`'${f.title}'을(를) 지울까요?`)) return;
+      try { await deleteTask(f.id); ui.hwSheet = null; toast('지웠어요'); rerender(); } catch (e) { console.error(e); toast('지우지 못했어요'); }
     },
     hwMic: (el) => micTo('hw', el),
     logOpen: (el) => { ui.logBook = ui.logBook === el.dataset.arg ? null : el.dataset.arg; rerender(); },
@@ -287,7 +305,17 @@ export function childView() {
       <button class="btn primary full big-btn" data-act="done" data-arg="${esc(askIt.key)}" data-how="photo">📷 사진 찍어 보내기</button>
       <button class="btn soft full big-btn" data-act="done" data-arg="${esc(askIt.key)}" data-how="mom">🙋 엄마 확인 요청</button>
     </div>` : '';
-  return { html: html + camAskSheet, handlers, after };
+  const hf = ui.hwSheet;
+  const hwSheet = hf ? `<div class="sheet-back" data-act="hwClose"></div>
+    <div class="sheet" role="dialog" aria-label="할 일 ${hf.id ? '고치기' : '넣기'}">
+      <div class="row between"><h2 style="font-size:18px">${hf.id ? '할 일 고치기' : '몇 시에 할까요?'}</h2><button class="icon-btn" data-act="hwClose" aria-label="닫기">✕</button></div>
+      <div class="field"><label for="hw-t">할 일</label><input id="hw-t" class="inp" value="${esc(hf.title)}" maxlength="60"></div>
+      <div class="field"><label for="hw-time">시간</label><input id="hw-time" class="inp big-inp" type="time" value="${esc(hf.time || '')}" ${hf.any ? 'disabled' : ''}></div>
+      <button class="link-btn" data-act="hwAny" style="align-self:flex-start">${hf.any ? '✓ ' : ''}시간 없이 아무 때나 할래요</button>
+      <button class="btn primary full big-btn" data-act="hwSave">${hf.id ? '고치기' : '오늘 할 일에 넣기'}</button>
+      ${hf.id ? '<button class="btn ghost full" data-act="hwDel" style="color:#DC2626">지우기</button>' : ''}
+    </div>` : '';
+  return { html: html + camAskSheet + hwSheet, handlers, after };
 }
 
 // 학원 시작 무렵 "도착했어?", 끝날 무렵 "집에 가요?" 묻기
