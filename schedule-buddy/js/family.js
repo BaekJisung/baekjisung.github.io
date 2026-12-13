@@ -88,7 +88,7 @@ export function ridesOn(d) {
         const key = rideKey(d, k.id, s.id, type);
         const doc0 = state.rides[key] || {};
         const who = doc0.status === 'me' ? doc0.by : doc0.status === 'asked' ? doc0.askedTo : (r.who || state.family.driver || '');
-        out.push({ key, date: d, kid: k, s, type, at, lead: r.lead ?? 10, who, status: doc0.status || '', doc: doc0 });
+        out.push({ key, date: d, kid: k, s, type, at, lead: r.lead ?? 10, leads: Array.isArray(r.leads) && r.leads.length ? r.leads : [r.lead ?? 10], who, status: doc0.status || '', doc: doc0 });
       };
       if (r.drop) add('drop', s.start);
       if (r.pick && s.end) add('pick', s.end);
@@ -134,7 +134,7 @@ function myRow(it) {
     : `<span class="chip ${it.mine ? 'blue' : 'gray'}">${x.who ? esc(shortWho(x.who)) : '부모님<br>모두'}</span>`;
   // 왼쪽: 시간과 알림 / 가운데 2줄: 무엇·누구, 어디 / 오른쪽: 담당
   return `<button class="my-row ride ${it.mine ? 'mine' : ''} ${x.clash ? 'clash' : ''}" data-act="rideOpen" data-arg="${esc(x.key)}">
-    <span class="my-left"><b class="my-time">${esc(x.at)}</b><span class="my-alarm">🔔 ${x.lead}분 전</span></span>
+    <span class="my-left"><b class="my-time">${esc(x.at)}</b><span class="my-alarm">🔔 ${x.leads.map((m) => (m >= 60 ? m / 60 + '시간' : m + '분')).join('·')} 전</span></span>
     <span class="grow"><b class="ell">${rideIcon(x)} 픽드랍 · ${esc(x.kid.emoji || '')}${esc(x.kid.name)}</b>
       <span class="ell">${x.type === 'drop' ? '→' : '←'} ${esc(x.s.title)}${x.clash ? ' ⚠️' : ''}</span></span>
     <span class="my-who">${st}</span></button>`;
@@ -186,7 +186,7 @@ export function familyHome() {
           ${s.waiting ? `<span class="kid-alert">확인 ${s.waiting}개</span>` : ''}
         </button>`; }).join('')}</div>` : '<div class="card"><h2>아이를 추가해 주세요</h2><p class="lbl">아이마다 일정·교재·보상을 따로 관리해요.</p></div>'}
       <button class="btn soft full" data-act="kidAddOpen">+ 아이 추가</button>
-      ${state.kids.length ? '<button class="btn ghost full ring-btn" data-act="ringKid">🔔 아이 폰 소리 울리기 <span class="lbl">(무음이어도 울려요 · 나의 찾기)</span></button>' : ''}
+      ${state.kids.length ? '<button class="btn ghost full ring-btn" data-act="ringKid">🔔 아이의 폰 소리 울리기 <span class="lbl">(무음이어도 울려요 · 나의 찾기)</span></button>' : ''}
       ${roleAskCard()}
       ${myScheduleCard()}
     </div>
@@ -280,7 +280,7 @@ function famSettingsSheet() {
           : '<button class="btn soft full" data-act="newCode" data-arg="parent">다른 보호자 초대 코드 만들기</button>'}</div>
       <hr>
       <button class="btn ghost full danger" data-act="resetOpen">처음부터 다시 시작하기</button>
-      ${state.ui.resetAsk ? `<div class="warn-box">⚠️ 모든 아이, 일정, 교재, 포인트, 보상, 숙제·채점, 정답지, 가족 일정, <b>아이 폰 연결과 알림 기기</b>까지 모두 지워요. <b>되돌릴 수 없어요.</b> 다른 보호자 계정 연결은 남아요.
+      ${state.ui.resetAsk ? `<div class="warn-box">⚠️ 모든 아이, 일정, 교재, 포인트, 보상, 숙제·채점, 정답지, 가족 일정, <b>아이의 폰 연결과 알림 기기</b>까지 모두 지워요. <b>되돌릴 수 없어요.</b> 다른 보호자 계정 연결은 남아요.
         <button class="btn primary full" style="background:#DC2626;margin-top:8px" data-act="resetGo">네, 모두 지울게요</button>
         <button class="btn ghost full" data-act="resetCancel">취소</button></div>` : ''}
       ${state.ui.resetBusy ? `<p class="grade-row"><span class="spin dark"></span> 지우는 중… ${esc(state.ui.resetBusy)}</p>` : ''}
@@ -311,7 +311,7 @@ async function resetAll() {
   }
   step('예전 기록');
   for (const c of OLD_COLS) await wipeCol(['families', f, c]);
-  step('아이 폰 연결');
+  step('아이의 폰 연결');
   const mem = await docsOf(['families', f, 'members']);
   for (const m of mem) if (m.data().role === 'child') await deleteDoc(m.ref).catch(() => {});
   await saveFamilyFields({ childName: null, grade: null, capOk: null }).catch(() => {});

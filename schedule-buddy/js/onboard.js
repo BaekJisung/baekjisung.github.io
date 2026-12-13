@@ -10,7 +10,7 @@ export function onboardCard() {
     { done: !!k.grade, t: `${esc(childName())} 학년 고르기`, d: '목표가 빠듯한지, 하루 공부량이 많은지 알려줄 때 써요', act: 'obGrade', btn: '학년 고르기' },
     { done: state.schedules.length > 0, t: '시간표 넣기', d: '학교·학원 시간표 사진을 찍으면 한 번에 들어가요', act: 'tiOpen', btn: '📷 시간표 사진' },
     { done: state.books.length > 0, t: '첫 교재 등록', d: '차례 사진 + 말 한마디로 하루 분량이 짜여요', act: 'obBook', btn: '교재 등록' },
-    { done: state.members.some((m) => m.role === 'child' && m.kidId === state.kid), t: `${esc(childName())} 폰 연결`, d: '아이 폰에서 알림을 받고 완료를 눌러요', act: 'obPhone', btn: '연결 코드' },
+    { done: state.members.some((m) => m.role === 'child' && m.kidId === state.kid), t: `${esc(childName())} 폰 연결`, d: '아이의 폰에서 알림을 받고 완료를 눌러요', act: 'obPhone', btn: '연결 코드' },
     { done: pushStatus() === 'on', t: '내 폰 알림 켜기', d: '완료·도착·픽업 알림을 받아요', act: 'obPush', btn: '알림 켜기' }
   ];
   const left = steps.filter((s) => !s.done).length;

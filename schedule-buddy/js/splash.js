@@ -1,4 +1,4 @@
-// 아이 폰 첫 화면: 귀여운 스케줄러 인사 화면 → 눌러서(또는 잠깐 뒤) 오늘 일정으로
+// 아이의 폰 첫 화면: 귀여운 스케줄러 인사 화면 → 눌러서(또는 잠깐 뒤) 오늘 일정으로
 import { state, kidDoc } from './store.js';
 import { esc } from './util.js';
 

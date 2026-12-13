@@ -199,7 +199,7 @@ function carriedItems(today) {
 }
 
 // ---- 일정 ----
-// 아이 폰 알림: 몇 분 전에 울릴지(0 = 정각). 공부는 시작 기준, 놀이는 끝 기준
+// 아이의 폰 알림: 몇 분 전에 울릴지(0 = 정각). 공부는 시작 기준, 놀이는 끝 기준
 export const ALARM_OPTS = [0, 10, 20, 30];
 export function alarmList(s) {
   if (Array.isArray(s.alarmAt)) return s.alarmAt.filter((m) => ALARM_OPTS.includes(Number(m))).map(Number).sort((a, b) => b - a);
@@ -213,7 +213,7 @@ export async function saveSchedule(data, id) {
     until: data.once || (data.range ? data.rangeTo : '') || '', range: !data.once && !!data.range,
     ...(data.once ? { startDate: data.once } : data.range ? { startDate: data.rangeFrom } : {}),
     kind: data.kind || (data.type === 'leisure' ? 'leisure' : (data.kind === undefined && /학교/.test(data.title || '') ? 'school' : 'study')),
-    ride: data.ride && (data.ride.drop || data.ride.pick) ? { drop: !!data.ride.drop, pick: !!data.ride.pick, who: data.ride.who || '', lead: Number(data.ride.lead) || 10 } : null,
+    ride: data.ride && (data.ride.drop || data.ride.pick) ? { drop: !!data.ride.drop, pick: !!data.ride.pick, who: data.ride.who || '', ...(() => { const ls = (Array.isArray(data.ride.leads) && data.ride.leads.length ? data.ride.leads : [Number(data.ride.lead) || 10]).map(Number).sort((a, b) => b - a); return { leads: ls, lead: ls[ls.length - 1] }; })() } : null,
     cat: data.cat || '', type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
     updatedAt: serverTimestamp()
   };

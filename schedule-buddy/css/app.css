@@ -738,3 +738,22 @@ button.bd-row.today { background: var(--blue-soft); }
 .tg-col.off { background-color: #F6F7F9; }
 .tg-sel { position: absolute; left: 2px; right: 2px; background: var(--blue); border-radius: 6px; color: #fff; font-size: 9px; line-height: 1.1; text-align: center; overflow: hidden; padding-top: 2px; }
 .tg-col.on { touch-action: none; }
+/* 일정 추가: 종류 칸을 작게 (한 화면에 16개 정도) */
+.wz-cats { grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.wz-cat-w { position: relative; }
+.wz-cat { width: 100%; flex-direction: column; justify-content: center; gap: 4px; padding: 10px 4px; min-height: 76px; font-size: 14px; border-radius: 14px; text-align: center; word-break: keep-all; line-height: 1.2; }
+.wz-cat span { font-size: 24px; }
+.wz-cat.add { border-style: dashed; color: var(--blue-dark); }
+.wz-x { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #9CA3AF; color: #fff; font-size: 11px; line-height: 22px; padding: 0; cursor: pointer; }
+.wz-x.sm { top: -4px; right: -4px; width: 18px; height: 18px; line-height: 18px; font-size: 10px; }
+.hint-w { position: relative; display: inline-block; }
+.wz-add { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.wz-when .wz-opt { display: flex; flex-direction: column; gap: 4px; padding: 18px 16px; font-size: 19px; }
+.wz-when .wz-opt .lbl { font-size: 14px; font-weight: 500; }
+.wz-days .day { min-height: 54px; font-size: 18px; }
+.sq-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.wz-sq { aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 2px solid #E5E7EB; border-radius: 16px; background: #fff; font: inherit; font-size: 13px; font-weight: 700; color: inherit; cursor: pointer; word-break: keep-all; text-align: center; line-height: 1.2; padding: 4px; }
+.wz-sq span { font-size: 26px; }
+.wz-sq.on { border-color: var(--blue); background: var(--blue-soft); color: var(--blue-dark); }
+.chip-sel.big { font-size: 16px; padding: 10px 16px; }
+.wz-times i { font-style: normal; }

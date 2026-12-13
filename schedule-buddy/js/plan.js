@@ -75,7 +75,7 @@ function eventSheet() {
   const studyCount = days.reduce((n, d) => n + itemsFor(d).filter((i) => !i.leisure).length, 0);
   const skipN = f.policy === 'all' ? days.length : f.policy === 'one' ? 1 : 0;
   let impact = '';
-  if (f.policy === 'keep') impact = '여행 중에도 평소 분량 그대로 해요. 스케줄과 아이 폰 알림이 바뀌지 않아요.';
+  if (f.policy === 'keep') impact = '여행 중에도 평소 분량 그대로 해요. 스케줄과 아이의 폰 알림이 바뀌지 않아요.';
   else if (f.how === 'delay') impact = `${skipN}일 쉬어요. 그 기간 일정과 알림이 빠지고, 진행 중인 교재의 끝날 날짜가 쉬는 날만큼 뒤로 미뤄져요.`;
   else impact = `${skipN}일 쉬어요. 끝날 날짜는 그대로 두고, 남은 날의 하루 분량이 조금 늘어요.`;
   const chip = (on) => `class="chip-sel ${on ? 'on' : ''}" aria-pressed="${on}"`;

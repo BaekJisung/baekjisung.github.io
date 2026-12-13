@@ -38,7 +38,7 @@ export async function refreshPush() {
   } catch (e) { console.warn('push refresh', e); }
 }
 
-// 아이 폰: 알림이 켜져 있는지 부모님이 볼 수 있게 남겨요 (열 때마다, 다시 볼 때마다)
+// 아이의 폰: 알림이 켜져 있는지 부모님이 볼 수 있게 남겨요 (열 때마다, 다시 볼 때마다)
 export async function reportPush() {
   try {
     if (!state.profile || state.profile.role !== 'child' || !state.kid) return;

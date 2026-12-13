@@ -215,7 +215,7 @@ function todayTab() {
         <label class="lbl" for="qstart">시간 <span class="opt">(선택)</span></label>
         <div class="row q-time"><input id="qstart" type="time" class="inp" aria-label="시작 시간"><span>~</span><input id="qend" type="time" class="inp" aria-label="끝 시간"></div>
       </div>
-      <p class="lbl">시간을 넣으면 그날만 하는 일정으로 시간표에 들어가고 아이 폰 알림도 가요. "오늘 2시부터 4시까지 친구네 집에서 놀기"처럼 말해도 돼요.</p>
+      <p class="lbl">시간을 넣으면 그날만 하는 일정으로 시간표에 들어가고 아이의 폰 알림도 가요. "오늘 2시부터 4시까지 친구네 집에서 놀기"처럼 말해도 돼요.</p>
       <button class="btn primary full" data-act="quickTask">추가</button>
     </div>
     ${tomorrow.length ? `<div class="card"><h2>내일 미리보기</h2>${tomorrow.map((i) => `<div class="list-item subj" style="--c:${strongOf(i)}"><div class="time">${esc(i.start || '언제든')}</div><p class="grow big" style="font-weight:500">${esc(i.title)}</p></div>`).join('')}</div>` : ''}    <div class="row"><button class="btn soft grow" data-act="reportOpen">📊 이번 주 리포트</button><button class="btn soft grow" data-act="histOpen" data-arg="all">📖 공부 기록</button></div>
@@ -322,7 +322,7 @@ function dayView() {
           <button class="edit-pill" data-act="editSched" data-arg="${esc(s.id)}">수정</button>
         </div>`).join('')}</div>` : ''}
     <button class="btn primary full" data-act="newSched">${icon.mic('#fff', 18)} 일정 추가 (말로도 가능)</button>
-    <p class="lbl center">여기서 넣은 일정은 아이 폰에 바로 보여요.</p>`;
+    <p class="lbl center">여기서 넣은 일정은 아이의 폰에 바로 보여요.</p>`;
 }
 
 function scheduleForm() {
@@ -380,14 +380,14 @@ function scheduleForm() {
             <div class="mini-seg">${[5, 10, 15, 20, 30].map((m) => `<button class="${Number(r.lead ?? 10) === m ? 'on' : ''}" data-act="formRideLead" data-arg="${m}">${m}분 전</button>`).join('')}</div></div>
           <p class="lbl">데려다주기는 시작 시간, 데리러 가기는 끝나는 시간 기준으로 담당자 폰에 알림이 가요. 받은 사람이 다른 보호자에게 부탁할 수 있어요.</p>` : ''}
       </div>`; })()}
-      <div class="field"><label>아이 폰 알림 · ${fm.type === 'leisure' ? '끝나는 시간 기준 (소리)' : '시작 시간 기준'} <span class="opt">(여러 개 고를 수 있어요)</span></label>
+      <div class="field"><label>아이의 폰 알림 · ${fm.type === 'leisure' ? '끝나는 시간 기준 (소리)' : '시작 시간 기준'} <span class="opt">(여러 개 고를 수 있어요)</span></label>
         <div class="chips alarm-chips">${ALARM_OPTS.map((m) => { const on = alarmList(fm).includes(m); return `<button class="chip ${on ? 'on' : ''}" data-act="formAlarmAt" data-arg="${m}" aria-pressed="${on}">${m ? m + '분 전' : (fm.type === 'leisure' ? '끝날 때' : '시작할 때')}</button>`; }).join('')}</div>
-        ${alarmList(fm).length ? '' : '<p class="lbl off-note">알림을 하나도 고르지 않아서 아이 폰에 알림이 가지 않아요.</p>'}</div>
+        ${alarmList(fm).length ? '' : '<p class="lbl off-note">알림을 하나도 고르지 않아서 아이의 폰에 알림이 가지 않아요.</p>'}</div>
       <p class="err" id="f-err" hidden></p>
     </div>
-    <button class="btn primary full big-btn" data-act="formSave">저장하고 아이 폰에 보내기</button>
+    <button class="btn primary full big-btn" data-act="formSave">저장하고 아이의 폰에 보내기</button>
     ${editing ? '<button class="btn ghost full" data-act="formDelete">이 일정 지우기</button>' : ''}
-    <p class="lbl center">아이 폰에서 알림을 켜두면 앱을 닫아도 알림이 가요.</p>`;
+    <p class="lbl center">아이의 폰에서 알림을 켜두면 앱을 닫아도 알림이 가요.</p>`;
 }
 
 function readForm() {
@@ -775,12 +775,12 @@ function teacherCard() {
   }).join('');
 }
 
-// 아이 폰 알림이 꺼져 있을 때
+// 아이의 폰 알림이 꺼져 있을 때
 function kidPushCard() {
   const off = kidPushOff(); if (!off.length) return '';
-  const why = { denied: '폰 설정에서 알림이 꺼져 있어요. 아이 폰 설정 → 알림 → 스케줄버디에서 켜 주세요.', off: '아직 알림을 켜지 않았어요. 아이 앱 오늘 탭의 "알림 켜기"를 눌러 주세요.', 'need-home': '홈 화면 아이콘이 아닌 Safari로 열고 있어요. 홈 화면 아이콘으로 열어야 알림이 와요.', unsupported: '이 기기는 알림을 받을 수 없어요.' };
+  const why = { denied: '폰 설정에서 알림이 꺼져 있어요. 아이의 폰 설정 → 알림 → 스케줄버디에서 켜 주세요.', off: '아직 알림을 켜지 않았어요. 아이 앱 오늘 탭의 "알림 켜기"를 눌러 주세요.', 'need-home': '홈 화면 아이콘이 아닌 Safari로 열고 있어요. 홈 화면 아이콘으로 열어야 알림이 와요.', unsupported: '이 기기는 알림을 받을 수 없어요.' };
   return `<div class="card warn-card"><h2>🔕 ${esc(childName())} 폰 알림이 꺼져 있어요</h2>
-    ${off.map((d) => `<p class="lbl">${esc(d.device || '아이 폰')} · ${why[d.pushState] || '알림을 받을 수 없어요.'}</p>`).join('')}
+    ${off.map((d) => `<p class="lbl">${esc(d.device || '아이의 폰')} · ${why[d.pushState] || '알림을 받을 수 없어요.'}</p>`).join('')}
     <p class="lbl">이대로면 공부 시작·놀이 끝 알림을 못 받아요. 아이 앱을 다시 열면 이 안내가 새로 확인돼요.</p></div>`;
 }
 
