@@ -113,6 +113,7 @@ export function parentView(ctx) {
     reviewToggle: () => { state.ui.reviewOpen = !state.ui.reviewOpen; rerender(); },
     revSet: async (el) => { const [k, v] = el.dataset.arg.split('|'); try { await setReview(ymd(), [k], v); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
     revAll: async (el) => { const keys = reviewable(itemsFor(ymd())).map((i) => i.key); try { await setReview(ymd(), keys, el.dataset.arg); toast(el.dataset.arg === 'carry' ? '내일 밀린 숙제로 남겨요' : '오늘 것은 넘어가요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
+    revFold: (el) => { const d = ymd(); const on = el.dataset.arg === '1'; try { if (on) localStorage.setItem(revKey(d), '1'); else localStorage.removeItem(revKey(d)); } catch (e) { ui._rvFold = { ...(ui._rvFold || {}), [d]: on }; } rerender(); },
     revDefault: async () => { try { await saveKidFields(state.kid, { reviewDefault: reviewDefault() === 'carry' ? 'skip' : 'carry' }); } catch (e) { toast('저장하지 못했어요'); } },
     teacherOk: async (el) => { try { await setTeacherSeen(el.dataset.arg, ymd()); toast('확인했어요'); } catch (e) { toast('저장하지 못했어요'); } },
     teacherSet: async (el) => {
@@ -909,15 +910,20 @@ function reviewCard() {
   if (!list.length) return '';
   const def = reviewDefault();
   const label = (i) => i.title.replace(/^📌 /, '');
+  // 확인을 누르면 접어 둬요 (이 기기에서 그날만)
+  if (revFolded(today)) return `<div class="card review-card folded"><div class="row between"><h2>🌙 오늘 못 한 것 ${list.length}개</h2><button class="btn soft small" data-act="revFold" data-arg="0">다시 보기</button></div></div>`;
   return `<div class="card review-card">
     <div class="row between"><h2>🌙 오늘 못 한 것 ${list.length}개</h2>${state.ui.reviewOpen && now.getHours() < 20 ? '<button class="btn ghost small" data-act="reviewToggle">닫기</button>' : ''}</div>
     <p class="lbl">하루가 끝나기 전에 정해 주세요. 남기면 내일 할 일에 📌 밀린 숙제로 떠요.</p>
     ${list.map((i) => { const v = reviewOf(today, i.key); return `<div class="rv-row"><p class="grow">${esc(label(i))}</p>
       <div class="mini-seg"><button class="${v === 'carry' ? 'on' : ''}" data-act="revSet" data-arg="${esc(i.key)}|carry">남기기</button><button class="${v === 'skip' ? 'on' : ''}" data-act="revSet" data-arg="${esc(i.key)}|skip">넘어가기</button></div></div>`; }).join('')}
     <div class="row"><button class="btn soft small grow" data-act="revAll" data-arg="carry">모두 남기기</button><button class="btn soft small grow" data-act="revAll" data-arg="skip">모두 넘어가기</button></div>
-    <p class="lbl rv-def">정하지 않으면 자정에 <b>${def === 'carry' ? '밀린 숙제로 남겨요' : '넘어가요'}</b> · <button class="link-btn" data-act="revDefault">${def === 'carry' ? '넘어가기로' : '남기기로'} 바꾸기</button></p>
+    <p class="lbl rv-def">정하지 않은 것은 자정에 <b>${def === 'carry' ? '밀린 숙제로 남겨요' : '넘어가요'}</b>.</p>
+    <button class="btn primary full" data-act="revFold" data-arg="1">확인</button>
   </div>`;
 }
+const revKey = (d) => `sb_rvfold_${state.kid}_${d}`;
+function revFolded(d) { try { return localStorage.getItem(revKey(d)) === '1'; } catch (e) { return !!(state.ui._rvFold || {})[d]; } }
 // 선생님 오시는 날: 진도·번호 확인
 function teacherCard() {
   const today = ymd(); const wd = parseYmd(today).getDay();
