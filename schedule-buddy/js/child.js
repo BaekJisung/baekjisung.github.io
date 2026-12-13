@@ -176,7 +176,9 @@ export function childView() {
   };
 
   const dateOf = (key) => (/^\d{4}-\d{2}-\d{2}_/.test(key || '') ? key.slice(0, 10) : ymd());
-  const find = (key) => itemsFor(dateOf(key)).find((i) => i.key === key) || itemsFor(ymd()).find((i) => i.key === key);
+  // 스케줄에 붙은 교재는 그 스케줄 안(books)에 들어 있어요
+  const flat = (list) => list.flatMap((i) => [i, ...(i.books || [])]);
+  const find = (key) => flat(itemsFor(dateOf(key))).find((i) => i.key === key) || flat(itemsFor(ymd())).find((i) => i.key === key);
   const micTo = (inputId, el) => {
     if (rec) { rec.stop(); return; }
     const inp = document.getElementById(inputId);

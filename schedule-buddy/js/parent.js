@@ -71,7 +71,7 @@ export function parentView(ctx) {
     tab: (el) => { ui.tab = el.dataset.arg; rerender(); window.scrollTo(0, 0); },
     day: (el) => { ui.day = Number(el.dataset.arg); rerender(); },
     approve: async (el) => {
-      const item = itemsFor(ymd()).find((i) => i.key === el.dataset.arg) || earlyItems().find((i) => i.key === el.dataset.arg);
+      const item = itemsFor(ymd()).flatMap((i) => [i, ...(i.books || [])]).find((i) => i.key === el.dataset.arg) || earlyItems().find((i) => i.key === el.dataset.arg);
       if (!item) return;
       el.disabled = true;
       try { await approve(item, item.date || ymd()); toast('확인했어요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); el.disabled = false; }
