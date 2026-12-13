@@ -497,12 +497,14 @@ function dailyCard(b, canEdit) {
     <div class="row between wrap"><p class="lbl">하루 ${esc(dl.per)}${esc(dl.unit || '쪽')}${dl.prefix || dl.start ? ` · 다음 ${esc(dailyRange(b, todayItem && todayItem.status === 'todo' ? today : addDays(today, 1)).label)}` : ''}</p><p class="lbl"><b>이번 주 ${doneN}/${study.length}일</b></p></div>
     <div class="dw">${marks.map(([d, x]) => `<div class="dw-d ${x}"><span>${DAYS[parseYmd(d).getDay()]}</span><b>${icon2[x]}</b></div>`).join('')}</div>
     ${todayItem ? `<div class="bd-row today"><span class="bd-d">오늘</span><span class="grow"><b>${esc(todayItem.sessionTitle || todayItem.title.split(' · ').slice(1).join(' · '))}</b>${todayItem.start ? `<span class="lbl"> · ${esc(todayItem.start)}</span>` : ''}</span>${todayItem.status === 'approved' ? '<span class="chip green bd-st">완료 ✓</span>' : todayItem.status === 'done' ? '<span class="chip blue bd-st">완료</span>' : ''}</div>` : '<p class="lbl" style="margin:8px 0">오늘은 쉬는 날이에요</p>'}
-    <div class="row bd-bar">
-      <button class="btn soft small grow" data-act="histOpen" data-arg="${esc(b.id)}">📖 공부 기록</button>
+    <div class="row bd-bar" style="justify-content:flex-end">
       ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
     </div>
-  </div>`;
+  </div>
+  ${histBtn(b)}`;
 }
+// 교재 카드 밖에 따로 두는 공부 기록 버튼
+const histBtn = (b) => `<button class="btn soft full book-hist" data-act="histOpen" data-arg="${esc(b.id)}">📖 ${esc(b.name)} 공부 기록</button>`;
 // 목표보다 몇 회차(쪽) 빠른지
 function aheadText(b, pages) {
   const n = aheadBy(b);
@@ -548,15 +550,13 @@ export function bookCards(canEdit) {
           <label for="log-${esc(b.id)}" class="lbl">몇 쪽까지 했나요?</label>
           <input id="log-${esc(b.id)}" class="inp grow" type="number" inputmode="numeric" min="0" max="${b.total}" value="${b.done || 0}">
           <button class="btn primary" data-act="logSave" data-arg="${esc(b.id)}">저장</button>
-        </div>` : `
-        <div class="row">
-          ${!canEdit && planned ? (() => { const nx = nextAhead(b); return nx ? `<button class="btn soft small grow" data-act="done" data-arg="${esc(nx.key)}">⏩ 미리 했어요 · ${DAYS[parseYmd(nx.date).getDay()]} ${esc(nx.session.cell || nx.session.short || '')}</button>` : ''; })() : ''}
-          <button class="btn soft small grow" data-act="histOpen" data-arg="${esc(b.id)}">📖 공부 기록</button>
-          ${planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`}
-          ${canEdit && !planned ? `` : ''}
-          ${canEdit && !planned ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
-        </div>`}
-    </div>`;
+        </div>` : (() => { const row = [
+          !canEdit && planned ? (() => { const nx = nextAhead(b); return nx ? `<button class="btn soft small grow" data-act="done" data-arg="${esc(nx.key)}">⏩ 미리 했어요 · ${DAYS[parseYmd(nx.date).getDay()]} ${esc(nx.session.cell || nx.session.short || '')}</button>` : ''; })() : '',
+          planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`,
+          canEdit && !planned ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''].join('');
+          return row ? `<div class="row">${row}</div>` : ''; })()}
+    </div>
+    ${histBtn(b)}`;
   }).join('') + bookTable(!canEdit);
 }
 
