@@ -24,9 +24,9 @@ export function unitsSection(bf) {
   return `
     <div class="ai-box">
       <p class="ai-title">📷 차례를 카메라로 비추면 글자가 바로 들어가요</p>
-      <p class="lbl">아래 빈칸을 <b>길게 누르고 → '텍스트 스캔'</b>을 고르세요. 카메라가 켜지면 차례를 비추고 <b>넣기</b>를 누르면 돼요. 차례가 여러 장이면 같은 방법으로 이어서 넣으세요.</p>
+      <p class="lbl">아래 빈칸을 <b>길게 누르고 → 자동 완성 → 텍스트 스캔</b>을 고르세요. 카메라가 켜지면 차례를 비추고 <b>넣기</b>를 누르면 돼요. 차례가 여러 장이면 같은 방법으로 이어서 넣으세요.</p>
       <p class="lbl">이미 찍어 둔 사진이 있으면: 사진 앱에서 글자 인식 버튼 → 모두 선택 → 복사 → 여기에 붙여 넣기</p>
-      <textarea id="toc-paste" class="inp area" rows="5" placeholder="여기를 길게 눌러 텍스트 스캔">${esc(tp.text)}</textarea>
+      <textarea id="toc-paste" class="inp area" rows="5" placeholder="길게 누르고 자동 완성 → 텍스트 스캔">${esc(tp.text)}</textarea>
       <button class="btn primary full" data-act="tocParse">목차로 정리하기</button>
       ${tp.note ? `<p class="ai-done">✅ ${esc(tp.note)}<br><span class="lbl">아래 목차를 확인하고, 틀린 곳은 고친 다음 넘어가세요.</span></p>` : ''}
       ${tp.err ? `<p class="err">${esc(tp.err)}</p>` : ''}
