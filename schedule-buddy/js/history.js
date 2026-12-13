@@ -24,7 +24,7 @@ export function historyView() {
     const list = tab === 'all' ? books : books.filter((b) => b.id === tab);
     list.forEach((b) => {
       const ss = sessionsOf(b);
-      comps.filter((c) => String(c.id).endsWith('_bk_' + b.id)).forEach((c) => {
+      comps.filter((c) => new RegExp('_bk_' + b.id + '(_\\d+)?$').test(String(c.id))).forEach((c) => {
         const part = ss.slice(c.sessionIdx, c.sessionIdx + (c.n || 1));
         const s = part.length ? joinS(part) : null;
         rows.push({ date: c.date, book: b.name, what: s ? (s.short || s.title) : (c.sessionTitle || ''), full: s ? s.title : '', status: c.status, m: mins[c.id] || 0 });

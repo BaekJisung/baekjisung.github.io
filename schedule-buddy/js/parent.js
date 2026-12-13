@@ -500,11 +500,10 @@ function dailyCard(b, canEdit) {
     <div class="row bd-bar" style="justify-content:flex-end">
       ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
     </div>
-  </div>
-  ${histBtn(b)}`;
+  </div>`;
 }
 // 교재 카드 밖에 따로 두는 공부 기록 버튼
-const histBtn = (b) => `<button class="btn soft full book-hist" data-act="histOpen" data-arg="${esc(b.id)}">📖 ${esc(b.name)} 공부 기록</button>`;
+const histBtn = () => '<button class="btn soft full book-hist" data-act="histOpen" data-arg="all">📖 공부 기록</button>'; // 들어가서 교재를 골라 봐요
 // 목표보다 몇 회차(쪽) 빠른지
 function aheadText(b, pages) {
   const n = aheadBy(b);
@@ -555,9 +554,8 @@ export function bookCards(canEdit) {
           planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`,
           canEdit && !planned ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''].join('');
           return row ? `<div class="row">${row}</div>` : ''; })()}
-    </div>
-    ${histBtn(b)}`;
-  }).join('') + bookTable(!canEdit);
+    </div>`;
+  }).join('') + histBtn() + bookTable(!canEdit);
 }
 
 function progTab() {
