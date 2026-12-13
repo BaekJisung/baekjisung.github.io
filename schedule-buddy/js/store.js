@@ -159,7 +159,8 @@ export function itemsFor(date) {
     const bst = books.length ? (books.every((bi) => bi.status === 'approved') ? 'approved' : books.every((bi) => bi.status !== 'todo') ? 'done' : 'todo') : '';
     items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end),
       note: books.length ? books.map((bi) => '📘 ' + bi.title).join('\n') + (s.note ? '\n' + s.note : '') : (s.note || ''), changed,
-      leisure, points: leisure ? 0 : books.length ? books.reduce((n, bi) => n + (bi.points || 0), 0) : state.books.some((bk) => linkIds(bk).includes(s.id)) ? 0 : (s.points ?? 0), // 교재가 붙은 일정은 교재 점수만 (그날 교재가 없어도 일정 점수는 안 줘요) cam: !leisure && (!!s.camCheck || books.some((bi) => bi.cam)) && isPremium(),
+      leisure, points: leisure ? 0 : books.length ? books.reduce((n, bi) => n + (bi.points || 0), 0) : state.books.some((bk) => linkIds(bk).includes(s.id)) ? 0 : (s.points ?? 0), // 교재가 붙은 일정은 교재 점수만 (그날 교재가 없어도 일정 점수는 안 줘요)
+      cam: !leisure && (!!s.camCheck || books.some((bi) => bi.cam)) && isPremium(),
       skind: s.kind || (leisure ? 'leisure' : /학교/.test(s.title || '') ? 'school' : 'study'), arrive: !leisure && !!s.askArrival,
       status: books.length ? bst : (c ? c.status : 'todo'), doneAt: c && c.doneAt, ...(books.length ? { books } : {}) });
   });

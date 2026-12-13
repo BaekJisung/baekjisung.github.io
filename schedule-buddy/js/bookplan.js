@@ -404,13 +404,14 @@ export function itemWeight(b, x) {
   if (x.parts > 1) return (s0.w || 1) / x.parts;
   let w = 0; for (let j = 0; j < Math.max(1, x.n ?? 1); j++) w += ((ss[(x.idx ?? x.sessionIdx) + j] || {}).w || 1); return w;
 }
-export function ptsRate(b) {
-  const pts = Number(b.plan && b.plan.points) || 0; if (!pts) return 0;
+// 저장할 때의 '하루 평균 분량'. 평소엔 부모님이 정한 하루 점수 그대로, 밀려서 이틀치 이상을 한 칸에 하면 그 배수만큼
+export function ptsBase(b) {
+  if (b.plan && b.plan.noDue) return Math.max(1, Number(b.plan.perDay) || 1);
   const map = computeAssign(b, 'pack'); let S = 0, W = 0;
   Object.values(map).forEach((x0) => [x0, ...(x0.extra || [])].forEach((x) => { S++; W += itemWeight(b, x); }));
-  return W ? (pts * S) / W : 0;
+  return S ? W / S : 0;
 }
-const itemPts = (b, x, pts) => (b.plan.ptsPerW > 0 ? Math.max(1, Math.round(b.plan.ptsPerW * itemWeight(b, x))) : pts);
+const itemPts = (b, x, pts) => { const base = Number(b.plan.ptsBase) || 0; if (!base || !pts) return pts; return pts * Math.max(1, Math.floor(itemWeight(b, x) / base + 0.1)); };
 export function bookItems(date) {
   const out = [];
   const today = ymd();

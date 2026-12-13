@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { perText, isTextPer, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, computeAssign, ptsRate, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { perText, isTextPer, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, computeAssign, ptsBase as dayBase, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -957,7 +957,7 @@ function bookHandlers() {
         const fc = fitCheck(probe);
         if (fc.over) packed = Math.ceil(fc.left / Math.max(1, fc.days));
         bf.plan.fit = 'pack';
-        bf.plan.ptsPerW = ptsRate({ ...probe, plan: { ...bf.plan, ptsPerW: 0 } }); data.plan = bf.plan; // 분량 1당 점수 (밀린 날은 분량만큼)
+        delete bf.plan.ptsPerW; bf.plan.ptsBase = dayBase({ ...probe, plan: { ...bf.plan } }); data.plan = bf.plan; // 하루 평균 분량 (이틀치 이상을 하면 점수도 그만큼)
         // 아이 속도·학년에 비해 빠듯한 목표면 먼저 물어봐요 (빠듯 속도를 고른 경우는 묻지 않아요)
         bf._tight = null; // 공부량이 빠듯한지 묻지 않아요 (끝낼 날짜에 맞춰 고르게 나눠요)
       }
