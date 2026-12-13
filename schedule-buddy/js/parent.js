@@ -25,6 +25,7 @@ import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
 import { esc, toast, DAYS, ymd, addDays, fmtMD, parseYmd, icon, isStandalone } from './util.js';
 import { listen, voiceSupported, parseSchedule } from './voice.js';
+import { wizardView, wizardHandlers } from './schedwizard.js';
 
 const STATUS = {
   todo: { t: '아직', cls: 'gray' },
@@ -35,7 +36,7 @@ const STATUS = {
 export function parentView(ctx) {
   const ui = state.ui;
   let body = '';
-  if (ui.form) body = scheduleForm(ctx);
+  if (ui.form) body = wizardView();
   else if (ui.bookForm) body = bookForm(ctx);
   else if (ui.tab === 'today') body = todayTab(ctx);
   else if (ui.tab === 'sched') body = schedTab(ctx);
@@ -90,6 +91,7 @@ export function parentView(ctx) {
     newSched: () => { ui.form = { title: '', days: [ui.day], start: '', end: '', alarm: true, askArrival: false, note: '', type: 'study', points: 30, camCheck: false }; rerender(); },
     editSched: (el) => { const s = state.schedules.find((x) => x.id === el.dataset.arg); if (s) { ui.form = { type: 'study', points: 30, ...s, days: [...s.days], once: s.range ? '' : (s.until || ''), range: !!s.range, rangeFrom: s.range ? (s.startDate || ymd()) : '', rangeTo: s.range ? s.until : '', linkBooks: state.books.filter((b) => linkIds(b).includes(s.id)).map((b) => b.id) }; rerender(); } },
     ...formHandlers(),
+    ...wizardHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
     devNameEdit: (el) => { state.ui.renameDev = el.dataset.arg; rerender(); setTimeout(() => { const i = document.getElementById('dev-name'); if (i) { i.focus(); i.select(); } }, 50); },
     devNameSave: async (el) => { const v = (document.getElementById('dev-name') || {}).value || ''; if (!v.trim()) { toast('이름을 적어 주세요'); return; } try { await renameMember(el.dataset.arg, v.trim()); state.ui.renameDev = null; toast('이름을 바꿨어요'); rerender(); } catch (e) { console.error(e); toast('바꾸지 못했어요'); } },

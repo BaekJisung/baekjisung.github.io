@@ -177,7 +177,7 @@ export function reviewable(list) {
   return list.flatMap((i) => (i.books ? i.books : [i])).filter((i) => {
     if (i.leisure || i.status !== 'todo' || i.arrive || i.carried) return false;
     if (i.kind === 'book') return isDaily(state.books.find((b) => b.id === i.id));
-    if (i.kind === 'schedule') return i.skind !== 'school' && i.skind !== 'academy';
+    if (i.kind === 'schedule') return !['school', 'academy', 'sport', 'etc'].includes(i.skind);
     return true;
   });
 }
@@ -214,7 +214,7 @@ export async function saveSchedule(data, id) {
     ...(data.once ? { startDate: data.once } : data.range ? { startDate: data.rangeFrom } : {}),
     kind: data.kind || (data.type === 'leisure' ? 'leisure' : (data.kind === undefined && /학교/.test(data.title || '') ? 'school' : 'study')),
     ride: data.ride && (data.ride.drop || data.ride.pick) ? { drop: !!data.ride.drop, pick: !!data.ride.pick, who: data.ride.who || '', lead: Number(data.ride.lead) || 10 } : null,
-    type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
+    cat: data.cat || '', type: data.type === 'leisure' ? 'leisure' : 'study', camCheck: data.type !== 'leisure' && !!data.camCheck, points: data.type === 'leisure' ? 0 : Math.max(0, Number(data.points ?? 30) || 0),
     updatedAt: serverTimestamp()
   };
   // 하루만 하는 일정을 다시 저장하면 '이날 쉬기' 같은 그날 변경은 지워요 (저장한 그대로 다시 살아나게)
