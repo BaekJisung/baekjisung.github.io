@@ -1,6 +1,6 @@
 // 주간 계획표(시간표 모양)와 교재 일일 스케줄표
 import { state, itemsFor, rerender, childName } from './store.js';
-import { hasPlan, sessionsOf, assignments, joinS, DEFAULT_WEEK } from './bookplan.js';
+import { hasPlan, sessionsOf, assignments, joinS, DEFAULT_WEEK, slotKey } from './bookplan.js';
 import { esc, DAYS, ymd, addDays, parseYmd, fmtMD, toMin, toast } from './util.js';
 
 const PAL = ['#FCE4D6', '#E2D3F2', '#DDEBF7', '#FFF2CC', '#E2EFDA', '#F8CBAD', '#D9E1F2', '#FBE5D6', '#EADCF8', '#DEEAF6'];
@@ -191,13 +191,13 @@ export function bookTableRows(b) {
   const units = (b.units || []).filter((u) => u.name).slice().sort((x, y) => x.start - y.start);
   const rows = [];
   Object.entries(state.comps).forEach(([k, c]) => {
-    if (!k.endsWith('_bk_' + b.id)) return;
+    if (!(k.endsWith('_bk_' + b.id) || new RegExp('_bk_' + b.id + '_\\d+$').test(k))) return;
     const list = sessions.slice(c.sessionIdx, c.sessionIdx + (c.n || 1));
     const s = list.length ? joinS(list) : {};
     rows.push({ date: c.date || k.slice(0, 10), unit: s.unit ?? -1, todo: s.cell || c.sessionTitle || '', full: s.title || '', done: c.status, n: c.n, early: c.early, key: k });
   });
   const a = assignments(b);
-  Object.entries(a).forEach(([d, x]) => { if (!rows.some((r) => r.date === d)) rows.push({ date: d, unit: x.session.unit, todo: x.session.cell || shortTitle(x.session, { ...b, units }), full: x.session.title, done: null, n: x.n }); });
+  Object.entries(a).forEach(([d, x0]) => [x0, ...(x0.extra || [])].forEach((x) => { if (!rows.some((r) => r.key === slotKey(b, d, x.k))) rows.push({ date: d, unit: x.session.unit, todo: x.session.cell || shortTitle(x.session, { ...b, units }), full: x.session.title, done: null, n: x.n, key: slotKey(b, d, x.k), start: x.start }); }));
   rows.sort((x, y) => (x.date < y.date ? -1 : 1));
   if (!rows.length) return { rows, units };
   // 쉬는 기간 줄
@@ -225,8 +225,9 @@ export function bookDailyInline(b, right = '') {
     if (r.rest) return `<div class="bd-row rest"><span class="bd-d">${md(r.date)}</span><span class="grow">🌴 ${esc(r.title)} · 공부 없음 (~${fmtMD(r.until)})</span></div>`;
     const u = units[r.unit];
     const st = r.done === 'approved' ? '<span class="chip green bd-st">완료 ✓</span>' : r.done ? `<span class="chip blue bd-st">완료${r.early ? ' (미리)' : ''}</span>` : r.date < today ? '<span class="chip orange bd-st">못 함</span>' : '';
-    return `<div class="bd-row ${r.date === today ? 'today' : ''} ${r.done ? 'done' : ''}"><span class="bd-d">${md(r.date)}</span>
-      <span class="grow"><b>${esc(r.todo)}</b>${u ? `<span class="lbl"> · ${esc(u.name)}</span>` : ''}</span>${st}</div>`;
+    const tap = right && !r.done && r.date >= today; // 부모: 눌러서 이날 일정 바꾸기 (미루기·다른 날에 하기)
+    return `<${tap ? `button type="button" data-act="bookItem" data-arg="${esc(b.id)}|${r.date}"` : 'div'} class="bd-row ${tap ? 'tap' : ''} ${r.date === today ? 'today' : ''} ${r.done ? 'done' : ''}"><span class="bd-d">${md(r.date)}</span>
+      <span class="grow"><b>${esc(r.todo)}</b>${r.start ? `<span class="lbl"> · ${esc(r.start)}</span>` : ''}${u ? `<span class="lbl"> · ${esc(u.name)}</span>` : ''}</span>${st}${tap ? '<span class="bd-go">변경 ›</span>' : ''}</${tap ? 'button' : 'div'}>`;
   };
   const upcoming = rows.filter((r) => r.date !== today || r.rest);
   return `<div class="bd">

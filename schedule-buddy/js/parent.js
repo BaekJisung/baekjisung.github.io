@@ -548,7 +548,7 @@ export function bookCards(canEdit) {
           <button class="btn primary" data-act="logSave" data-arg="${esc(b.id)}">저장</button>
         </div>` : `
         <div class="row">
-          ${!canEdit && planned ? (() => { const nx = nextAhead(b); return nx ? `<button class="btn soft small grow" data-act="done" data-arg="${esc(nx.date + '_bk_' + b.id)}">⏩ 미리 했어요 · ${DAYS[parseYmd(nx.date).getDay()]} ${esc(nx.session.cell || nx.session.short || '')}</button>` : ''; })() : ''}
+          ${!canEdit && planned ? (() => { const nx = nextAhead(b); return nx ? `<button class="btn soft small grow" data-act="done" data-arg="${esc(nx.key)}">⏩ 미리 했어요 · ${DAYS[parseYmd(nx.date).getDay()]} ${esc(nx.session.cell || nx.session.short || '')}</button>` : ''; })() : ''}
           <button class="btn soft small grow" data-act="histOpen" data-arg="${esc(b.id)}">📖 공부 기록</button>
           ${planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`}
           ${canEdit && !planned ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}

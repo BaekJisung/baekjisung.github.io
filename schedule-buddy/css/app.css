@@ -686,3 +686,6 @@ input[type=date].inp, input[type=time].inp { min-width: 0; width: 100%; max-widt
 .rv-row p { margin: 0; }
 .rv-def { margin-top: 8px; }
 .teacher-card { border: 2px solid #E9D5FF; }
+button.bd-row { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+button.bd-row.today { background: var(--blue-soft); }
+.bd-go { flex: 0 0 auto; font-size: 12px; color: var(--blue-dark); opacity: .7; }

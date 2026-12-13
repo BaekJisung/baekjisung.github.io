@@ -2,7 +2,7 @@
 import {
   db, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, serverTimestamp, increment, deleteField
 } from './firebase.js';
-import { bookItems, upcomingTimed, assignments, linkOf, hostOn, linkIds, isDaily } from './bookplan.js';
+import { bookItems, upcomingTimed, assignments, linkOf, hostOn, linkIds, isDaily, isStudyDay } from './bookplan.js';
 import { isPremium } from './member.js';
 import { ymd, addDays, toMin, daysBetween } from './util.js';
 
@@ -136,7 +136,7 @@ export function itemsFor(date) {
   const skipDay = state.events.some((e) => (e.skipDates || []).includes(date));
   // 스케줄에 붙인 교재는 따로 줄을 만들지 않고 그 스케줄 안에 들어가요 (포인트는 교재 것)
   const bks = bookItems(date);
-  const hostOf = (bi) => { const b = state.books.find((x) => x.id === bi.id); const H = b ? hostOn(b, date) : null; return H ? H.id : ''; };
+  const hostOf = (bi) => { if (bi.slot) return ''; const b = state.books.find((x) => x.id === bi.id); const H = b ? hostOn(b, date) : null; return H ? H.id : ''; }; // 옮겨 와 하나 더 생긴 칸은 따로 보여요
   const used = new Set();
   state.schedules.forEach((s) => {
     const o = (s.over || {})[date] || {};
@@ -599,8 +599,17 @@ export async function deleteEvent(ev) {
 export async function setOverride(bookId, date, value) {
   await updateDoc(ref('books', bookId), { ['over.' + date]: value ? value : deleteField() });
 }
+// 다른 날에 하기: 그날 원래 공부가 있으면 칸을 하나 더 만들고(그날 2회차), 없으면 그날 공부하는 날로 (뒤 일정은 그대로)
 export async function moveSession(bookId, from, to, time) {
-  await updateDoc(ref('books', bookId), { ['over.' + from]: { skip: true }, ['over.' + to]: { extra: true, ...(time || {}) } });
+  const b = state.books.find((x) => x.id === bookId);
+  const upd = {};
+  if (from >= ymd()) upd['over.' + from] = { skip: true };
+  if (b && isStudyDay(b, to)) {
+    const cur = ((b.over || {})[to] || {}).add || [];
+    upd['over.' + to + '.add'] = [...cur, { start: (time && time.start) || '', end: (time && time.end) || '' }];
+  } else upd['over.' + to] = { extra: true, ...(time || {}) };
+  await updateDoc(ref('books', bookId), upd);
+  return !!(b && isStudyDay(b, to));
 }
 export const saveFamilyFields = (fields) => updateDoc(doc(db, 'families', fid()), fields);
 export const setBookFields = (id, fields) => updateDoc(ref('books', id), fields);

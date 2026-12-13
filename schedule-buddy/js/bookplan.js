@@ -131,46 +131,67 @@ export function timeFor(b, d) {
   return r.mode === 'time' ? { start: r.start || '', end: r.end || '' } : { start: '', end: '' };
 }
 
+// 그날 이 교재를 하는 칸들: 원래 공부하는 칸(k=0) + 다른 날에서 옮겨 와 하나 더 생긴 칸(k=2,3…)
+export const slotKey = (b, x, k) => (k ? `${x}_bk_${b.id}_${k}` : `${x}_bk_${b.id}`);
+export function slotsOf(b, x, evSkip) {
+  const out = [];
+  if (isStudyDay(b, x, evSkip)) out.push({ k: 0, ...timeFor(b, x) });
+  ((((b.over || {})[x]) || {}).add || []).forEach((t, i) => out.push({ k: i + 2, start: t.start || '', end: t.end || '' }));
+  return out.sort((p, q) => (p.start ? toMin(p.start) : 9999) - (q.start ? toMin(q.start) : 9999) || p.k - q.k);
+}
+
 // 오늘부터 앞으로 날짜별로 어떤 회차를 할지 (완료한 수만큼 앞에서부터 빼고)
+// map[날짜] = 그날 첫 칸 { idx, n, session, start, end, k, extra: [그날 다른 칸들] }
 const memo = new Map();
 // 계산만 하는 버전 (저장 전에 "언제 끝나는지" 미리 볼 때도 써요)
 export function computeAssign(b, fit) {
   const sessions = sessionsOf(b);
   const today = ymd();
   const map = {};
-  let idx = b.sessDone || 0;
+  // 이미 한 회차: 완료 기록에 적힌 회차 번호로 빼요 (같은 날 두 칸을 순서 바꿔 해도 겹치지 않게)
+  const doneIdx = new Set(); let compN = 0;
+  Object.entries(state.comps).forEach(([key, c]) => {
+    const m = key.match(/^\d{4}-\d{2}-\d{2}_bk_(.+?)(?:_(\d+))?$/);
+    if (!m || m[1] !== b.id || c.sessionIdx == null) return;
+    for (let j = 0; j < (c.n || 1); j++) doneIdx.add(c.sessionIdx + j);
+    compN += c.n || 1;
+  });
+  const base = Math.max(0, (b.sessDone || 0) - compN); // 등록할 때 이미 해 둔 회차
+  let idx = 0;
+  const skipDone = () => { while (idx < sessions.length && (idx < base || doneIdx.has(idx))) idx++; };
+  skipDone();
   const evSkip = skipEvents();
   let d = today;
   if (b.plan.startDate && d < b.plan.startDate) d = b.plan.startDate;
-  // 이미 한 날(오늘 것을 했거나, 앞날 것을 미리 한 날)은 빼고 나눠요
-  const free = (x) => isStudyDay(b, x, evSkip) && !state.comps[`${x}_bk_${b.id}`];
-  // 끝날 날짜 안에 다 못 하면, 하루 한 번 공부의 분량을 고르게 늘려요 (속도에 따라 하루 최대 분량이 달라요)
+  // 이미 한 칸(오늘 것을 했거나, 앞날 것을 미리 한 칸)은 빼고 나눠요
+  const free = (x) => slotsOf(b, x, evSkip).filter((sl) => !state.comps[slotKey(b, x, sl.k)]);
+  const put = (x, sl, n) => {
+    const v = { idx, n, session: n > 1 ? joinS(sessions.slice(idx, idx + n)) : sessions[idx], start: sl.start, end: sl.end, k: sl.k };
+    if (!map[x]) map[x] = { ...v, extra: [] }; else map[x].extra.push(v);
+    idx += n; skipDone();
+  };
+  // 끝날 날짜 안에 다 못 하면, 칸마다 분량을 고르게 늘려요
   const maxN = maxPerDay(b);
   if (fit === 'pack' && b.due && b.due >= d && maxN > 1) {
-    const days = [];
-    for (let x = d, g = 0; x <= b.due && g < 800; x = addDays(x, 1), g++) if (free(x)) days.push(x);
+    const slots = [];
+    for (let x = d, g = 0; x <= b.due && g < 800; x = addDays(x, 1), g++) free(x).forEach((sl) => slots.push([x, sl]));
     const left = sessions.length - idx;
-    if (days.length && left > days.length) {
-      if (left <= days.length * maxN) {
-        days.forEach((x, i) => {
-          const n = Math.floor(((i + 1) * left) / days.length) - Math.floor((i * left) / days.length);
-          if (n > 0) { map[x] = { idx, n, session: joinS(sessions.slice(idx, idx + n)), ...timeFor(b, x) }; idx += n; }
+    if (slots.length && left > slots.length) {
+      if (left <= slots.length * maxN) {
+        slots.forEach(([x, sl], i) => {
+          const n = Math.floor(((i + 1) * left) / slots.length) - Math.floor((i * left) / slots.length);
+          if (n > 0) put(x, sl, n);
         });
         return map;
       }
-      // 최대 분량으로도 모자라면 최대 분량씩 하고 끝나는 날이 늦어져요
       for (let guard = 0; idx < sessions.length && guard < 800; guard++, d = addDays(d, 1)) {
-        if (!free(d)) continue;
-        const n = Math.min(maxN, sessions.length - idx);
-        map[d] = { idx, n, session: joinS(sessions.slice(idx, idx + n)), ...timeFor(b, d) }; idx += n;
+        for (const sl of free(d)) { if (idx >= sessions.length) break; put(d, sl, Math.min(maxN, sessions.length - idx)); }
       }
       return map;
     }
   }
   for (let guard = 0; idx < sessions.length && guard < 600; guard++, d = addDays(d, 1)) {
-    if (!free(d)) continue;
-    map[d] = { idx, n: 1, session: sessions[idx], ...timeFor(b, d) };
-    idx++;
+    for (const sl of free(d)) { if (idx >= sessions.length) break; put(d, sl, 1); }
   }
   return map;
 }
@@ -225,7 +246,7 @@ export function nextAhead(b) {
   const today = ymd(); const a = assignments(b);
   if (a[today]) return null;
   const d = Object.keys(a).filter((x) => x > today).sort()[0];
-  return d ? { date: d, ...a[d] } : null;
+  return d ? { date: d, ...a[d], key: slotKey(b, d, a[d].k || 0) } : null;
 }
 // 앞날 것을 미리 해서 부모 확인을 기다리는 교재
 export function earlyItems() {
@@ -240,6 +261,7 @@ export function earlyItems() {
 export function bookItems(date) {
   const out = [];
   const today = ymd();
+  const compKeys = Object.keys(state.comps).filter((k) => k.startsWith(date + '_bk_'));
   for (const b of state.books) {
     if (isDaily(b)) {
       if (!dailyOn(b) || (b.plan.startDate && date < b.plan.startDate)) continue;
@@ -252,19 +274,24 @@ export function bookItems(date) {
       continue;
     }
     if (!hasPlan(b)) continue;
-    const key = `${date}_bk_${b.id}`;
-    const comp = state.comps[key];
-    const pts = b.plan.points ?? 30;
-    if (comp) {
-      out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${comp.sessionTitle || ''}`, full: comp.sessionFull || '', start: comp.start || '', end: comp.end || '', note: '',
-        leisure: false, points: pts, cam: !!b.plan.camCheck && isPremium(), status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n || 1, page: comp.page, any: !comp.start });
-      continue;
+    const pts = b.plan.points ?? 30; const cam = !!b.plan.camCheck && isPremium();
+    const base = `${date}_bk_${b.id}`;
+    // 이미 한 칸
+    for (const key of compKeys) {
+      if (key !== base && !(key.startsWith(base + '_') && /^\d+$/.test(key.slice(base.length + 1)))) continue;
+      const comp = state.comps[key]; const k = key === base ? 0 : Number(key.slice(base.length + 1));
+      out.push({ kind: 'book', id: b.id, key, slot: k, title: `${b.name} · ${comp.sessionTitle || ''}`, full: comp.sessionFull || '', start: comp.start || '', end: comp.end || '', note: '',
+        leisure: false, points: pts, cam, status: comp.status, sessionIdx: comp.sessionIdx, n: comp.n || 1, page: comp.page, any: !comp.start });
     }
     if (date < today) continue;
     const a = assignments(b)[date];
     if (!a) continue;
-    out.push({ kind: 'book', id: b.id, key, title: `${b.name} · ${a.session.short || a.session.title}`, sessionTitle: a.session.short || a.session.title, full: a.session.title, start: a.start, end: a.end, note: a.n > 1 ? `오늘 분량 ${a.n}회차` : '',
-      leisure: false, points: pts, cam: !!b.plan.camCheck && isPremium(), status: 'todo', sessionIdx: a.idx, n: a.n || 1, page: a.session.page, any: !a.start });
+    for (const x of [a, ...(a.extra || [])]) {
+      const key = slotKey(b, date, x.k);
+      if (state.comps[key]) continue;
+      out.push({ kind: 'book', id: b.id, key, slot: x.k, title: `${b.name} · ${x.session.short || x.session.title}`, sessionTitle: x.session.short || x.session.title, full: x.session.title, start: x.start, end: x.end, note: x.n > 1 ? `오늘 분량 ${x.n}회차` : '',
+        leisure: false, points: pts, cam, status: 'todo', sessionIdx: x.idx, n: x.n || 1, page: x.session.page, any: !x.start });
+    }
   }
   return out;
 }

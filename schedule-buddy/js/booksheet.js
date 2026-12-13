@@ -177,19 +177,20 @@ export function bookSheet() {
       <div class="row between"><h2 style="font-size:18px">${esc(b.name)}</h2><button class="icon-btn" data-act="beClose" aria-label="닫기">✕</button></div>
       <p class="lbl">${fmtMD(d)} ${DAYS[wd]}요일${a ? ` · ${esc(a.session.title)}` : ''}${t.start ? ` · ${esc(t.start)}~${esc(t.end)}` : ' · 아무 때나'}${over ? ' · 이날만 바뀐 일정' : ''}</p>
       <div class="seg col">
-        ${[['time', '이날만 시간 바꾸기'], ['skip', '이날 쉬기 (뒤 회차가 한 칸씩 밀려요)'], ['move', '다른 날로 옮기기'], ['week', `매주 ${DAYS[wd]}요일 바꾸기`]].map(([k, l]) => `<button class="${opt === k ? 'on' : ''}" data-act="beOpt" data-arg="${k}">${l}</button>`).join('')}
+        ${[['time', '이날만 시간 바꾸기'], ['skip', '미루기 (뒤 회차가 전부 한 칸씩 밀려요)'], ['move', '다른 날에 하기 (뒤 일정은 그대로)'], ['week', `매주 ${DAYS[wd]}요일 바꾸기`]].map(([k, l]) => `<button class="${opt === k ? 'on' : ''}" data-act="beOpt" data-arg="${k}">${l}</button>`).join('')}
       </div>
       ${opt === 'time' ? `
         <div class="row"><input id="be-s" class="inp" type="time" value="${esc(t.start)}" aria-label="시작"><span>~</span><input id="be-e" class="inp" type="time" value="${esc(t.end)}" aria-label="끝"></div>
         <button class="link-btn" data-act="beAny" style="align-self:flex-start">시간 없이 '아무 때나'로 하기</button>` : ''}
       ${opt === 'move' ? `
         <div class="grid2"><div class="field"><label for="be-to">옮길 날짜</label><input id="be-to" class="inp" type="date" min="${ymd()}" value="${esc(addDays(d, 1))}"></div>
-        <div class="field"><label for="be-ts">시간 (비우면 아무 때나)</label><input id="be-ts" class="inp" type="time" value="${esc(t.start)}"></div></div>` : ''}
+        <div class="field"><label for="be-ts">시간 (비우면 아무 때나)</label><input id="be-ts" class="inp" type="time" value="${esc(t.start)}"></div></div>
+        <p class="lbl">그날 원래 이 교재 공부가 있으면 그날 <b>2회차</b>를 해요 (원래 시간에 하나, 고른 시간에 하나). 없으면 그날 1회차만 해요. 뒤 일정과 끝나는 날은 그대로예요.</p>` : ''}
       ${opt === 'week' ? `
         <div class="mini-seg big">${MODES.map(([k, l]) => `<button class="${(f.wmode || rule.mode) === k ? 'on' : ''}" data-act="beWMode" data-arg="${k}">${l}</button>`).join('')}</div>
         ${(f.wmode || rule.mode) === 'time' ? `<div class="row"><input id="bw-s" class="inp" type="time" value="${esc(rule.start || '19:30')}" aria-label="시작"><span>~</span><input id="bw-e" class="inp" type="time" value="${esc(rule.end || '20:10')}" aria-label="끝"></div>` : ''}
         <p class="lbl">교재 계획의 요일 설정이 바뀌고, 앞으로의 ${DAYS[wd]}요일 일정이 모두 다시 짜여요.</p>` : ''}
-      ${opt === 'skip' ? '<p class="lbl">이날 할 회차는 다음 공부하는 날로 미뤄지고, 끝나는 날이 하루 늦어질 수 있어요.</p>' : ''}
+      ${opt === 'skip' ? '<p class="lbl">이날 할 회차부터 뒤 회차가 전부 다음 공부하는 날로 한 칸씩 밀려요. 끝나는 날이 늦어질 수 있어요.</p>' : ''}
       <button class="btn primary full big-btn" data-act="beSave">저장하고 계획에 반영</button>
       ${over ? '<button class="btn ghost full" data-act="beReset">이날을 원래 계획대로</button>' : ''}
       <button class="btn soft full" data-act="beAll">📘 교재 계획 전체 바꾸기 (진도 탭에서)</button>
@@ -226,12 +227,12 @@ export function bookSheetHandlers() {
           done('이날 시간을 바꿨어요');
         } else if (f.opt === 'skip') {
           await setOverride(f.bookId, f.date, { skip: true });
-          done('이날은 쉬어요. 뒤 회차를 한 칸씩 미뤘어요');
+          done('미뤘어요. 뒤 회차가 한 칸씩 밀려요');
         } else if (f.opt === 'move') {
           const to = g('be-to').value; const ts = g('be-ts').value;
           if (!to || to === f.date) { el.disabled = false; toast('옮길 날짜를 골라주세요'); return; }
-          await moveSession(f.bookId, f.date, to, ts ? { start: ts, end: '' } : { any: true });
-          done(`${fmtMD(to)}로 옮겼어요`);
+          const two = await moveSession(f.bookId, f.date, to, ts ? { start: ts, end: '' } : { any: true });
+          done(two ? `${fmtMD(to)}에 2회차를 하도록 했어요` : `${fmtMD(to)}에 하도록 옮겼어요`);
         } else {
           const wd = parseYmd(f.date).getDay();
           const b = state.books.find((x) => x.id === f.bookId);
