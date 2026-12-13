@@ -24,8 +24,8 @@ export function planFormSection(bf) {
       ${tp.err ? `<p class="err">${esc(tp.err)}</p>` : ''}
     </div>
     <div class="field"><label for="b-units">단원과 회차 (목차)</label>
-      <textarea id="b-units" class="inp area" rows="8" placeholder="단원 이름과 시작 쪽, 회차는 '-'로 시작\n예)\n1. 곱셈 6\n- (세 자리 수)×(한 자리 수) (1)\n- (세 자리 수)×(한 자리 수) (2)\n2. 나눗셈 40\n- (몇십)÷(몇)">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
-      <p class="lbl">회차를 적으면 하루에 한 회차씩 배정해요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
+      <textarea id="b-units" class="inp area" rows="8" placeholder="단원 이름, 시작 쪽, 회차 수\n예)\n1 큰 수 6 (5회차)\n2 각도 34 (5회차)\n3 곱셈과 나눗셈 64 (6회차)">${esc(bf._unitText ?? unitText(bf.units))}</textarea>
+      <p class="lbl">회차 수를 적으면 1-1, 1-2…처럼 번호로 하루에 한 회차씩 배정해요. 회차 수를 안 적은 단원은 쪽수로 나눠요. <b>목차가 큰 의미 없는 문제집은 비워 두세요.</b> 끝낼 날짜까지 하루 몇 쪽씩 할지 저절로 나눠요. (예: 180쪽 문제집을 1월 31일까지, 평일마다 하면 → 하루 5쪽)</p></div>
     <div class="field"><label>단원마다 추가로 하는 것</label>
       <div class="row wrap">
         ${['응용력 기르기', '단원평가'].map((x) => `<button class="chip-sel ${ex.includes(x) ? 'on' : ''}" data-act="bfExtra" data-arg="${x}" aria-pressed="${ex.includes(x)}">${x}</button>`).join('')}

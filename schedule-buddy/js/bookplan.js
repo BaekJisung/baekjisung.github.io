@@ -46,7 +46,7 @@ export const hasExtra = (list, x) => (list || []).some((y) => exKey(y) === exKey
 // 목차나 추가 활동을 고쳤을 때, 이미 한 회차를 제목으로 찾아 새 번호로 옮겨요
 export function remapSessions(oldB, newB) {
   const os = sessionsOf(oldB), ns = sessionsOf(newB);
-  const key = (s) => exKey(s.title);
+  const key = (s) => exKey(s.short || s.title); // 1-1, 1단원 단원평가처럼 번호로 맞춰요 (제목을 지워도 그대로)
   const map = []; let p = 0;
   os.forEach((s, i) => { let j = p; while (j < ns.length && key(ns[j]) !== key(s)) j++; if (j < ns.length) { map[i] = j; p = j + 1; } else map[i] = null; });
   const sessDone = map.slice(0, Math.min(oldB.sessDone || 0, os.length)).filter((j) => j != null).length;
@@ -75,7 +75,7 @@ export function sessionsOf(b) {
     const un = (String(u.name).match(/^\s*(\d+)/) || [])[1] || String(ui + 1); // 단원 번호
     const lessons = (u.lessons || []).filter(Boolean);
     if (lessons.length) {
-      lessons.forEach((l, li) => out.push({ unit: ui, un, li: li + 1, title: `${un}-${li + 1} ${l}`, short: `${un}-${li + 1}`, cell: `${un}-${li + 1}`, page: Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 }));
+      lessons.forEach((l, li) => out.push({ unit: ui, un, li: li + 1, title: /^\d+$/.test(String(l).trim()) ? `${un}-${li + 1}` : `${un}-${li + 1} ${l}`, short: `${un}-${li + 1}`, cell: `${un}-${li + 1}`, page: Math.round(u.start + ((end - u.start + 1) * (li + 1)) / lessons.length) - 1 }));
     } else chunk(u.name, u.start, end, ui);
     extras.forEach((x) => out.push({ unit: ui, un, title: `${u.name} · ${x}`, short: `${un}단원 ${x}`, cell: x, page: end, extra: true }));
   });
@@ -322,11 +322,13 @@ export function parseUnitText(text, total) {
   (text || '').split(/\n+/).forEach((line) => {
     const t = line.trim(); if (!t) return;
     if (/^[-·•*]/.test(t)) { if (units.length) units[units.length - 1].lessons.push(t.replace(/^[-·•*]\s*/, '')); return; }
-    const m = t.match(/^(.*?)[\s.·:~-]*(\d{1,4})\s*(쪽|p|페이지)?\s*$/i);
+    const cm = t.match(/\s*\(?\s*(\d{1,2})\s*회차\s*\)?\s*$/);
+    const body = cm ? t.slice(0, cm.index) : t;
+    const m = body.match(/^(.*?)[\s.·:~-]*(\d{1,4})\s*(쪽|p|페이지)?\s*$/i);
     if (!m) return;
     const name = m[1].replace(/[\s.·:~-]+$/, '').trim();
     const start = Number(m[2]);
-    if (name && start >= 1 && (!total || start <= total)) units.push({ name, start, lessons: [] });
+    if (name && start >= 1 && (!total || start <= total)) units.push({ name, start, lessons: cm ? Array.from({ length: Number(cm[1]) }, (_, k) => String(k + 1)) : [] });
   });
   return units.sort((a, b) => a.start - b.start);
 }
@@ -362,7 +364,7 @@ export function parseTocPaste(text) {
     if (lesson) {
       const u = units[units.length - 1];
       if (!u.start) { const p = pickPage(pend); if (p) u.start = p; }
-      u.lessons.push(k.t);
+      u.lessons.push(String(u.lessons.length + 1)); // 제목 없이 번호만
       pend = []; return;
     }
     // 단원 제목
@@ -380,9 +382,9 @@ export function parseTocPaste(text) {
 }
 // 단원 줄인데 시작 쪽이 없는 줄 (저장 전에 알려줘요)
 export function missingStart(text) {
-  return (text || '').split(/\n+/).map((l) => l.trim()).find((t) => t && !/^[-·•*]/.test(t) && !/(\d{1,4})\s*(쪽|p|페이지)?\s*$/i.test(t)) || '';
+  return (text || '').split(/\n+/).map((l) => l.trim()).find((t) => t && !/^[-·•*]/.test(t) && !/(\d{1,4})\s*(쪽|p|페이지)?\s*$/i.test(t.replace(/\s*\(?\s*\d{1,2}\s*회차\s*\)?\s*$/, ''))) || '';
 }
-export const unitText = (units) => (units || []).map((u) => [u.start ? `${u.name} ${u.start}` : `${u.name} (시작 쪽?)`].concat((u.lessons || []).map((l) => `- ${l}`)).join('\n')).join('\n');
+export const unitText = (units) => (units || []).map((u) => `${u.name} ${u.start || '(시작 쪽?)'}${(u.lessons || []).length ? ` (${u.lessons.length}회차)` : ''}`).join('\n'); // 회차는 번호(1-1, 1-2…)로만 써서 제목은 적지 않아요
 
 // 하루 몇 쪽(회차 없는 단원용)을 끝날 날짜에 맞춰 계산
 export function autoPps(b) {

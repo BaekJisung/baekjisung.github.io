@@ -767,6 +767,7 @@ function bookCheck(bf, step) {
   if (step === 'amount' && !(Number(bf.daily.per) > 0)) return '하루 분량을 숫자로 넣어 주세요.';
   if (step === 'pages') { if (!(Number(bf.total) > 0)) return '전체 쪽수를 숫자로 넣어 주세요.'; if (Number(bf.done) > Number(bf.total)) return '지금까지 한 쪽수가 전체 쪽수보다 많아요.'; }
   if (step === 'due' && !bf.due) return '끝낼 날짜를 정해 주세요.';
+  if (step === 'units' && missingStart(bf._unitText || '')) return `'${missingStart(bf._unitText).replace(' (시작 쪽?)', '').replace(/\s*\(\d+회차\)$/, '')}' 단원의 시작 쪽을 적어 주세요.`;
   if (step === 'units' && (bf._unitText || '').trim() && !unitsFromForm(bf, Number(bf.total)).length) return '단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어 주세요.';
   if (step === 'days') {
     wkToPlan(bf);
@@ -856,7 +857,7 @@ function bookHandlers() {
       if (!(Number(data.total) > 0)) return fail('전체 쪽수를 숫자로 넣어주세요.');
       if (Number(data.done) > Number(data.total)) return fail('지금 한 쪽수가 전체 쪽수보다 많아요.');
       if (!data.due) return fail('끝낼 날짜를 정해주세요.');
-      { const miss = missingStart(bf._unitText || ''); if (miss) return fail(`'${miss.replace(' (시작 쪽?)', '')}' 단원의 시작 쪽을 적어 주세요.`); }
+      { const miss = missingStart(bf._unitText || ''); if (miss) return fail(`'${miss.replace(' (시작 쪽?)', '').replace(/\s*\(\d+회차\)$/, '')}' 단원의 시작 쪽을 적어 주세요.`); }
       data.units = unitsFromForm(bf, Number(data.total));
       if ((bf._unitText || '').trim() && !data.units.length) return fail('단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어주세요.');
       if (bf.plan && bf.plan.on) {
