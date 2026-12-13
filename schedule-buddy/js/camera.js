@@ -53,7 +53,7 @@ export function openCamera({ title, onSend, onSkip }) {
       navigator.mediaDevices && navigator.mediaDevices.getUserMedia
         ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false })
           .then((s) => { stream = s; video.srcObject = s; video.play().catch(() => {}); guide.textContent = '책을 네모 안에 맞추고 시작을 누르세요'; }) // 아이폰은 play()를 불러야 화면이 나올 때가 있어요
-          .catch(() => { guide.textContent = '카메라를 쓸 수 없어요. 설정에서 카메라를 허용하거나, 아래 “사진 없이 완료하기”를 눌러주세요.'; })
+          .catch(() => { guide.textContent = '카메라를 쓸 수 없어요. 아이폰 설정 → 스케줄버디(또는 Safari) → 카메라를 허용해 주세요. 이 숙제는 사진을 찍어야 완료할 수 있어요.'; })
         : (guide.textContent = '이 기기에서는 카메라를 쓸 수 없어요.');
     }
     drawStrip();

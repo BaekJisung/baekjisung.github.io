@@ -207,8 +207,8 @@ export function childView() {
       if (it.cam) {
         openCamera({
           title: it.title,
-          onSend: async ({ frames, hi, range }) => { await saveCheck(it, dateOf(it.key) > ymd() ? dateOf(it.key) : ymd(), frames, range, hi); await finish(null); },
-          onSkip: async () => { try { await finish(null); } catch (e) { console.error(e); toast('저장하지 못했어요'); } }
+          onSend: async ({ frames, hi, range }) => { if (!frames || !frames.length) throw new Error('no photo'); await saveCheck(it, dateOf(it.key) > ymd() ? dateOf(it.key) : ymd(), frames, range, hi); await finish(null); }
+          // 부모님이 사진 확인을 켠 할 일은 사진 없이(말로만) 끝낼 수 없어요
         });
         return;
       }
