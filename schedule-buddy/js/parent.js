@@ -181,6 +181,8 @@ function arrivalLog() {
   </div>`;
 }
 
+// 오늘 할 일 목록은 글자만 (책·야구공 같은 이모티콘 빼기)
+const noEmo = (t) => String(t || '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/^[ \t]+/gm, '').replace(/ {2,}/g, ' ').trim();
 function todayTab() {
   const all = itemsFor(ymd());
   const items = all;
@@ -207,7 +209,7 @@ function todayTab() {
       ${items.length ? items.map((i) => `
         <div class="list-item subj" style="--c:${strongOf(i)}">
           <div class="time">${esc(i.start || '언제든')}</div>
-          <div class="grow"><p class="big">${esc(i.title)}</p>${i.note ? `<p class="lbl">${esc(i.note)}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">📘 교재 계획</p>' : ''}${i.changed ? '<p class="lbl">🔁 이날만 바뀐 일정</p>' : ''}${studyMins(i.key) ? `<p class="lbl">⏱ 공부 ${studyMins(i.key)}분</p>` : ''}
+          <div class="grow"><p class="big">${esc(noEmo(i.title))}</p>${i.note ? `<p class="lbl">${esc(noEmo(i.note))}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">교재 계획</p>' : ''}${i.changed ? '<p class="lbl">이날만 바뀐 일정</p>' : ''}${studyMins(i.key) ? `<p class="lbl">공부 ${studyMins(i.key)}분</p>` : ''}
             ${photoRow(i)}</div>
           ${i.leisure ? `<span class="chip purple">놀이 ~${esc(i.end)}</span>`
             : i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">완료 확인${i.points ? ' +' + i.points : ''}</button>`
