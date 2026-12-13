@@ -482,7 +482,8 @@ export function bookCards(canEdit) {
     let st, cls, pct, left, right;
     if (planned) { // 메인 스케줄에 넣은 교재는 회차 기준 하나로만
       const ps = planSummary(b);
-      [st, cls] = ps.done >= ps.total && ps.total ? ['완료', 'green'] : ps.late ? ['늦어짐', 'orange'] : ['목표대로', 'blue'];
+      const goal = b.due ? `목표 : ${Number(b.due.slice(5, 7))}/${Number(b.due.slice(8, 10))}` : '목표 없음';
+      [st, cls] = ps.done >= ps.total && ps.total ? ['완료', 'green'] : [goal, ps.late ? 'orange' : 'blue']; // 늦어질 것 같으면 주황
       if (pageMode(b)) { // 목차 없는 교재는 쪽수로 보여줘요
         const pg = ps.done >= ps.total ? b.total : pagesDone(b);
         pct = b.total ? Math.round((pg / b.total) * 100) : 0;
