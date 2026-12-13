@@ -113,6 +113,7 @@ export function parentView(ctx) {
     reviewToggle: () => { state.ui.reviewOpen = !state.ui.reviewOpen; rerender(); },
     revSet: async (el) => { const [k, v] = el.dataset.arg.split('|'); try { await setReview(ymd(), [k], v); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
     revAll: async (el) => { const keys = reviewable(itemsFor(ymd())).map((i) => i.key); try { await setReview(ymd(), keys, el.dataset.arg); toast(el.dataset.arg === 'carry' ? '내일 밀린 숙제로 남겨요' : '오늘 것은 넘어가요'); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
+    arriveSeen: async (el) => { const d = ymd(); const cur = (kidDoc().arriveSeen || {})[d] || []; try { await saveKidFields(state.kid, { arriveSeen: { [d]: [...new Set([...cur, el.dataset.arg])] } }); } catch (e) { console.error(e); toast('저장하지 못했어요'); } },
     revFold: (el) => { const d = ymd(); const on = el.dataset.arg === '1'; try { if (on) localStorage.setItem(revKey(d), '1'); else localStorage.removeItem(revKey(d)); } catch (e) { ui._rvFold = { ...(ui._rvFold || {}), [d]: on }; } rerender(); },
     revDefault: async () => { try { await saveKidFields(state.kid, { reviewDefault: reviewDefault() === 'carry' ? 'skip' : 'carry' }); } catch (e) { toast('저장하지 못했어요'); } },
     teacherOk: async (el) => { try { await setTeacherSeen(el.dataset.arg, ymd()); toast('확인했어요'); } catch (e) { toast('저장하지 못했어요'); } },
@@ -170,10 +171,12 @@ function arrivalLog() {
   const expect = itemsFor(today).filter((i) => i.arrive);
   if (!list.length && !expect.length) return '';
   const nowM = new Date().getHours() * 60 + new Date().getMinutes();
-  const missing = expect.filter((i) => { const st = Number(i.start.split(':')[0]) * 60 + Number(i.start.split(':')[1]); return nowM > st + 15 && !state.arrivals[`${today}_${i.id}_arrive`]; });
+  const seen = (kidDoc().arriveSeen || {})[today] || []; // 부모가 확인하고 지운 것
+  const missing = expect.filter((i) => { const st = Number(i.start.split(':')[0]) * 60 + Number(i.start.split(':')[1]); return nowM > st + 15 && !state.arrivals[`${today}_${i.id}_arrive`] && !seen.includes(i.id); });
+  if (!list.length && !missing.length && expect.every((i) => seen.includes(i.id))) return '';
   return `<div class="card"><h2>오늘 도착 기록</h2>
     ${list.map((a) => `<div class="list-item"><div class="time">${esc(a.atHM || '')}</div><span class="dot ${a.type === 'arrive' ? 'green' : 'blue'}"></span><p class="grow" style="margin:0">${esc(a.title)} ${a.type === 'arrive' ? '도착' : '끝, 출발'}</p><span class="lbl">직접 알림</span></div>`).join('')}
-    ${missing.map((i) => `<div class="list-item"><div class="time">${esc(i.start)}</div><span class="dot orange"></span><p class="grow" style="margin:0">${esc(i.title)} · 아직 도착 알림이 없어요</p></div>`).join('')}
+    ${missing.map((i) => `<div class="list-item"><div class="time">${esc(i.start)}</div><span class="dot orange"></span><p class="grow" style="margin:0">${esc(i.title)} · 아직 도착 알림이 없어요</p><button class="btn soft small" data-act="arriveSeen" data-arg="${esc(i.id)}">확인</button></div>`).join('')}
     ${!list.length && !missing.length ? '<p class="lbl">도착을 물어보는 일정이 시작되면 여기에 기록돼요.</p>' : ''}
   </div>`;
 }
