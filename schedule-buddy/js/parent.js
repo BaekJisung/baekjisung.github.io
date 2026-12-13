@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { perText, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { perText, isTextPer, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -629,14 +629,14 @@ function teacherField(bf) {
 function dailyFields(bf) {
   const d = bf.daily || (bf.daily = { per: 10, unit: '쪽', prefix: '', start: '' });
   return `<div class="grid2">
-      <div class="field"><label for="d-per">하루 분량</label><input id="d-per" class="inp" type="number" inputmode="numeric" min="1" value="${esc(d.per)}"></div>
+      <div class="field"><label for="d-per">하루 분량</label><input id="d-per" class="inp" value="${esc(d.per)}" placeholder="예: 10, 1과, B 61~70" maxlength="20"></div>
       <div class="field"><label>단위</label><div class="row wrap">${['쪽', '장', '개', '번', '하루분', '하루치'].map((u) => `<button class="chip-sel ${d.unit === u ? 'on' : ''}" data-act="bfUnit" data-arg="${u}">${u}</button>`).join('')}</div></div>
     </div>
     <div class="grid2">
       <div class="field"><label for="d-prefix">앞 글자 <span class="opt">(선택)</span></label><input id="d-prefix" class="inp" value="${esc(d.prefix || '')}" placeholder="예: C, Day" maxlength="10"></div>
       <div class="field"><label for="d-start">시작 번호 <span class="opt">(선택)</span></label><input id="d-start" class="inp" type="number" inputmode="numeric" min="1" value="${esc(d.start || '')}" placeholder="예: 41"></div>
     </div>
-    <p class="lbl">번호를 넣으면 날마다 이어서 매겨요. 예: 하루 10쪽, C 41부터 → 월 C 41~50, 화 C 51~60 … 끝내는 날은 없어요.</p>`;
+    <p class="lbl">하루 분량을 글로 적으면(예: 1과) 날마다 그대로 보여요. 숫자를 적고 번호를 넣으면 날마다 이어서 매겨요. 예: 하루 10쪽, C 41부터 → 월 C 41~50, 화 C 51~60 … 끝내는 날은 없어요.</p>`;
 }
 
 // ---------- 교재 등록: 한 화면에 하나씩 (일정 추가와 같은 방식) ----------
@@ -778,7 +778,7 @@ function bookCheck(bf, step) {
   if (step === 'when') { if (!bf._whenMode) return '이미 스케줄에 있는지, 새 시간인지 골라 주세요.'; if (bf._whenMode === 'sched' && !isLinked(bf.plan)) return '어떤 일정 시간에 할지 골라 주세요.'; }
   const p = bf.plan;
   if (step === 'name' && !(bf.name || '').trim()) return '교재 이름을 적어 주세요.';
-  if (step === 'amount' && !(Number(bf.daily.per) > 0)) return '하루 분량을 숫자로 넣어 주세요.';
+  if (step === 'amount' && !(Number(bf.daily.per) > 0) && !isTextPer(bf.daily.per)) return '하루 분량을 넣어 주세요.';
   if (step === 'pages') { if (!(Number(bf.total) > 0)) return '전체 쪽수를 숫자로 넣어 주세요.'; if (Number(bf.done) > Number(bf.total)) return '지금까지 한 쪽수가 전체 쪽수보다 많아요.'; }
   if (step === 'split' && !bf.split) return '목차(회차)로 할지, 쪽수로 할지 골라 주세요.';
   if (step === 'due' && !bf.due) return '끝낼 날짜를 정해 주세요.';
@@ -858,12 +858,12 @@ function bookHandlers() {
         const err = document.getElementById('b-err');
         const fail = (m) => { err.textContent = m; err.hidden = false; err.scrollIntoView({ block: 'center' }); };
         if (!(bf.name || '').trim()) return fail('교재 이름을 적어주세요.');
-        if (!(Number(bf.daily.per) > 0)) return fail('하루 분량을 숫자로 넣어주세요.');
+        if (!(Number(bf.daily.per) > 0) && !isTextPer(bf.daily.per)) return fail('하루 분량을 넣어주세요.');
         const linked = linkIds(bf).length;
         if (!linked && !Object.values(bf.plan.week).some((r) => r.mode !== 'off')) return fail('하는 요일을 하루 이상 정해주세요.');
         const bad = !linked && Object.entries(bf.plan.week).find(([, r]) => r.mode === 'time' && !r.start);
         if (bad) return fail(`${DAYS[bad[0]]}요일 시작 시간을 넣어주세요.`);
-        const data = { name: bf.name, total: 1, done: 0, due: '', kind: 'daily', daily: { per: Number(bf.daily.per), unit: bf.daily.unit || '쪽', prefix: bf.daily.prefix || '', start: Number(bf.daily.start) || 0 }, teacher: bf.teacher, plan: { ...bf.plan, on: true } };
+        const data = { name: bf.name, total: 1, done: 0, due: '', kind: 'daily', daily: { per: isTextPer(bf.daily.per) ? String(bf.daily.per).trim() : Number(bf.daily.per), unit: bf.daily.unit || '쪽', prefix: bf.daily.prefix || '', start: Number(bf.daily.start) || 0 }, teacher: bf.teacher, plan: { ...bf.plan, on: true } };
         try { const bid = await saveBook(data, bf.id); state.ui.bookForm = null; if (bid) warnOverlap('bk_' + bid); toast('저장했어요. 요일마다 하루 분량을 오늘 할 일에 넣었어요'); rerender(); }
         catch (e) { console.error(e); fail('저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); }
         return;
