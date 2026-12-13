@@ -212,7 +212,7 @@ export function bookTableRows(b) {
 }
 
 // 진도 카드 안: 오늘 할 일만 보이고, 나머지 날짜는 접었다 펴기
-export function bookDailyInline(b) {
+export function bookDailyInline(b, right = '') {
   const { rows, units } = bookTableRows(b);
   const study = rows.filter((r) => !r.rest);
   if (!study.length) return '';
@@ -224,15 +224,15 @@ export function bookDailyInline(b) {
   const line = (r) => {
     if (r.rest) return `<div class="bd-row rest"><span class="bd-d">${md(r.date)}</span><span class="grow">🌴 ${esc(r.title)} · 공부 없음 (~${fmtMD(r.until)})</span></div>`;
     const u = units[r.unit];
-    const st = r.done === 'approved' ? '<span class="chip green">✓ 확인</span>' : r.done ? `<span class="chip blue">${r.early ? '미리 함' : '완료'}</span>` : r.date < today ? '<span class="chip orange">못 함</span>' : '';
+    const st = r.done === 'approved' ? '<span class="chip green bd-st">완료 ✓</span>' : r.done ? `<span class="chip blue bd-st">완료${r.early ? ' (미리)' : ''}</span>` : r.date < today ? '<span class="chip orange bd-st">못 함</span>' : '';
     return `<div class="bd-row ${r.date === today ? 'today' : ''} ${r.done ? 'done' : ''}"><span class="bd-d">${md(r.date)}</span>
       <span class="grow"><b>${esc(r.todo)}</b>${u ? `<span class="lbl"> · ${esc(u.name)}</span>` : ''}</span>${st}</div>`;
   };
   const upcoming = rows.filter((r) => r.date !== today || r.rest);
   return `<div class="bd">
     ${todayRows.length ? todayRows.map(line).join('') : `<p class="lbl bd-none">오늘은 이 교재 공부가 없어요${next ? ` · 다음은 ${fmtMD(next.date)}(${DAYS[parseYmd(next.date).getDay()]}) ${esc(next.todo)}` : ''}</p>`}
-    ${upcoming.length ? `<button class="link-btn bd-tg" data-act="dailyToggle" data-arg="${esc(b.id)}">${open ? '접기 ▲' : `전체 일정 펼치기 (${study.length}일) ▼`}</button>
-      ${open ? `<div class="bd-list">${rows.map(line).join('')}</div>` : ''}` : ''}
+    <div class="row between bd-bar">${upcoming.length ? `<button class="link-btn bd-tg" data-act="dailyToggle" data-arg="${esc(b.id)}">${open ? '접기 ▲' : `전체 일정 펼치기 (${study.length}일) ▼`}</button>` : '<span></span>'}<span class="row bd-acts">${right}</span></div>
+    ${open && upcoming.length ? `<div class="bd-list">${upcoming.map(line).join('')}</div>` : ''}
   </div>`;
 }
 

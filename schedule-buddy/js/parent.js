@@ -504,7 +504,7 @@ export function bookCards(canEdit) {
       <div class="bar"><div style="width:${pct}%"></div></div>
       <div class="row between wrap"><p class="lbl">${left}</p><p class="lbl">${right}</p></div>
       ${planned ? '' : planSummaryHtml(b)}
-      ${hasPlan(b) ? bookDailyInline(b) : unitList(b)}
+      ${hasPlan(b) ? bookDailyInline(b, canEdit ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button><button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : '') : unitList(b)}
       ${state.ui.logBook === b.id ? `
         <div class="row">
           <label for="log-${esc(b.id)}" class="lbl">몇 쪽까지 했나요?</label>
@@ -512,12 +512,11 @@ export function bookCards(canEdit) {
           <button class="btn primary" data-act="logSave" data-arg="${esc(b.id)}">저장</button>
         </div>` : `
         <div class="row">
-          ${hasPlan(b) ? `<button class="btn soft small grow" data-act="bookTableOpen" data-arg="${esc(b.id)}">📋 일일 스케줄표</button>` : ''}
           ${!canEdit && planned ? (() => { const nx = nextAhead(b); return nx ? `<button class="btn soft small grow" data-act="done" data-arg="${esc(nx.date + '_bk_' + b.id)}">⏩ 미리 했어요 · ${DAYS[parseYmd(nx.date).getDay()]} ${esc(nx.session.cell || nx.session.short || '')}</button>` : ''; })() : ''}
           <button class="btn soft small grow" data-act="histOpen" data-arg="${esc(b.id)}">📖 공부 기록</button>
           ${planned ? '' : `<button class="btn soft small grow" data-act="logOpen" data-arg="${esc(b.id)}">진도 기록</button>`}
-          ${canEdit ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}
-          ${canEdit ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
+          ${canEdit && !planned ? `<button class="btn ghost small" data-act="${isPremium() ? 'keyOpen' : 'upsellOpen'}" data-arg="${esc(b.id)}">${isPremium() ? '🔑' : '🔒'} 정답지${state.keys[b.id] ? ' ✓' : ''}</button>` : ''}
+          ${canEdit && !planned ? `<button class="btn ghost small" data-act="editBook" data-arg="${esc(b.id)}">수정</button>` : ''}
         </div>`}
     </div>`;
   }).join('') + bookTable(!canEdit);

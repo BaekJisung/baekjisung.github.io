@@ -663,3 +663,7 @@ input[type=date].inp, input[type=time].inp { min-width: 0; width: 100%; max-widt
 .ahead { font-weight: 700; }
 .ahead.up { color: #15803D; }
 .ahead.down { color: #C2410C; }
+.bd-bar { margin-top: 6px; align-items: center; gap: 8px; }
+.bd-bar .bd-tg { margin-top: 0; }
+.bd-acts { gap: 6px; flex: 0 0 auto; }
+.bd-st { flex: 0 0 auto; font-weight: 700; }
