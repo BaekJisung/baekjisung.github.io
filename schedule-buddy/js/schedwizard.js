@@ -29,6 +29,9 @@ const NAME_HINTS = {
 const myCats = () => (kidDoc().wzCats || []).map((c) => [c.id, c.emoji || '⭐', c.label, { type: c.type === 'leisure' ? 'leisure' : 'study', kind: c.type === 'leisure' ? 'leisure' : 'study' }, true]);
 const allCats = () => [...CATS, ...myCats()];
 const myNames = (cat) => ((kidDoc().wzNames || {})[cat] || []);
+const hiddenNames = (cat) => ((kidDoc().wzNamesHide || {})[cat] || []);
+// 내가 추가한 이름 + 지우지 않은 기본 이름
+const nameList = (cat) => [...myNames(cat), ...(NAME_HINTS[cat] || []).filter((n) => !myNames(cat).includes(n) && !hiddenNames(cat).includes(n))];
 const catOf = (fm) => allCats().find((c) => c[0] === fm.cat) || null;
 const isLeisure = (fm) => fm.type === 'leisure';
 const plain = (fm) => ['school', 'etc'].includes(fm.kind); // 포인트·교재·사진 확인이 필요 없는 일정
@@ -77,8 +80,10 @@ function stepCat(fm) {
 function stepName(fm) {
   return `<h2 class="wz-q">일정 이름을 정해 주세요</h2>
     <input id="wz-title" class="inp big-inp" value="${esc(fm.title || '')}" placeholder="예: ${esc((NAME_HINTS[fm.cat] || ['수학 학원'])[0])}" maxlength="40" enterkeyhint="next">
-    <div class="row wrap wz-hints">${[...myNames(fm.cat), ...(NAME_HINTS[fm.cat] || []).filter((n) => !myNames(fm.cat).includes(n))].map((n) => `<span class="hint-w"><button class="chip-sel ${fm.title === n ? 'on' : ''}" data-act="wzHint" data-arg="${esc(n)}">${esc(n)}</button>${myNames(fm.cat).includes(n) ? `<button class="wz-x sm" data-act="wzNameDel" data-arg="${esc(n)}" aria-label="${esc(n)} 지우기">✕</button>` : ''}</span>`).join('')}</div>
-    <p class="lbl">직접 적은 이름은 저장하면 다음부터 여기에 나와요.</p>`;
+    <div class="row wrap wz-hints">${nameList(fm.cat).map((n) => `<span class="hint-w"><button class="chip-sel ${fm.title === n ? 'on' : ''}" data-act="wzHint" data-arg="${esc(n)}">${esc(n)}</button><button class="wz-x sm" data-act="wzNameDel" data-arg="${esc(n)}" aria-label="${esc(n)} 지우기">✕</button></span>`).join('')}
+      <button class="chip-sel add" data-act="wzNameAdd">＋ 직접 추가</button></div>
+    ${fm._addName ? `<div class="wz-add card"><input id="wz-nname" class="inp" placeholder="자주 쓰는 이름 (예: 우리동네 치과)" maxlength="20"><button class="btn primary full" data-act="wzNameSave">이 이름 저장하기</button></div>` : ''}
+    <p class="lbl">✕를 누르면 목록에서 지워져요. 직접 적은 이름도 저장하면 다음부터 여기에 나와요.</p>`;
 }
 function stepWhen(fm) {
   const mode = fm.once ? 'once' : fm.range ? 'range' : 'week';
@@ -259,7 +264,21 @@ export function wizardHandlers() {
       try { await saveKidFields(state.kid, { wzCats: [...(kidDoc().wzCats || []), c] }); fm._addCat = null; fm.cat = c.id; fm.type = c.type === 'leisure' ? 'leisure' : 'study'; fm.kind = fm.type === 'leisure' ? 'leisure' : 'study'; toast('새 종류를 저장했어요'); rerender(); } catch (e) { console.error(e); toast('저장하지 못했어요'); }
     },
     wzCatDel: async (el) => { if (!confirm('이 종류를 지울까요? (이미 넣은 일정은 그대로예요)')) return; try { await saveKidFields(state.kid, { wzCats: (kidDoc().wzCats || []).filter((c) => c.id !== el.dataset.arg) }); } catch (e) { toast('지우지 못했어요'); } },
-    wzNameDel: async (el) => { const fm = readWz(); const all = { ...(kidDoc().wzNames || {}) }; all[fm.cat] = (all[fm.cat] || []).filter((n) => n !== el.dataset.arg); try { await saveKidFields(state.kid, { wzNames: all }); } catch (e) { toast('지우지 못했어요'); } },
+    wzNameDel: async (el) => {
+      const fm = readWz(); const n = el.dataset.arg;
+      const all = { ...(kidDoc().wzNames || {}) }; all[fm.cat] = (all[fm.cat] || []).filter((x) => x !== n);
+      const hide = { ...(kidDoc().wzNamesHide || {}) };
+      if ((NAME_HINTS[fm.cat] || []).includes(n)) hide[fm.cat] = [...new Set([...(hide[fm.cat] || []), n])];
+      try { await saveKidFields(state.kid, { wzNames: all, wzNamesHide: hide }); } catch (e) { toast('지우지 못했어요'); }
+    },
+    wzNameAdd: () => { const fm = readWz(); fm._addName = !fm._addName; rerender(); setTimeout(() => { const i = document.getElementById('wz-nname'); if (i) i.focus(); }, 50); },
+    wzNameSave: async () => {
+      const fm = readWz(); const i = document.getElementById('wz-nname'); const n = (i && i.value || '').trim();
+      if (!n) { toast('이름을 적어 주세요'); return; }
+      const all = { ...(kidDoc().wzNames || {}) }; all[fm.cat] = [n, ...(all[fm.cat] || []).filter((x) => x !== n)].slice(0, 12);
+      const hide = { ...(kidDoc().wzNamesHide || {}) }; hide[fm.cat] = (hide[fm.cat] || []).filter((x) => x !== n);
+      try { await saveKidFields(state.kid, { wzNames: all, wzNamesHide: hide }); fm._addName = false; fm.title = n; toast('이름을 저장했어요'); rerender(); } catch (e) { toast('저장하지 못했어요'); }
+    },
     wzWhen: (el) => {
       const fm = readWz(); const k = el.dataset.arg;
       fm.once = k === 'once' ? (fm.once || ymd()) : ''; fm.range = k === 'range';

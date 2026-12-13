@@ -764,3 +764,4 @@ button.bd-row.today { background: var(--blue-soft); }
 .wz-thead .tg-head { border: 1px solid #E5E7EB; border-radius: 10px 10px 0 0; overflow: hidden; }
 .wz-thead + * { }
 .wz-body .tg { border-top-left-radius: 0; border-top-right-radius: 0; }
+.chip-sel.add { border-style: dashed; color: var(--blue-dark); }
