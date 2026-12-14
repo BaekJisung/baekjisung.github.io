@@ -278,6 +278,12 @@ function famSettingsSheet() {
         ${ps.map((m) => `<p class="lbl">• ${esc(m.nick || m.name || '보호자')}${m.id === state.user.uid ? ' (나)' : ''}</p>`).join('')}
         ${inv && left > 0 ? `<div class="code-box"><p class="lbl">다른 보호자가 앱에서 구글 로그인 후 이 숫자를 넣어요</p><div class="code">${esc(inv.code)}</div><p class="lbl">${left}분 동안 쓸 수 있어요</p></div>`
           : '<button class="btn soft full" data-act="newCode" data-arg="parent">다른 보호자 초대 코드 만들기</button>'}</div>
+      <div class="field"><label>아이 (${state.kids.length}명)</label>
+        ${state.kids.map((k) => `<div class="row between noti-row"><span>${esc(k.emoji || '🙂')} ${esc(k.name || '아이')}</span><button class="btn ghost small del" data-act="delKidAsk" data-arg="${esc(k.id)}">지우기</button></div>
+          ${state.ui.delKid === k.id ? `<div class="warn-box">⚠️ <b>${esc(k.name || '아이')}</b>의 일정, 교재, 포인트, 보상, 숙제 사진과 ${esc(k.name || '아이')} 폰 연결을 모두 지워요. <b>되돌릴 수 없어요.</b> 다른 아이 기록은 그대로예요.
+            <button class="btn primary full" style="background:#DC2626;margin-top:8px" data-act="delKidGo" data-arg="${esc(k.id)}" ${state.ui.delKidBusy ? 'disabled' : ''}>네, ${esc(k.name || '아이')}를 지울게요</button>
+            <button class="btn ghost full" data-act="delKidCancel">취소</button>
+            ${state.ui.delKidBusy ? `<p class="grade-row"><span class="spin dark"></span> ${esc(state.ui.delKidBusy)}</p>` : ''}</div>` : ''}`).join('')}</div>
       <hr>
       <button class="btn ghost full danger" data-act="resetOpen">처음부터 다시 시작하기</button>
       ${state.ui.resetAsk ? `<div class="warn-box">⚠️ 모든 아이, 일정, 교재, 포인트, 보상, 숙제·채점, 정답지, 가족 일정, <b>아이의 폰 연결과 알림 기기</b>까지 모두 지워요. <b>되돌릴 수 없어요.</b> 다른 보호자 계정 연결은 남아요.
@@ -296,9 +302,23 @@ function docsOf(path) {
 async function wipeCol(path) {
   const ds = await docsOf(path);
   for (const d of ds) {
-    if (path[path.length - 1] === 'checks') for (let i = 0; i < 10; i++) await deleteDoc(doc(db, ...path, d.id, 'pages', 'p' + i)).catch(() => {});
+    if (path[path.length - 1] === 'checks') for (let i = 0; i < 16; i++) await deleteDoc(doc(db, ...path, d.id, 'pages', 'p' + i)).catch(() => {});
     await deleteDoc(d.ref).catch(() => {});
   }
+}
+// 아이 한 명만 지우기: 그 아이의 일정·교재·포인트·사진 등 기록과 그 아이 폰 연결
+async function deleteKidAll(kidId) {
+  const f = fid();
+  const k = state.kids.find((x) => x.id === kidId) || {};
+  const step = (t) => { state.ui.delKidBusy = t; rerender(); };
+  for (const c of KID_COLS) { step(`${k.name || '아이'} 기록 지우는 중…`); await wipeCol(['families', f, 'kids', kidId, c]); }
+  step('아이의 폰 연결 지우는 중…');
+  const mem = await docsOf(['families', f, 'members']);
+  for (const m of mem) { const d = m.data(); if (d.role === 'child' && d.kidId === kidId) await deleteDoc(m.ref).catch(() => {}); }
+  await deleteDoc(doc(db, 'families', f, 'kids', kidId));
+  state.ui.delKidBusy = null; state.ui.delKid = null;
+  if (state.kid === kidId) selectKid(null);
+  toast(`${k.name || '아이'}를 지웠어요`); rerender();
 }
 async function resetAll() {
   const f = fid(); const me = state.user.uid;
@@ -389,6 +409,9 @@ export function familyHandlers() {
       try { await setDoc(doc(db, 'families', fid(), 'members', state.user.uid), { mute }, { merge: true }); } catch (e) { toast('저장하지 못했어요'); }
     },
     driverSet: async (el) => { try { await saveFamilyFields({ driver: el.dataset.arg || null }); } catch (e) { toast('저장하지 못했어요'); } },
+    delKidAsk: (el) => { ui.delKid = el.dataset.arg; rerender(); },
+    delKidCancel: () => { ui.delKid = null; rerender(); },
+    delKidGo: async (el) => { el.disabled = true; try { await deleteKidAll(el.dataset.arg); } catch (e) { console.error(e); state.ui.delKidBusy = null; toast('지우다가 멈췄어요. 다시 눌러 주세요'); rerender(); } },
     resetOpen: () => { ui.resetAsk = true; rerender(); },
     resetCancel: () => { ui.resetAsk = false; rerender(); },
     resetGo: async (el) => { el.disabled = true; try { await resetAll(); } catch (e) { console.error(e); toast('지우다가 멈췄어요. 다시 눌러 주세요'); state.ui.resetBusy = null; rerender(); } }
