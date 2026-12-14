@@ -19,7 +19,7 @@ import { isPremium, premiumBadge, upsellSheet, planCard, memberHandlers } from '
 import { schedSheet, schedSheetHandlers } from './schedsheet.js';
 import { parentBadges, dot } from './badges.js';
 import { overlapCard, overlapHandlers, warnOverlap } from './overlap.js';
-import { perText, isTextPer, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, computeAssign, ptsBase as dayBase, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
+import { perText, isTextPer, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, autoPps, DEFAULT_WEEK, sessionsOf, computeAssign, ptsBase as dayBase, remapSessions, missingStart, uniqExtras, fitCheck, hasPlan, targetCheck, planSummary, nextAhead, nextAheadDaily, earlyItems, pageMode, pagesDone, pagesPerDay, amt } from './bookplan.js';
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
@@ -580,6 +580,7 @@ function dailyCard(b, canEdit) {
     <div class="dw">${marks.map(([d, x]) => `<div class="dw-d ${x}"><span>${DAYS[parseYmd(d).getDay()]}</span><b>${icon2[x]}</b></div>`).join('')}</div>
     ${todayItem ? `<div class="bd-row today"><span class="bd-d">오늘</span><span class="grow"><b>${esc(todayItem.sessionTitle || todayItem.title.split(' · ').slice(1).join(' · '))}</b>${todayItem.start ? `<span class="lbl"> · ${esc(todayItem.start)}</span>` : ''}</span>${todayItem.status === 'approved' ? '<span class="chip green bd-st">완료 ✓</span>' : todayItem.status === 'done' ? '<span class="chip blue bd-st">완료</span>' : ''}</div>` : '<p class="lbl" style="margin:8px 0">오늘은 쉬는 날이에요</p>'}
     <div class="row bd-bar" style="justify-content:flex-end">
+      ${!canEdit ? (() => { const nx = nextAheadDaily(b); return nx ? `<button class="btn soft small grow" data-act="done" data-arg="${esc(nx.key)}">⏩ 미리 했어요 · ${DAYS[parseYmd(nx.date).getDay()]} ${esc(nx.sessionTitle || '')}</button>` : ''; })() : ''}
       ${canEdit ? bookBtns(b) : ''}
     </div>
   </div>`;
@@ -700,7 +701,7 @@ function bookSteps(bf) {
   const on = daily || (bf.plan && bf.plan.on);
   const st = bf.id ? [] : ['kind'];
   st.push('name');
-  if (daily) st.push('amount', 'teacher', 'when');
+  if (daily) st.push('amount', 'ahead', 'teacher', 'when');
   else {
     st.push('split');
     if (bf.split === 'session') st.push('units', 'extras', ...(bf.id ? [] : ['progress'])); // 목차(회차)로: 쪽수는 묻지 않아요
@@ -731,6 +732,9 @@ const BK_VIEWS = {
     <div class="col-btns wz-when">
       <button class="wz-opt ${bf.kind !== 'daily' ? 'on' : ''}" data-act="bfKind" data-arg=""><b>📚 문제집</b><span class="lbl">끝내는 날이 있고 목차가 있어요</span></button>
       <button class="wz-opt ${bf.kind === 'daily' ? 'on' : ''}" data-act="bfKind" data-arg="daily"><b>🔁 매일 하는 교재</b><span class="lbl">구몬이나 단어장처럼 매번 해야 하는 분량이 명확해요</span></button></div>`,
+  ahead: (bf) => `<h2 class="wz-q">다음 날 분량을 미리 하는 걸 허용할까요?</h2><p class="lbl">허용하면 오늘 분량을 끝낸 뒤 아이가 다음 공부 날 분량을 미리 하고 "미리 했어요"로 보낼 수 있어요. 미리 한 날은 완료로 표시되고 번호도 그대로 이어져요.</p>
+    <div class="col-btns wz-when"><button class="wz-opt ${bf.plan.allowAhead === true ? 'on' : ''}" data-act="bkAhead" data-arg="1"><b>⏩ 허용해요</b><span class="lbl">시간 날 때 미리 해 둘 수 있어요</span></button>
+    <button class="wz-opt ${bf.plan.allowAhead === false ? 'on' : ''}" data-act="bkAhead" data-arg="0"><b>그날 분량만 해요</b><span class="lbl">학습지처럼 날마다 나눠 하는 게 중요할 때</span></button></div>`,
   name: (bf) => `<h2 class="wz-q">교재 이름을 적어 주세요</h2>
     <input id="b-name" class="inp big-inp" value="${esc(bf.name || '')}" placeholder="${bf.kind === 'daily' ? '예: 구몬 수학, 영단어장' : '예: 수학 개념서'}" maxlength="40" enterkeyhint="next">`,
   amount: (bf) => `<h2 class="wz-q">하루에 얼마나 하나요?</h2>${dailyFields(bf)}`,
@@ -794,6 +798,7 @@ const BK_VIEWS = {
       <div class="wz-sums">
       ${row('종류', daily ? '🔁 매일 하는 교재' : '📚 문제집')}
       ${row('이름', esc(bf.name || ''))}
+      ${daily ? row('미리 하기', p.allowAhead ? '⏩ 허용' : '그날 분량만') : ''}
       ${daily ? row('하루 분량', `${esc(perText(bf.daily.per, bf.daily.unit || '쪽'))}${bf.daily.start ? ` · ${esc(bf.daily.prefix || '')} ${esc(bf.daily.start)}부터` : ''}`)
         : bf.split === 'session' ? (() => { const pe = previewEnd(bf); return row('목차', `모두 ${pe.total}회차`) + row('끝', bf.plan.noDue ? (pe.last ? `하루 ${Number(bf.plan.perDay) || 1}회차씩 · 이대로면 <b>${fmtMD(pe.last)}</b>에 끝나요` : '—') : fmtMD(bf.due)); })()
         : row('쪽수', `${esc(bf.total)}쪽 (지금 ${esc(bf.done || 0)}쪽)`) + row('끝낼 날', fmtMD(bf.due))}
@@ -848,6 +853,7 @@ function wkToPlan(bf) {
   bf.plan.week = week;
 }
 function bookCheck(bf, step) {
+  if (step === 'ahead' && typeof bf.plan.allowAhead !== 'boolean') return '미리 하기를 허용할지 골라 주세요.';
   if (step === 'when') { if (!bf._whenMode) return '이미 스케줄에 있는지, 새 시간인지 골라 주세요.'; if (bf._whenMode === 'sched' && !isLinked(bf.plan)) return '어떤 일정 시간에 할지 골라 주세요.'; }
   const p = bf.plan;
   if (step === 'name' && !(bf.name || '').trim()) return '교재 이름을 적어 주세요.';
@@ -905,6 +911,7 @@ function bookHandlers() {
     bkWhen: (el) => { const bf = readBookForm(); bf._whenMode = el.dataset.arg; if (bf._whenMode === 'new') { bf.plan.links = []; delete bf.plan.link; } rerender(); },
     bkDay: (el) => { const bf = readBookForm(); const wk = bookWk(bf); const d = Number(el.dataset.arg); if (wk.days.includes(d)) { wk.days = wk.days.filter((x) => x !== d); delete wk.dayTimes[d]; } else wk.days = [...wk.days, d]; wkToPlan(bf); rerender(); },
     bfSplit: (el) => { const bf = readBookForm(); bf.split = el.dataset.arg; rerender(); },
+    bkAhead: (el) => { const bf = readBookForm(); bf.plan.allowAhead = el.dataset.arg === '1'; rerender(); },
     bkPlan: (el) => { const bf = readBookForm(); bf.plan.on = el.dataset.arg === '1'; rerender(); },
     bkNoDue: (el) => { const bf = readBookForm(); bf.plan.noDue = el.dataset.arg === '1'; if (bf.plan.noDue) bf.due = ''; rerender(); },
     bkPerDay: (el) => { const bf = readBookForm(); bf.plan.perDay = Number(el.dataset.arg); rerender(); },

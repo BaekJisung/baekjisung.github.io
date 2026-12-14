@@ -387,6 +387,18 @@ export function nextAhead(b) {
   const d = Object.keys(a).filter((x) => x > today).sort()[0];
   return d ? { date: d, ...a[d], key: slotKey(b, d, a[d].k || 0) } : null;
 }
+// 매일 하는 교재: 부모님이 미리 하기를 허용했을 때, 오늘 분량을 끝냈으면 다음 공부 날 분량
+export function nextAheadDaily(b) {
+  if (!dailyOn(b) || !(b.plan && b.plan.allowAhead)) return null;
+  const today = ymd();
+  const t = bookItems(today).find((i) => i.id === b.id);
+  if (t && t.status === 'todo') return null;
+  for (let d = addDays(today, 1), g = 0; g < 21; d = addDays(d, 1), g++) {
+    const it = bookItems(d).find((i) => i.id === b.id);
+    if (it && it.status === 'todo') return { date: d, ...it };
+  }
+  return null;
+}
 // 앞날 것을 미리 해서 부모 확인을 기다리는 교재
 export function earlyItems() {
   const today = ymd(); const out = [];
