@@ -2,7 +2,7 @@
 import { listen, voiceSupported } from './voice.js';
 import { esc, icon } from './util.js';
 
-const MAX_FRAMES = 10;
+const MAX_FRAMES = 16;
 const W = 480; // 저장하는 사진 가로 크기
 
 export function openCamera({ title, onSend, onSkip, check }) {

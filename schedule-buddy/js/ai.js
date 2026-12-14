@@ -259,7 +259,7 @@ export async function aiCheckMissing(images, hint) {
     '- pages: 사진에 보이는 쪽 번호(모서리·아래의 인쇄된 숫자). 펼친 두 쪽이면 둘 다. 안 보이면 빈 목록. 문제 번호와 헷갈리지 마.',
     '- blanks: 답을 전혀 안 쓴 문제 번호. 확실히 비어 있을 때만. 개념 설명·예시는 빼. 없으면 빈 목록.'
   ].join('\n');
-  const r = await call({ kind: 'gen', purpose: 'check', prompt, schema: MISS_SCHEMA, images: images.slice(0, 10) });
+  const r = await call({ kind: 'gen', purpose: 'check', prompt, schema: MISS_SCHEMA, images: images.slice(0, 16) });
   const shots = r.shots || [];
   const seen = [...new Set(shots.flatMap((s) => s.pages || []).filter((n) => n > 0 && n < 2000))].sort((a, b) => a - b);
   const out = [];
