@@ -20,6 +20,12 @@ import { confettiFrom, floatText, countUp, buzz, yay, chime } from './fx.js';
 let rec = null;
 let shownTotal = null; // 화면에 마지막으로 보여준 포인트(애니메이션용)
 
+// 빠뜨린 것 확인에 넘길 오늘 범위: 교재가 붙은 일정이면 교재마다 "교재 이름 + 오늘 분량"
+function checkHint(it) {
+  const one = (b) => { const parts = String(b.title || '').split(' · '); return [parts[0], b.sessionTitle || parts.slice(1).join(' · ')].filter(Boolean).join(' '); };
+  const list = it.books && it.books.length ? it.books.map(one) : [one(it)];
+  return list.join(', ');
+}
 // 부모님이 "다시 해 줘"로 돌려보낸 할 일 표시
 function redoNote(i) {
   if (i.status !== 'todo') return '';
@@ -222,7 +228,7 @@ export function childView() {
       if (it.cam) {
         openCamera({
           title: it.title,
-          check: async (imgs) => aiCheckMissing(imgs.map((x) => x.split(',')[1]), it.sessionTitle || it.title.split(' · ').slice(1).join(' · ') || it.title),
+          check: async (imgs) => aiCheckMissing(imgs.map((x) => x.split(',')[1]), checkHint(it)),
           onSend: async ({ frames, hi, range, missing }) => { if (!frames || !frames.length) throw new Error('no photo'); await saveCheck(it, dateOf(it.key) > ymd() ? dateOf(it.key) : ymd(), frames, range, hi, missing); await finish(null); }
           // 부모님이 사진 확인을 켠 할 일은 사진 없이(말로만) 끝낼 수 없어요
         });

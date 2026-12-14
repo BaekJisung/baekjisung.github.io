@@ -248,21 +248,32 @@ export async function aiReadHomework(images, bookName) {
 }
 
 // ================= 숙제 사진: 빠뜨린 쪽·문제 찾기 (채점은 하지 않아요) =================
-const MISS_SCHEMA = { type: 'OBJECT', properties: { shots: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
-  img: { type: 'INTEGER' }, pages: { type: 'ARRAY', items: { type: 'INTEGER' } }, blanks: { type: 'ARRAY', items: { type: 'STRING' } } } } } }, required: ['shots'] };
-// images: base64(앞 'data:' 빼고). hint: 오늘 할 범위 글 (예: "40~45쪽", "C 41~50")
+const MISS_SCHEMA = { type: 'OBJECT', properties: {
+  shots: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+    img: { type: 'INTEGER' }, homework: { type: 'BOOLEAN' }, pages: { type: 'ARRAY', items: { type: 'INTEGER' } },
+    ids: { type: 'ARRAY', items: { type: 'STRING' } }, blanks: { type: 'ARRAY', items: { type: 'STRING' } } } } },
+  notCovered: { type: 'ARRAY', items: { type: 'STRING' } } }, required: ['shots'] };
+// images: base64(앞 'data:' 빼고). hint: 오늘 할 범위 글 (예: "독해력 비문학/어휘 16~17회차", "구몬 국어, 수학 하루분", "40~45쪽")
 export async function aiCheckMissing(images, hint) {
   const prompt = [
-    '사진은 초등학생이 다 푼 숙제를 책장을 넘기며 순서대로 찍은 거야. 채점은 하지 마.',
-    `오늘 할 범위: "${String(hint || '').slice(0, 60)}"`,
+    '사진은 초등학생이 다 푼 숙제를 찍은 거야. 채점은 하지 마.',
+    `오늘 할 범위: "${String(hint || '').slice(0, 120)}"`,
     '사진마다 (img는 0부터):',
-    '- pages: 사진에 보이는 쪽 번호(모서리·아래의 인쇄된 숫자). 펼친 두 쪽이면 둘 다. 안 보이면 빈 목록. 문제 번호와 헷갈리지 마.',
-    '- blanks: 답을 전혀 안 쓴 문제 번호. 확실히 비어 있을 때만. 개념 설명·예시는 빼. 없으면 빈 목록.'
+    '- homework: 숙제한 책·학습지 쪽이 주로 찍힌 사진이면 true. 책상·전단지·다른 물건만 찍혔거나 다른 책이면 false.',
+    '- pages: 사진에 보이는 인쇄된 쪽 번호(모서리·아래 숫자). 펼친 두 쪽이면 둘 다. 안 보이면 빈 목록. 문제 번호와 헷갈리지 마. 사진 가장자리에 조금만 걸친 다른 쪽 번호는 넣지 마.',
+    '- ids: 쪽 번호 말고 보이는 식별 표시. 예: "16회", "17회", "F54a", "C 41", "국어", "수학". 없으면 빈 목록.',
+    '- blanks: 답을 전혀 안 쓴 문제 번호. 확실히 비어 있을 때만. 개념 설명·예시·지문은 빼. 없으면 빈 목록.',
+    'notCovered: 오늘 할 범위 중 어떤 사진에도 안 보이는 부분 (예: "17회", "국어", "44쪽"). 확실할 때만. 범위에 없는 건 넣지 마. 없으면 빈 목록.'
   ].join('\n');
   const r = await call({ kind: 'gen', purpose: 'check', prompt, schema: MISS_SCHEMA, images: images.slice(0, 16) });
-  const shots = r.shots || [];
-  const seen = [...new Set(shots.flatMap((s) => s.pages || []).filter((n) => n > 0 && n < 2000))].sort((a, b) => a - b);
+  const all = r.shots || [];
+  const shots = all.filter((s) => s.homework !== false);
   const out = [];
+  // 숙제가 아닌 사진 (빼도 돼요)
+  const junk = all.filter((s) => s.homework === false).map((s) => (s.img ?? 0) + 1);
+  // 번호가 하나도 안 보이는 숙제 사진 → 다시 찍기
+  const noId = shots.filter((s) => !(s.pages || []).length && !(s.ids || []).length).map((s) => (s.img ?? 0) + 1);
+  const seen = [...new Set(shots.flatMap((s) => s.pages || []).filter((n) => n > 0 && n < 2000))].sort((a, b) => a - b);
   // 쪽 번호가 건너뛴 곳 (두 장이 같이 넘어간 경우)
   const gaps = [];
   for (let i = 1; i < seen.length; i++) if (seen[i] - seen[i - 1] > 1 && seen[i] - seen[i - 1] <= 9) gaps.push([seen[i - 1] + 1, seen[i] - 1]);
@@ -276,10 +287,15 @@ export async function aiCheckMissing(images, hint) {
     } }
   }
   gaps.sort((x, y) => x[0] - y[0]).forEach(([x, y]) => out.push(x === y ? `${x}쪽 사진이 없어요` : `${x}~${y}쪽 사진이 없어요 (두 장이 같이 넘어갔을 수 있어요)`));
+  // 오늘 범위 중 안 보이는 부분 (회차·학습지 번호·과목)
+  const nc = [...new Set((r.notCovered || []).map((x) => String(x).trim()).filter(Boolean))].filter((x) => !gaps.some(([a, b]) => new RegExp(`^(${a}|${b})\\s*쪽`).test(x))).slice(0, 4);
+  nc.forEach((x) => out.push(`'${x}' 사진이 없는 것 같아요`));
   // 답이 빈 문제
   const bl = new Map();
   shots.forEach((s) => { const pg = (s.pages || [])[0] || 0; (s.blanks || []).forEach((no) => { const k = pg ? `${pg}쪽` : `${(s.img ?? 0) + 1}번째 사진`; if (!bl.has(k)) bl.set(k, new Set()); bl.get(k).add(String(no).trim()); }); });
   bl.forEach((nos, k) => out.push(`${k} ${[...nos].slice(0, 6).join(', ')}번 답이 비어 있어요`));
+  if (noId.length) out.push(`${noId.join(', ')}번째 사진에서 쪽 번호나 회차가 안 보여요. 번호가 보이게 다시 찍어 주세요`);
+  if (junk.length) out.push(`${junk.join(', ')}번째 사진은 숙제가 아닌 것 같아요 (✕로 빼도 돼요)`);
   return out;
 }
 
