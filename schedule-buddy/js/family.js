@@ -176,7 +176,7 @@ export function familyHome() {
   const now = new Date();
   const html = `
     <div class="top"><div><p class="lbl">${now.getMonth() + 1}월 ${now.getDate()}일 ${DAYS[now.getDay()]}요일</p><h1>우리 가족</h1></div>
-      <div class="row top-btns"><button class="my-all-btn" data-act="myAllOpen">📅 ${esc(myTitle())} 전체 일정</button><button class="icon-btn" data-act="famSettings" aria-label="가족 설정">⚙️</button></div></div>
+      <div class="row top-btns"><button class="my-all-btn" data-act="myAllOpen">📅 ${esc(myTitle())} 전체 일정</button><button class="icon-btn gear-btn" data-act="famSettings" aria-label="가족 설정">⚙️</button></div></div>
     <div class="content">
       ${state.kids.length ? `<div class="kid-grid">${state.kids.map((k) => { const s = kidSummary(k); return `
         <button class="kid-card" data-act="pickKid" data-arg="${esc(k.id)}" style="--k:${esc(k.color || '#2563EB')}">

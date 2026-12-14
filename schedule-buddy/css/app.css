@@ -822,3 +822,5 @@ button.bd-row.today { background: var(--blue-soft); }
 .cam-pick-big { font-size: 56px; margin: 0; }
 .cam-pick-msg { font-size: 18px; font-weight: 700; margin: 0; }
 .cam-pick .cam-file { position: relative; flex: 0 0 auto; height: 56px; min-width: 240px; width: auto; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; background: var(--blue); color: #fff; font-size: 17px; font-weight: 700; border-radius: 16px; padding: 0 24px; margin-top: 8px; }
+/* 설정 톱니바퀴: 크게 */
+.icon-btn.gear-btn { width: 56px; height: 56px; font-size: 32px; background: #EEF0F4; border-radius: 16px; }
