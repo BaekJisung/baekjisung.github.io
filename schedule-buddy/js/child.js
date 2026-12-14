@@ -308,7 +308,7 @@ export function childView() {
     <div class="sheet" role="dialog" aria-label="확인 방법 고르기">
       <div class="row between"><h2 style="font-size:18px">${esc(askIt.title)}</h2><button class="icon-btn" data-act="camAskClose" aria-label="닫기">✕</button></div>
       <p class="lbl">부모님이 확인하는 숙제예요. 어떻게 알릴까요?</p>
-      <button class="btn primary full big-btn" data-act="done" data-arg="${esc(askIt.key)}" data-how="photo">📷 사진 찍어 보내기</button>
+      <button class="btn primary full big-btn" data-act="done" data-arg="${esc(askIt.key)}" data-how="photo">📷 사진 올려서 보내기</button>
       <button class="btn soft full big-btn" data-act="done" data-arg="${esc(askIt.key)}" data-how="mom">🙋 엄마 확인 요청</button>
     </div>` : '';
   const hf = ui.hwSheet;

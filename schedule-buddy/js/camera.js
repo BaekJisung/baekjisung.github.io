@@ -1,5 +1,4 @@
-// 카메라로 숙제 확인: 책장을 넘기는 동안 바뀐 장면만 자동으로 몇 장 잡아요.
-// 영상은 저장하지 않아요. 잡은 장면은 부모님이 확인하면 지워져요.
+// 숙제 확인 사진: 폰의 카메라 앱이나 사진 보관함에서 골라 올려요 (앱 안에서 자동으로 찍지 않아요).
 import { listen, voiceSupported } from './voice.js';
 import { esc, icon } from './util.js';
 
@@ -26,88 +25,50 @@ export function openCamera({ title, onSend, onSkip, check }) {
     document.body.style.overflow = '';
   }
 
+  // 앱 안 카메라 대신 폰의 사진(카메라 앱으로 찍기 / 앨범에서 고르기)으로 올려요
   function screenLive() {
     wrap.innerHTML = `
       <div class="cam-top">
         <button class="cam-x" data-c="close" aria-label="닫기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
         <div class="grow"><p class="cam-sub">숙제 확인</p><p class="cam-title">${esc(title)}</p></div>
-        <span class="cam-badge">영상 저장 안 함</span>
       </div>
-      <div class="cam-view">
-        <video playsinline muted autoplay></video>
-        <div class="cam-frame"></div>
-        <p class="cam-guide" id="cam-guide">카메라를 켜는 중이에요…</p>
+      <div class="cam-pick">
+        <p class="cam-pick-big">📷</p>
+        <p class="cam-pick-msg">${frames.length ? `${frames.length}장 골랐어요. 더 올릴 사진이 있으면 추가하세요.` : '숙제한 쪽을 한 장씩 사진으로 찍어서 올려 주세요.'}</p>
+        <p class="lbl" style="color:#cbd5e1">버튼을 누르면 <b>사진 찍기</b> 또는 <b>사진 보관함</b>을 고를 수 있어요. 여러 장을 한 번에 골라도 돼요. (최대 ${MAX_FRAMES}장)</p>
+        <label class="btn primary cam-btn cam-file">${frames.length ? '사진 더 추가하기' : '사진 올리기'}<input type="file" accept="image/*" multiple hidden></label>
+        <p class="cam-guide" id="cam-guide" hidden></p>
       </div>
       <div class="cam-strip" id="cam-strip"></div>
-      ${range ? `<p class="cam-range">말한 범위: “${esc(range)}”</p>` : '<p class="cam-range" id="cam-range" hidden></p>'}
-      <div class="cam-actions">
-        <button class="btn primary cam-btn" data-c="toggle" id="cam-toggle">시작</button>
-      </div>
-      <button class="btn cam-done" data-c="finish" id="cam-finish" hidden>다 했어요</button>
+      <button class="btn cam-done" data-c="finish" id="cam-finish" hidden>다 골랐어요</button>
       ${onSkip ? '<button class="link-btn cam-skip" data-c="skip">사진 없이 완료하기</button>' : ''}`;
-    const video = wrap.querySelector('video');
-    const guide = wrap.querySelector('#cam-guide');
-    if (stream) { video.srcObject = stream; video.play().catch(() => {}); guide.textContent = '책을 네모 안에 맞추고 시작을 누르세요'; }
-    else {
-      navigator.mediaDevices && navigator.mediaDevices.getUserMedia
-        ? navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false })
-          .then((s) => { stream = s; video.srcObject = s; video.play().catch(() => {}); guide.textContent = '책을 네모 안에 맞추고 시작을 누르세요'; }) // 아이폰은 play()를 불러야 화면이 나올 때가 있어요
-          .catch(() => { guide.textContent = '카메라를 쓸 수 없어요. 아이폰 설정 → 스케줄버디(또는 Safari) → 카메라를 허용해 주세요. 이 숙제는 사진을 찍어야 완료할 수 있어요.'; })
-        : (guide.textContent = '이 기기에서는 카메라를 쓸 수 없어요.');
-    }
+    wrap.querySelector('input[type=file]').addEventListener('change', async (e) => {
+      const files = [...(e.target.files || [])].slice(0, MAX_FRAMES - frames.length);
+      const g = wrap.querySelector('#cam-guide'); g.hidden = false; g.textContent = '사진을 불러오는 중…';
+      for (const f of files) {
+        try { const img = await loadImg(f); frames.push(shrink(img, W, 0.6)); hi.push(shrink(img, 1280, 0.72)); } catch (er) { console.error(er); }
+      }
+      if (frames.length) screenReview(); else { g.textContent = '사진을 열지 못했어요. 다시 골라 주세요.'; }
+    });
     drawStrip();
+  }
+  function loadImg(file) {
+    return new Promise((ok, no) => { const url = URL.createObjectURL(file); const img = new Image(); img.onload = () => { URL.revokeObjectURL(url); ok(img); }; img.onerror = () => { URL.revokeObjectURL(url); no(new Error('img')); }; img.src = url; });
+  }
+  function shrink(img, w, q) {
+    const ww = Math.min(w, img.naturalWidth || w);
+    const h = Math.round((img.naturalHeight / img.naturalWidth) * ww) || 360;
+    canvas.width = ww; canvas.height = h;
+    canvas.getContext('2d').drawImage(img, 0, 0, ww, h);
+    return canvas.toDataURL('image/jpeg', q);
   }
 
   function drawStrip() {
     const st = wrap.querySelector('#cam-strip');
     if (!st) return;
-    st.innerHTML = frames.length
-      ? frames.map((f) => `<img src="${f}" alt="잡은 장면">`).join('') + `<span class="cam-count">${frames.length}장</span>`
-      : '<span class="cam-count dim">시작을 누르고 한 장씩 천천히 넘겨주세요</span>';
+    st.innerHTML = frames.length ? frames.map((f) => `<img src="${f}" alt="고른 사진">`).join('') + `<span class="cam-count">${frames.length}장</span>` : '';
     const fin = wrap.querySelector('#cam-finish');
     if (fin) fin.hidden = frames.length === 0;
-  }
-
-  // 바뀐 장면인지 확인하려고 아주 작게 줄인 흑백 그림을 비교해요
-  function signature(video) {
-    const c = small.getContext('2d', { willReadFrequently: true });
-    c.drawImage(video, 0, 0, 32, 24);
-    const d = c.getImageData(0, 0, 32, 24).data;
-    const g = new Uint8Array(32 * 24);
-    for (let i = 0; i < g.length; i++) g[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3;
-    return g;
-  }
-  function diff(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; }
-  function grab(video, w = W, q = 0.6) {
-    const ww = Math.min(w, Math.max(W, video.videoWidth || w));
-    const h = Math.round((video.videoHeight / video.videoWidth) * ww) || 360;
-    canvas.width = ww; canvas.height = h;
-    canvas.getContext('2d').drawImage(video, 0, 0, ww, h);
-    return canvas.toDataURL('image/jpeg', q);
-  }
-
-  let stillSince = 0;
-  function tick() {
-    const video = wrap.querySelector('video');
-    if (!video || !video.videoWidth || frames.length >= MAX_FRAMES) return;
-    const sig = signature(video);
-    if (!lastSig) { lastSig = sig; return; }
-    const d = diff(sig, lastSig);
-    // 크게 움직이면(책장 넘기는 중) 기다렸다가, 멈춘 뒤에 한 장 잡아요
-    if (d > 18) { stillSince = 0; lastSig = sig; wrap.dataset.moving = '1'; return; }
-    if (wrap.dataset.moving === '1') {
-      stillSince = stillSince || Date.now();
-      if (Date.now() - stillSince > 500) { wrap.dataset.moving = '0'; capture(video); }
-    }
-    lastSig = sig;
-  }
-  function capture(video) {
-    frames.push(grab(video));
-    hi.push(grab(video, 1280, 0.72)); // AI 채점용 선명한 사진
-    try { navigator.vibrate && navigator.vibrate(15); } catch (e) { /* 미지원 */ }
-    drawStrip();
-    const g = wrap.querySelector('#cam-guide');
-    if (g) g.textContent = frames.length >= MAX_FRAMES ? '충분히 잡았어요! 다 했어요를 눌러주세요' : `${frames.length}장 잡았어요. 다음 장을 넘겨주세요`;
   }
 
   function screenReview() {
@@ -115,20 +76,20 @@ export function openCamera({ title, onSend, onSkip, check }) {
     if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; }
     wrap.innerHTML = `
       <div class="cam-top">
-        <button class="cam-x" data-c="back" aria-label="다시 찍기">${icon.back.replace('currentColor', '#fff')}</button>
+        <button class="cam-x" data-c="back" aria-label="사진 더 추가">${icon.back.replace('currentColor', '#fff')}</button>
         <div class="grow"><p class="cam-sub">이렇게 보낼게요</p><p class="cam-title">${esc(title)}</p></div>
       </div>
       <div class="cam-review">
         ${frames.map((f, i) => `<div class="cam-shot"><img src="${f}" alt="장면 ${i + 1}"><button data-c="del" data-i="${i}" aria-label="이 장면 빼기">✕</button></div>`).join('')}
       </div>
       ${range ? `<p class="cam-range">말한 범위: “${esc(range)}”</p>` : ''}
-      <p class="cam-note">영상은 저장하지 않았어요. 이 장면들은 부모님이 확인하면 지워져요.</p>
+      <p class="cam-note">이 사진들은 부모님께만 보여요.</p>
       <p class="cam-keep">선명한 사진은 3일간만 보관됩니다</p>
       ${issues ? `<div class="cam-warn" role="alert"><b>⚠️ 빠뜨린 게 있는 것 같아요</b>${issues.map((x) => `<p>${esc(x)}</p>`).join('')}<p class="lbl">빠진 곳을 더 찍거나, 다 했으면 그대로 보내도 돼요.</p></div>
-      <button class="btn primary cam-done" data-c="back">📷 빠진 곳 더 찍기</button>
+      <button class="btn primary cam-done" data-c="back">📷 빠진 곳 사진 추가하기</button>
       <button class="link-btn cam-skip" data-c="sendAnyway">그래도 보내기</button>` : `
       <button class="btn primary cam-done" data-c="send" ${frames.length ? '' : 'disabled'}>부모님께 보내고 완료하기</button>
-      <button class="link-btn cam-skip" data-c="back">다시 찍기</button>`}`;
+      <button class="link-btn cam-skip" data-c="back">사진 더 추가하기</button>`}`;
   }
 
   wrap.addEventListener('click', async (e) => {
@@ -136,16 +97,7 @@ export function openCamera({ title, onSend, onSkip, check }) {
     const c = b.dataset.c;
     if (c === 'close') close();
     else if (c === 'skip') { close(); onSkip && onSkip(); }
-    else if (c === 'toggle') {
-      scanning = !scanning;
-      b.textContent = scanning ? '잠깐 멈추기' : '이어서 찍기';
-      const g = wrap.querySelector('#cam-guide');
-      if (scanning) {
-        lastSig = null; wrap.dataset.moving = '1'; stillSince = 0;
-        if (g) g.textContent = frames.length ? '이어서 넘겨주세요' : '첫 장을 보여주세요. 멈추면 한 장씩 잡아요';
-        timer = setInterval(tick, 250);
-      } else { clearInterval(timer); if (g) g.textContent = '멈췄어요'; }
-    } else if (c === 'finish') screenReview();
+    else if (c === 'finish') screenReview();
     else if (c === 'say') {
       if (rec) { rec.stop(); return; }
       b.classList.add('listening'); b.textContent = '듣는 중… (다시 누르면 끝)';
