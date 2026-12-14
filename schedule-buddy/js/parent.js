@@ -108,7 +108,6 @@ export function parentView(ctx) {
     ...formHandlers(),
     ...wizardHandlers(),
     newBook: () => { ui.bookForm = { name: '', total: '', done: 0, due: addDays(ymd(), 60) }; rerender(); },
-    kidPreview: () => { state.ui.kidPreview = true; state.ui.kidTab = 'today'; rerender(); window.scrollTo(0, 0); },
     devNameEdit: (el) => { state.ui.renameDev = el.dataset.arg; rerender(); setTimeout(() => { const i = document.getElementById('dev-name'); if (i) { i.focus(); i.select(); } }, 50); },
     devNameSave: async (el) => { const v = (document.getElementById('dev-name') || {}).value || ''; if (!v.trim()) { toast('이름을 적어 주세요'); return; } try { await renameMember(el.dataset.arg, v.trim()); state.ui.renameDev = null; toast('이름을 바꿨어요'); rerender(); } catch (e) { console.error(e); toast('바꾸지 못했어요'); } },
     reviewToggle: () => { state.ui.reviewOpen = !state.ui.reviewOpen; rerender(); },
@@ -1074,7 +1073,6 @@ function moreTab(ctx) {
   const inv = state.invite && state.invite.role !== 'parent' && state.invite.kidId === state.kid ? state.invite : null;
   const invLeft = inv ? Math.max(0, Math.ceil((inv.expiresAt - Date.now()) / 60000)) : 0;
   return `
-    <button class="btn soft full" data-act="kidPreview">👀 ${esc(childName())} 화면 미리보기 <span class="lbl">(테스트용 · 보기만 돼요)</span></button>
     ${parentPushCard()}
     <div class="card">
       <div class="row between"><h2>${esc(childName())} 학년</h2>

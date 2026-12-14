@@ -814,6 +814,3 @@ button.bd-row.today { background: var(--blue-soft); }
 .lv-badge b { font-size: 28px; font-weight: 900; margin-top: 1px; }
 .num .lv-badge { width: auto; height: auto; flex-direction: row; gap: 3px; padding: 4px 10px; border-radius: 999px; margin-left: 6px; vertical-align: middle; box-shadow: none; }
 .num .lv-badge small, .num .lv-badge b { font-size: 14px; margin: 0; }
-/* 아이 화면 미리보기(부모 폰, 테스트용) */
-.kid-preview-bar { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #111827; color: #fff; padding: calc(env(safe-area-inset-top) + 8px) 14px 8px; font-size: 14px; }
-.kid-preview-bar .btn { background: #fff; color: #111827; }

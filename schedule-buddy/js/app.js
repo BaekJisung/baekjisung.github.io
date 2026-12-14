@@ -59,7 +59,6 @@ function draw() {
     if (!state.family) return;
     if (state.profile.role === 'parent') {
       if (!state.kid) { const { html, handlers: h } = familyHome(); show(html, { ...h, ...moreHandlers }, false); return; }
-      if (state.ui.kidPreview) return drawKidPreview();
       const { html, handlers: h } = parentView({ moreHandlers });
       show(html, h, false);
     } else {
@@ -74,15 +73,6 @@ function draw() {
       if (after) after();
     }
   }
-}
-// 부모 폰에서 아이 화면 미리보기 (테스트용): 아이 화면을 그대로 그리되, 탭 넘기기·기록 보기만 되고 나머지는 눌러도 바뀌지 않아요
-const PREVIEW_OK = /^(kidTab|hist|photo|viewPhotos|reportOpen|reportClose|prevClose|log|seen)|Toggle$/;
-function drawKidPreview() {
-  const { html, handlers: h } = childView();
-  const safe = {};
-  Object.keys(h).forEach((k) => { safe[k] = PREVIEW_OK.test(k) && !/^seen/.test(k) ? h[k] : () => toast('미리보기에서는 눌러도 바뀌지 않아요'); });
-  safe.prevClose = () => { state.ui.kidPreview = false; state.ui.tab = 'more'; draw(); window.scrollTo(0, 0); };
-  show(`<div class="kid-preview-bar"><span>👀 ${esc(state.kids.find((k) => k.id === state.kid)?.name || '아이')} 화면 미리보기 · 보기만 돼요</span><button class="btn small" data-act="prevClose">닫기</button></div>${html}`, safe, true);
 }
 setRenderer(draw);
 const go = (s) => { screen = s; draw(); };
