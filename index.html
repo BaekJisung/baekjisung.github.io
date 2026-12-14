@@ -233,11 +233,11 @@ const STEPS=[
  {s:3,type:'count',name:'밴드 안으로 돌리기',reps:'좌우 각 12회 × 2세트',desc:'같은 자세로 이번엔 안쪽으로 돌려요. 천천히 돌아와요.',link:'BIW-nwry9cY',tempo:5,beat:2.5,total:248.5,blocks:[{n:12,anim:'int',label:'한쪽 팔'},{n:12,anim:'int|m',label:'팔 바꿔요'},{n:12,anim:'int',label:'2세트'},{n:12,anim:'int|m',label:'팔 바꿔요'}]},
  {s:3,type:'count',name:'밴드 Y 자세',reps:'10회 × 2세트',desc:'팔을 Y자로 들어 올려요. 등으로 날개뼈를 아래로 누르는 느낌! 어깨가 귀 쪽으로 올라가지 않게 해요.',link:'shorts/lxsMqBKXVv4',linkTitle:'동작 영상 보기 (Y레이즈)',link2:'hzARk9wm7JU',link2Title:"영상 보기 2 (Y's and T's)",tempo:5,beat:2.5,total:103.5,blocks:[{n:10,anim:'Y',label:'1세트'},{n:10,anim:'Y',label:'2세트'}]},
  {s:4,type:'count',name:'옆으로 누워 다리 들기',reps:'좌우 각 12회',desc:'옆으로 누워 아래 다리는 살짝 굽히고, 위 다리를 쭉 편 채로 천장 쪽으로 들었다가 천천히 내려요. 발끝은 정면을 보게 하고, 골반이 뒤로 넘어가지 않게!',link:'gBlYD2hYDEM',tempo:2.5,beat:2.5,total:63.5,blocks:[{n:12,anim:'sideleg',label:'한쪽 다리'},{n:12,anim:'sideleg|m',label:'반대쪽으로 누워요'}]},
- {s:4,type:'count',name:'스쿼트',reps:'15회',desc:'엉덩이를 뒤로 빼면서 앉고, 무릎은 발끝 방향으로!',link:'SmnCqGYOORU',tempo:2,beat:0,total:30,blocks:[{n:15,anim:'squat'}]},
+ {s:4,type:'count',name:'스쿼트',reps:'15회',desc:'엉덩이를 뒤로 빼면서 앉고, 무릎은 발끝 방향으로!',link:'SmnCqGYOORU',tempo:4,beat:0,total:60,blocks:[{n:15,anim:'squat'}]},
  {s:4,type:'time',name:'플랭크',reps:'30초 버티기',desc:'머리부터 발끝까지 일자! 엉덩이가 처지지 않게 버텨요.',link:'Zq8nRY9P_cM',ph:[[30,'plank','버텨요!']]},
  {s:4,type:'count',name:'데드버그',reps:'좌우 번갈아 각 8회',desc:'허리를 바닥에 붙이고, 반대쪽 팔과 다리를 천천히 뻗어요.',link:'TzE9l0n11Zk',tempo:3.5,beat:0,total:60,blocks:[{n:16,anim:'deadbug'}]},
  {s:5,type:'count',name:'수건 섀도 피칭',reps:'10회',desc:'수건 끝을 잡고 실제처럼 던져요. 앞발이 착지한 뒤 팔을 끝까지 뻗어요.',link:'tN4T96WVeCE',tempo:2.5,beat:0,total:30,blocks:[{n:10,anim:'pitch'}]},
- {s:6,type:'time',name:'정리 스트레칭',reps:'동작마다 20초',desc:'숨을 천천히 쉬면서 쭉 늘려요. 아프지 않을 만큼만!',ph:[[20,'cross','어깨 (한쪽)','어깨'],[20,'cross|m','어깨 (반대쪽)','반대쪽'],[20,'quad','허벅지 앞 (한쪽)','허벅지 앞'],[20,'quad2','허벅지 앞 (반대쪽)','반대쪽'],[20,'ham','허벅지 뒤 (한쪽)','허벅지 뒤'],[20,'ham2','허벅지 뒤 (반대쪽)','반대쪽'],[20,'ninety','앉아서 고관절 (한쪽)','앉아서 고관절'],[20,'ninety|m','앉아서 고관절 (반대쪽)','반대쪽'],[20,'frog','개구리 자세','개구리 자세']]},
+ {s:6,type:'time',name:'정리 스트레칭',reps:'어깨·허벅지 각 10초, 고관절·개구리 20초',desc:'숨을 천천히 쉬면서 쭉 늘려요. 아프지 않을 만큼만!',ph:[[10,'cross','어깨 (한쪽)','어깨'],[10,'cross|m','어깨 (반대쪽)','반대쪽'],[10,'quad','허벅지 앞 (한쪽)','허벅지 앞'],[10,'quad2','허벅지 앞 (반대쪽)','반대쪽'],[10,'ham','허벅지 뒤 (한쪽)','허벅지 뒤'],[10,'ham2','허벅지 뒤 (반대쪽)','반대쪽'],[20,'ninety','앉아서 고관절 (한쪽)','앉아서 고관절'],[20,'ninety|m','앉아서 고관절 (반대쪽)','반대쪽'],[20,'frog','개구리 자세','개구리 자세']]},
 ];
 const NUM=['하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉','열','열하나','열둘','열셋','열넷','열다섯','열여섯'];
 const REST=10;
@@ -333,8 +333,8 @@ const AN={
  cross:{ms:3000,props:{front:true},frames:[f({a1:-72,f1:-82,a2:20,f2:-120}),f({a1:-74,f1:-84,a2:20,f2:-122,y:181})]},
  quad:{ms:3000,frames:[s({l1:0,s1:-165,l2:0,s2:0,a1:-15,f1:-10,a2:80,f2:82}),s({l1:0,s1:-165,l2:0,s2:0,a1:-15,f1:-10,a2:76,f2:80})]},
  quad2:{ms:3000,frames:[s({l2:0,s2:-165,l1:0,s1:0,a2:-15,f2:-10,a1:80,f1:82}),s({l2:0,s2:-165,l1:0,s1:0,a2:-15,f2:-10,a1:76,f1:80})]},
- ham2:{ms:3000,frames:[s({y:194,t:50,l2:35,s2:35,l1:-40,s1:25,a2:-10,f2:-25,a1:-6,f1:-20}),s({y:194,t:54,l2:35,s2:35,l1:-40,s1:25,a2:-8,f2:-22,a1:-4,f1:-18})]},
- ham:{ms:3000,frames:[s({y:194,t:50,l1:35,s1:35,l2:-40,s2:25,a1:-10,f1:-25,a2:-6,f2:-20}),s({y:194,t:54,l1:35,s1:35,l2:-40,s2:25,a1:-8,f1:-22,a2:-4,f2:-18})]},
+ ham2:{ms:3000,frames:[s({y:197,t:25,l2:52,s2:-20,l1:-36,s1:-36,a1:8,f1:8,a2:5,f2:5}),s({y:197,t:28,l2:52,s2:-20,l1:-36,s1:-36,a1:10,f1:10,a2:7,f2:7})]},
+ ham:{ms:3000,frames:[s({y:197,t:25,l1:52,s1:-20,l2:-36,s2:-36,a1:8,f1:8,a2:5,f2:5}),s({y:197,t:28,l1:52,s1:-20,l2:-36,s2:-36,a1:10,f1:10,a2:7,f2:7})]},
  calf:{ms:3000,props:{wall:221},frames:[s({x:140,y:186,t:18,l1:35,s1:-15,l2:-24,s2:-24,a1:85,f1:85,a2:80,f2:83}),s({x:140,y:186,t:21,l1:37,s1:-15,l2:-24,s2:-24,a1:84,f1:85,a2:79,f2:83})]}
 };
 for(const k in AN){const a=AN[k];a._f=a.noloop?a.frames:[...a.frames,a.frames[0]];a.rpc=a.rpc||1;}
