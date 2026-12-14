@@ -4,7 +4,7 @@ import { childGradeCards, childGradeDot, gradeHandlers } from './grade.js';
 import {
   state, rerender, childName, itemsFor, markDone, undoDone, addTask, logBook, points, redeem, addWish, goalProgress, goalCond, saveCheck,
   arrive, arrivalKey
-  , lvBadge, updateTask, deleteTask } from './store.js';
+  , lvBadge, updateTask, deleteTask, kidDoc } from './store.js';
 import { openCamera } from './camera.js';
 import { aiCheckMissing } from './ai.js';
 import { pushStatus, enablePush } from './push.js';
@@ -20,6 +20,14 @@ import { confettiFrom, floatText, countUp, buzz, yay, chime } from './fx.js';
 let rec = null;
 let shownTotal = null; // 화면에 마지막으로 보여준 포인트(애니메이션용)
 
+// 부모님이 "다시 해 줘"로 돌려보낸 할 일 표시
+function redoNote(i) {
+  if (i.status !== 'todo') return '';
+  const rd = kidDoc().redo || {};
+  const r = rd[i.key] || (i.books || []).map((b) => rd[b.key]).find(Boolean);
+  if (!r) return '';
+  return `<p class="redo-note">🔁 ${r.type === 'photo' ? '사진을 다시 찍어서 보내 줘' : '다시 풀어서 보내 줘'}${r.note ? ` · “${esc(r.note)}”` : ''}</p>`;
+}
 export function childView() {
   const f = { childName: childName() };
   const now = new Date();
@@ -85,7 +93,7 @@ export function childView() {
         ${items.length ? items.map((i) => `
           <div class="list-item subj" style="--c:${strongOf(i)}">
             <div class="time">${esc(i.start || '언제든')}</div>
-            <div class="grow" ${i.kind === 'task' && i.status === 'todo' && i.by && state.user && i.by === state.user.uid ? `data-act="hwEdit" data-arg="${esc(i.id)}" role="button" aria-label="${esc(i.title)} 고치거나 지우기"` : ''}><p class="big" style="font-weight:500">${esc(i.title)}</p>
+            <div class="grow" ${i.kind === 'task' && i.status === 'todo' && i.by && state.user && i.by === state.user.uid ? `data-act="hwEdit" data-arg="${esc(i.id)}" role="button" aria-label="${esc(i.title)} 고치거나 지우기"` : ''}><p class="big" style="font-weight:500">${esc(i.title)}</p>${redoNote(i)}
               ${i.leisure ? `<p class="lbl">놀이 시간 · ${esc(i.end)}까지 (끝나기 10분 전에 알려줄게)</p>` : (() => { // 부모 스케줄처럼 한 줄 태그로: ⭐ 점수 · 📷 사진 확인 · 📘 교재
                 const note = String(i.note || '').split('\n').filter((l) => !l.startsWith('📘')).join(' ');
                 // 첫 줄: 해야 할 진도 / 둘째 줄: 사진 확인 · 포인트

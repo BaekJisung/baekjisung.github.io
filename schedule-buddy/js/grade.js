@@ -59,7 +59,7 @@ export function gradeView() {
           ${keyBooks.map((b) => `<option value="${esc(b.id)}" ${g.bookId === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}
         </select>
         <button class="btn ghost small" data-act="gradeRekey" data-arg="${esc(key)}">이 정답지로 다시 맞추기</button></div>
-      <p class="lbl">표시를 누르면 ✅ → ❌ → ❓ 순서로 바꿀 수 있어요. 선명한 사진은 7일간만 보관됩니다.</p>
+      <p class="lbl">표시를 누르면 ✅ → ❌ → ❓ 순서로 바꿀 수 있어요. 선명한 사진은 3일간만 보관됩니다.</p>
       ${pages.map((pg) => `<h3 class="grade-page">${pg ? pg + '쪽' : '쪽 번호 모름'}</h3>
         ${g.items.map((x, n) => x.page !== pg ? '' : `<div class="grade-item ${x.mark}">
           <button class="grade-mark" data-act="gradeFlip" data-arg="${n}" aria-label="${x.no}번 ${MARK[x.mark][1]}, 눌러서 바꾸기">${MARK[x.mark][0]}</button>
@@ -72,7 +72,7 @@ export function gradeView() {
         ${[['nums', '틀린 번호만 보내기', '정답은 안 보여요. 스스로 다시 풀어요'], ['full', '정답과 풀이까지 보내기', '정답을 보고 고쳐요'], ['none', '보내지 않기', '부모님만 봐요']].map(([k, l, d]) => `
           <button class="share-opt ${g.share === k ? 'on' : ''}" data-act="gradeShare" data-arg="${k}"><b>${l}</b><span>${d}</span></button>`).join('')}
       </div>
-      ${state.checks[key] ? `<button class="btn ghost full" data-act="gradeRun" data-arg="${esc(key)}">사진부터 다시 채점하기</button>` : '<p class="lbl center">숙제 사진은 7일이 지나 지워졌고, 채점 결과만 남아 있어요.</p>'}
+      ${state.checks[key] ? `<button class="btn ghost full" data-act="gradeRun" data-arg="${esc(key)}">사진부터 다시 채점하기</button>` : '<p class="lbl center">숙제 사진은 3일이 지나 지워졌고, 채점 결과만 남아 있어요.</p>'}
     </div></div>`;
 }
 

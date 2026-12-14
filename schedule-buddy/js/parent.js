@@ -1,5 +1,5 @@
 // 부모 화면
-import { kidPushOff, setScheduleDays } from './store.js';
+import { kidPushOff, setScheduleDays , sendBack } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, remapBookComps, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers, eventSheet } from './plan.js';
@@ -72,6 +72,15 @@ export function parentView(ctx) {
   const handlers = {
     tab: (el) => { ui.tab = el.dataset.arg; rerender(); window.scrollTo(0, 0); },
     day: (el) => { ui.day = Number(el.dataset.arg); rerender(); },
+    redoOpen: (el) => { ui.redo = { key: el.dataset.arg, type: 'photo' }; rerender(); },
+    redoClose: () => { ui.redo = null; rerender(); },
+    redoType: (el) => { const n = document.getElementById('redo-note'); ui.redo = { ...ui.redo, type: el.dataset.arg, note: n ? n.value : '' }; rerender(); },
+    redoSend: async (el) => {
+      const item = findCheckItem(ui.redo.key); if (!item) { ui.redo = null; rerender(); return; }
+      const n = document.getElementById('redo-note'); el.disabled = true;
+      try { await sendBack(item, item.date || ymd(), ui.redo.type, (n ? n.value : '').trim()); ui.redo = null; toast(`${childName()}에게 다시 해 달라고 보냈어요`); rerender(); }
+      catch (e) { console.error(e); el.disabled = false; toast('보내지 못했어요'); }
+    },
     approve: async (el) => {
       const item = itemsFor(ymd()).flatMap((i) => [i, ...(i.books || [])]).find((i) => i.key === el.dataset.arg) || earlyItems().find((i) => i.key === el.dataset.arg);
       if (!item) return;
@@ -183,6 +192,21 @@ function arrivalLog() {
 
 // 오늘 할 일 목록은 글자만 (책·야구공 같은 이모티콘 빼기)
 const noEmo = (t) => String(t || '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/^[ \t]+/gm, '').replace(/ {2,}/g, ' ').trim();
+const findCheckItem = (key) => itemsFor(ymd()).flatMap((i) => [i, ...(i.books || [])]).find((i) => i.key === key) || earlyItems().find((i) => i.key === key);
+// 완료 확인 대신 "다시 해 줘": 다시 찍기 / 다시 풀기 + 한마디
+function redoSheet() {
+  const r = state.ui.redo; if (!r) return '';
+  const item = findCheckItem(r.key); if (!item) return '';
+  return `<div class="sheet-back" data-act="redoClose"></div>
+    <div class="sheet" role="dialog" aria-label="다시 해 달라고 하기">
+      <div class="row between"><h2 style="font-size:18px">'${esc(noEmo(item.title))}' 다시 해 줘</h2><button class="icon-btn" data-act="redoClose" aria-label="닫기">✕</button></div>
+      <button class="share-opt ${r.type === 'photo' ? 'on' : ''}" data-act="redoType" data-arg="photo"><b>📷 다시 찍어 보내기</b><span>사진이 흐리거나 빠진 쪽이 있을 때</span></button>
+      <button class="share-opt ${r.type === 'solve' ? 'on' : ''}" data-act="redoType" data-arg="solve"><b>✏️ 다시 풀어 보내기</b><span>틀린 문제를 고치거나 덜 푼 것을 마저 할 때</span></button>
+      <div class="field"><label for="redo-note">한마디 (선택)</label><input id="redo-note" class="inp" maxlength="60" placeholder="예: 3번, 5번 다시 풀어 보자" value="${esc(r.note || '')}"></div>
+      <p class="lbl">보내면 완료가 취소되고, ${esc(childName())}의 오늘 할 일에 다시 떠요. 포인트는 다시 완료해서 확인받을 때 줘요.</p>
+      <button class="btn primary full" data-act="redoSend">보내기</button>
+    </div>`;
+}
 function todayTab() {
   const all = itemsFor(ymd());
   const items = all;
@@ -212,7 +236,7 @@ function todayTab() {
           <div class="grow"><p class="big">${esc(noEmo(i.title))}</p>${i.note ? `<p class="lbl">${esc(noEmo(i.note))}</p>` : ''}${i.kind === 'task' ? '<p class="lbl">오늘만 하는 일</p>' : ''}${i.kind === 'book' ? '<p class="lbl">교재 계획</p>' : ''}${i.changed ? '<p class="lbl">이날만 바뀐 일정</p>' : ''}${studyMins(i.key) ? `<p class="lbl">공부 ${studyMins(i.key)}분</p>` : ''}
             ${photoRow(i)}</div>
           ${i.leisure ? `<span class="chip purple">놀이 ~${esc(i.end)}</span>`
-            : i.status === 'done' ? `<button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">완료 확인${i.points ? ' +' + i.points : ''}</button>`
+            : i.status === 'done' ? `<div class="pill-col"><button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">완료 확인${i.points ? ' +' + i.points : ''}</button><button class="btn ghost small" data-act="redoOpen" data-arg="${esc(i.key)}">다시 해 줘</button></div>`
             : i.status === 'approved' ? '<span class="chip">✓ 완료</span>' : ''}
           ${i.kind === 'task' && i.status === 'todo' ? `<button class="icon-btn" data-act="delTask" data-arg="${esc(i.id)}" aria-label="할 일 지우기">${icon.trash}</button>` : ''}
           ${i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
@@ -222,7 +246,8 @@ function todayTab() {
     ${(() => { const ex = earlyItems(); return ex.length ? `<div class="card"><h2>⏩ 미리 한 교재</h2>
       ${ex.map((i) => `<div class="list-item subj" style="--c:${strongOf(i)}"><div class="time">${DAYS[parseYmd(i.date).getDay()]} ${esc(fmtMD(i.date).replace('월 ', '/').replace('일', ''))}</div>
         <div class="grow"><p class="big">${esc(i.title)}</p><p class="lbl">그날 할 분량을 미리 했어요</p>${photoRow(i)}</div>
-        <button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button></div>`).join('')}</div>` : ''; })()}
+        <div class="pill-col"><button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button><button class="btn ghost small" data-act="redoOpen" data-arg="${esc(i.key)}">다시 해 줘</button></div></div>`).join('')}</div>` : ''; })()}
+    ${redoSheet()}
     ${arrivalLog()}
     <div class="card">
       <h2>새로운 숙제·할 일 추가</h2>
@@ -252,7 +277,7 @@ function photoRow(i) {
   return `<div class="thumbs">${c.frames.slice(0, 4).map((f, n) => `<button class="thumb" data-act="photo" data-arg="${esc(i.key)}" data-n="${n}" aria-label="숙제 사진 ${n + 1} 크게 보기"><img src="${f}" alt=""></button>`).join('')}${c.frames.length > 4 ? `<button class="thumb more" data-act="photo" data-arg="${esc(i.key)}" data-n="4">+${c.frames.length - 4}</button>` : ''}</div>
     ${c.range ? `<p class="lbl">“${esc(c.range)}”</p>` : ''}
     ${(c.missing || []).length ? `<div class="miss-warn">⚠️ 빠뜨린 게 있을 수 있어요 (아이가 그대로 보냈어요)${c.missing.map((x) => `<br>· ${esc(x)}`).join('')}</div>` : ''}
-    <p class="keep-note">ⓘ 선명한 사진은 7일간만 보관됩니다${c.date ? ` (${fmtMD(addDays(c.date, 7))}까지)` : ''}</p>`;
+    <p class="keep-note">ⓘ 선명한 사진은 3일간만 보관됩니다${c.date ? ` (${fmtMD(addDays(c.date, 3))}까지)` : ''}</p>`;
 }
 
 // 놀이로 볼 말

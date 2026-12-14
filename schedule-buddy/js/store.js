@@ -250,6 +250,10 @@ export const updateTask = (id, data) => updateDoc(ref('tasks', id), data);
 
 // ---- 완료 / 승인 ----
 export async function markDone(item, date) {
+  // 부모님이 "다시 해 줘"로 돌려보낸 것이면, 다시 완료할 때 그 표시를 지워요
+  const rd = (kidDoc().redo || {});
+  const rkeys = [item.key, ...(item.books || []).map((b) => b.key)].filter((k) => rd[k]);
+  if (rkeys.length) updateDoc(ref('kids', state.kid), Object.fromEntries(rkeys.map((k) => [`redo.${k}`, deleteField()]))).catch(() => {});
   if (item.books && item.books.length) {
     // 교재가 붙은 스케줄: 교재마다 완료(포인트도 교재 것), 스케줄은 표시만
     for (const bi of item.books) if (bi.status === 'todo') await markDone({ ...bi, quiet: true, askCheck: item.askCheck }, date);
@@ -294,6 +298,16 @@ export async function undoDone(item) {
   else if (item.kind === 'schedule') await deleteDoc(ref('completions', item.key));
   else await updateDoc(ref('tasks', item.id), { status: 'todo', doneAt: null });
 }
+// 부모님이 확인하다가 "다시 해 줘"로 돌려보내기: 완료를 되돌리고(포인트 대기·사진도 지움) 아이에게 이유를 남겨요
+export async function sendBack(item, date, type, note) {
+  await undoDone(item);
+  const info = { type, note: note || '', date: date || ymd(), title: item.title, at: Date.now() };
+  const keys = item.books && item.books.length ? item.books.filter((b) => b.status !== 'todo').map((b) => b.key).concat(item.key) : [item.key];
+  await updateDoc(ref('kids', state.kid), Object.fromEntries(keys.map((k) => [`redo.${k}`, info])));
+  const devs = state.members.filter((m) => m.role === 'child' && (m.kidId === state.kid || (!m.kidId && state.kids.length === 1)));
+  const msg = type === 'photo' ? '사진을 다시 찍어서 보내 줘' : '다시 풀어서 보내 줘';
+  devs.forEach((m) => notifyUid(m.id, `🔁 ${item.title}`, msg + (note ? ` · ${note}` : ''), { kind: 'redo' }));
+}
 // 교재를 스케줄에 붙이기 / 떼기
 export async function setBookLink(bookId, sid, on) {
   const b = state.books.find((x) => x.id === bookId); if (!b) return;
@@ -307,7 +321,7 @@ export async function approve(item, date) {
     await setDoc(ref('completions', item.key), { date, title: item.title, status: 'approved', approvedBy: state.user.uid, approvedAt: serverTimestamp() }, { merge: true });
     return;
   }
-  // 숙제 사진(선명한·작은)은 7일 동안 두었다가 지워요 (cleanupOldChecks)
+  // 숙제 사진(선명한 3일·작은 7일) 두었다가 지워요 (cleanupOldChecks)
   if (item.points > 0) {
     await setDoc(ref('ledger', 'pt_' + item.key), {
       kind: 'earn', amount: item.points, status: 'confirmed', reason: item.title, date, confirmedAt: serverTimestamp(), createdAtMs: Date.now()
@@ -481,18 +495,20 @@ export async function deleteCheck(key, pages) {
   for (let i = 0; i < Math.max(n, 0); i++) await deleteDoc(ref('checks', key, 'pages', 'p' + i)).catch(() => {});
   await deleteDoc(ref('checks', key)).catch(() => {});
 }
-// 숙제 사진(선명한 사진·작은 사진)은 7일이 지나면 지워요
+// 숙제 사진: 선명한 사진은 3일, 작은 사진은 7일이 지나면 지워요
 export function cleanupOldChecks() {
   if (!state.profile || state.profile.role !== 'parent') return;
-  const cutoff = addDays(ymd(), -7);
+  const sharpCut = addDays(ymd(), -3); // 선명한 사진: 3일
+  const allCut = addDays(ymd(), -7); // 작은 사진과 기록: 7일
   state.kids.forEach((k) => {
     const base = ['families', fid(), 'kids', k.id, 'checks'];
-    const un = onSnapshot(query(collection(db, ...base), where('date', '<', cutoff)), async (qs) => {
+    const un = onSnapshot(query(collection(db, ...base), where('date', '<', sharpCut)), async (qs) => {
       un();
       for (const d of qs.docs) {
         const n = d.data().pages || 0;
         for (let i = 0; i < n; i++) await deleteDoc(doc(db, ...base, d.id, 'pages', 'p' + i)).catch(() => {});
-        await deleteDoc(d.ref).catch(() => {});
+        if (d.data().date < allCut) await deleteDoc(d.ref).catch(() => {});
+        else if (n) await updateDoc(d.ref, { pages: 0 }).catch(() => {});
       }
     }, () => {});
   });

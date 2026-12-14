@@ -123,7 +123,7 @@ export function openCamera({ title, onSend, onSkip, check }) {
       </div>
       ${range ? `<p class="cam-range">말한 범위: “${esc(range)}”</p>` : ''}
       <p class="cam-note">영상은 저장하지 않았어요. 이 장면들은 부모님이 확인하면 지워져요.</p>
-      <p class="cam-keep">선명한 사진은 7일간만 보관됩니다</p>
+      <p class="cam-keep">선명한 사진은 3일간만 보관됩니다</p>
       ${issues ? `<div class="cam-warn" role="alert"><b>⚠️ 빠뜨린 게 있는 것 같아요</b>${issues.map((x) => `<p>${esc(x)}</p>`).join('')}<p class="lbl">빠진 곳을 더 찍거나, 다 했으면 그대로 보내도 돼요.</p></div>
       <button class="btn primary cam-done" data-c="back">📷 빠진 곳 더 찍기</button>
       <button class="link-btn cam-skip" data-c="sendAnyway">그래도 보내기</button>` : `
