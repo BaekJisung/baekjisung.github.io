@@ -338,6 +338,17 @@ export async function approve(item, date) {
   }
 }
 
+// 부모님이 잘못 누른 완료 확인 되돌리기 → 다시 '확인 대기'로 (포인트도 대기로)
+export async function unapprove(item, date) {
+  if (item.books && item.books.length) {
+    for (const bi of item.books) if (bi.status === 'approved') await unapprove(bi, date);
+    await setDoc(ref('completions', item.key), { status: 'done', approvedBy: deleteField(), approvedAt: deleteField() }, { merge: true });
+    return;
+  }
+  if (item.points > 0) await setDoc(ref('ledger', 'pt_' + item.key), { status: 'pending', confirmedAt: deleteField() }, { merge: true }).catch(() => {});
+  if (item.kind === 'schedule' || item.kind === 'book') await setDoc(ref('completions', item.key), { status: 'done', approvedBy: deleteField(), approvedAt: deleteField() }, { merge: true });
+  else await updateDoc(ref('tasks', item.id), { status: 'done', approvedBy: deleteField(), approvedAt: deleteField() });
+}
 // ---- 교재 ----
 export async function saveBook(data, id) {
   const total = Math.max(1, Number(data.total) || 1);

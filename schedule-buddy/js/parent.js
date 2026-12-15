@@ -1,5 +1,5 @@
 // 부모 화면
-import { kidPushOff, setScheduleDays , sendBack } from './store.js';
+import { kidPushOff, setScheduleDays , sendBack , unapprove, undoDone } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, remapBookComps, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers, eventSheet } from './plan.js';
@@ -72,6 +72,17 @@ export function parentView(ctx) {
   const handlers = {
     tab: (el) => { ui.tab = el.dataset.arg; rerender(); window.scrollTo(0, 0); },
     day: (el) => { ui.day = Number(el.dataset.arg); rerender(); },
+    undoOpen: (el) => { ui.undoKey = el.dataset.arg; rerender(); },
+    undoClose: () => { ui.undoKey = null; rerender(); },
+    undoDo: async (el) => {
+      const item = findCheckItem(ui.undoKey); if (!item) { ui.undoKey = null; rerender(); return; }
+      el.disabled = true;
+      try {
+        if (el.dataset.arg === 'wait') { await unapprove(item, item.date || ymd()); toast('확인 대기로 되돌렸어요'); }
+        else { await undoDone(item); toast('완료를 취소했어요'); }
+        ui.undoKey = null; rerender();
+      } catch (e) { console.error(e); el.disabled = false; toast('되돌리지 못했어요'); }
+    },
     redoOpen: (el) => { ui.redo = { key: el.dataset.arg, type: 'photo' }; rerender(); },
     redoClose: () => { ui.redo = null; rerender(); },
     redoType: (el) => { const n = document.getElementById('redo-note'); ui.redo = { ...ui.redo, type: el.dataset.arg, note: n ? n.value : '' }; rerender(); },
@@ -193,6 +204,18 @@ function arrivalLog() {
 // 오늘 할 일 목록은 글자만 (책·야구공 같은 이모티콘 빼기)
 const noEmo = (t) => String(t || '').replace(/[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}\u{FE0F}\u{200D}\u{20E3}]/gu, '').replace(/^[ \t]+/gm, '').replace(/ {2,}/g, ' ').trim();
 const findCheckItem = (key) => itemsFor(ymd()).flatMap((i) => [i, ...(i.books || [])]).find((i) => i.key === key) || earlyItems().find((i) => i.key === key);
+// 잘못 누른 완료 되돌리기
+function undoSheet() {
+  const k = state.ui.undoKey; if (!k) return '';
+  const item = findCheckItem(k); if (!item) return '';
+  return `<div class="sheet-back" data-act="undoClose"></div>
+    <div class="sheet" role="dialog" aria-label="완료 취소">
+      <div class="row between"><h2 style="font-size:18px">'${esc(noEmo(item.title))}' 완료를 취소할까요?</h2><button class="icon-btn" data-act="undoClose" aria-label="닫기">✕</button></div>
+      <button class="share-opt" data-act="undoDo" data-arg="wait"><b>↩️ 확인 대기로 되돌리기</b><span>완료 확인만 취소해요. 포인트도 대기로 돌아가고, 다시 확인하거나 "다시 해 줘"를 고를 수 있어요.</span></button>
+      <button class="share-opt" data-act="undoDo" data-arg="todo"><b>✖️ 안 한 것으로 되돌리기</b><span>완료 자체를 취소해요. 포인트와 보낸 사진도 지워지고, ${esc(childName())}의 오늘 할 일에 다시 떠요.</span></button>
+      <button class="btn soft full" data-act="undoClose">닫기</button>
+    </div>`;
+}
 // 완료 확인 대신 "다시 해 줘": 다시 찍기 / 다시 풀기 + 한마디
 function redoSheet() {
   const r = state.ui.redo; if (!r) return '';
@@ -237,7 +260,7 @@ function todayTab() {
             ${photoRow(i)}</div>
           ${i.leisure ? `<span class="chip purple">놀이 ~${esc(i.end)}</span>`
             : i.status === 'done' ? `<div class="pill-col"><button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">완료 확인${i.points ? ' +' + i.points : ''}</button><button class="btn ghost small" data-act="redoOpen" data-arg="${esc(i.key)}">다시 해 줘</button></div>`
-            : i.status === 'approved' ? '<span class="chip">✓ 완료</span>' : ''}
+            : i.status === 'approved' ? `<button class="chip done-chip" data-act="undoOpen" data-arg="${esc(i.key)}" aria-label="완료 취소하기">✓ 완료</button>` : ''}
           ${i.kind === 'task' && i.status === 'todo' ? `<button class="icon-btn" data-act="delTask" data-arg="${esc(i.id)}" aria-label="할 일 지우기">${icon.trash}</button>` : ''}
           ${i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
           ${i.kind === 'schedule' && i.status === 'todo' ? `<button class="btn ghost small" data-act="schedItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
@@ -248,6 +271,7 @@ function todayTab() {
         <div class="grow"><p class="big">${esc(i.title)}</p><p class="lbl">그날 할 분량을 미리 했어요</p>${photoRow(i)}</div>
         <div class="pill-col"><button class="btn primary small" data-act="approve" data-arg="${esc(i.key)}">확인${i.points ? ' +' + i.points : ''}</button><button class="btn ghost small" data-act="redoOpen" data-arg="${esc(i.key)}">다시 해 줘</button></div></div>`).join('')}</div>` : ''; })()}
     ${redoSheet()}
+    ${undoSheet()}
     ${arrivalLog()}
     <div class="card">
       <h2>새로운 숙제·할 일 추가</h2>
