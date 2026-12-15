@@ -1,3 +1,4 @@
+import { starLogSheet, starHandlers } from './starlog.js';
 // 아이 화면
 import { childNews, markSeen, dot } from './badges.js';
 import { childGradeCards, childGradeDot, gradeHandlers } from './grade.js';
@@ -88,7 +89,7 @@ export function childView() {
       ${''/* AI 채점은 뺐어요 */}
       <div class="card pts-card">
         <div class="row between">
-          <div class="grow"><p class="lbl" style="color:#7A3B00">내 별 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num">⭐ <span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span></p>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +⭐${p.pending} <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
+          <div class="grow"><p class="lbl" style="color:#7A3B00">내 별 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num">⭐ <span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span></p><button class="link-btn sl-open" data-act="starOpen">📜 별 내역 보기</button>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +⭐${p.pending} <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
           ${lvBadge()}
         </div>
       </div>
@@ -126,7 +127,7 @@ export function childView() {
       ${kt === 'books' ? (state.books.length ? `<div class="row between"><h2 class="section-title">교재 진도</h2><button class="btn soft small" data-act="histOpen" data-arg="all">📖 내 공부 기록</button></div>${bookCards(false)}` : '<div class="card"><p class="lbl">아직 교재가 없어요. 부모님이 교재를 넣으면 여기에 나와요.</p></div>') : ''}
       ${kt === 'reward' ? `      <div class="card pts-card">
         <div class="row between">
-          <div class="grow"><p class="lbl" style="color:#7A3B00">내 별 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num">⭐ <span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span></p>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +⭐${p.pending} <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
+          <div class="grow"><p class="lbl" style="color:#7A3B00">내 별 포인트${p.pending ? ' (확인 대기 포함)' : ''}</p><p class="num">⭐ <span id="pts-num">${(shownTotal ?? total).toLocaleString()}</span></p><button class="link-btn sl-open" data-act="starOpen">📜 별 내역 보기</button>${p.pending ? `<p class="pending" style="text-align:left">확인 대기 +⭐${p.pending} <span>· 부모님이 확인하면 확정돼요</span></p>` : ''}</div>
           ${lvBadge()}
         </div>
         ${news.pts.length ? `<div class="news">
@@ -327,7 +328,7 @@ export function childView() {
       <button class="btn primary full big-btn" data-act="hwSave">${hf.id ? '고치기' : '오늘 할 일에 넣기'}</button>
       ${hf.id ? '<button class="btn ghost full" data-act="hwDel" style="color:#DC2626">지우기</button>' : ''}
     </div>` : '';
-  return { html: html + camAskSheet + hwSheet, handlers, after };
+  return { html: html + camAskSheet + hwSheet + starLogSheet(true), handlers: { ...handlers, ...starHandlers() }, after };
 }
 
 // 학원 시작 무렵 "도착했어?", 끝날 무렵 "집에 가요?" 묻기

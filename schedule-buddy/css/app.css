@@ -825,3 +825,19 @@ button.bd-row.today { background: var(--blue-soft); }
 /* 설정 톱니바퀴: 크게 */
 .icon-btn.gear-btn { width: 56px; height: 56px; font-size: 32px; background: #EEF0F4; border-radius: 16px; }
 .chip.done-chip { border: 0; font: inherit; cursor: pointer; background: #DCFCE7; color: #166534; font-weight: 700; padding: 8px 14px; border-radius: 999px; }
+/* 별(포인트) 내역 */
+.star-log { max-height: 88vh; display: flex; flex-direction: column; }
+.sl-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0; }
+.sl-sum div { background: #FFF7E6; border-radius: 12px; padding: 8px 4px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+.sl-sum span { font-size: 11px; color: #7A3B00; }
+.sl-sum b { font-size: 14px; }
+.sl-seg { margin: 4px 0 8px; }
+.sl-list { overflow-y: auto; flex: 1; min-height: 120px; }
+.sl-day { font-size: 13px; font-weight: 700; color: var(--muted); margin: 12px 0 4px; }
+.sl-row { display: flex; align-items: center; gap: 8px; padding: 8px 4px; border-bottom: 1px solid #F1F2F4; font-size: 15px; }
+.sl-row b { color: #B45309; white-space: nowrap; }
+.sl-row.minus b { color: #2563EB; }
+.sl-row.wait { opacity: .65; }
+.sl-ico { width: 24px; text-align: center; }
+.sl-tag { font-size: 11px; background: #EEF0F4; border-radius: 6px; padding: 1px 6px; color: var(--muted); }
+.sl-open { margin-top: 4px; font-size: 13px; color: #7A3B00; padding: 0; }

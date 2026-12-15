@@ -1,3 +1,4 @@
+import { starLogSheet, starHandlers } from './starlog.js';
 // 부모용 보상 탭: 포인트, 지급할 보상, 위시리스트, 메뉴판, 조건 보상
 import {
   state, rerender, points, saveMenu, deleteMenu, markPaid, cancelRedeem, decideWish, deleteWish,
@@ -51,8 +52,10 @@ export function rewardsTab() {
     <div class="card row between" style="flex-direction:row">
       <div><p class="lbl">${esc(childName())} 포인트</p><p class="num">${p.balance.toLocaleString()}점 ${lvBadge()}</p></div>
       <div style="text-align:right"><p class="lbl">확인 대기 +${p.pending}점</p>
-        <button class="btn soft small" data-act="bonusOpen" style="margin-top:6px">칭찬 포인트 주기</button></div>
+        <button class="btn soft small" data-act="bonusOpen" style="margin-top:6px">칭찬 포인트 주기</button>
+        <button class="btn ghost small" data-act="starOpen" style="margin-top:6px">📜 포인트 내역</button></div>
     </div>
+    ${starLogSheet(false)}
     ${weekForecast()}
     ${ui.bonus ? `
       <div class="card">
@@ -158,9 +161,11 @@ function readGoal() {
 }
 
 export function rewardHandlers() {
+  const sh = starHandlers();
   const ui = state.ui;
   const safe = (fn, ok) => async (el) => { try { await fn(el); if (ok) toast(ok); } catch (e) { console.error(e); toast('저장하지 못했어요'); } };
   return {
+    ...sh,
     fcWeek: (el) => { ui.fcWeek = (ui.fcWeek || 0) + Number(el.dataset.arg); rerender(); },
     bonusOpen: () => { ui.bonus = true; rerender(); },
     bonusCancel: () => { ui.bonus = false; rerender(); },
