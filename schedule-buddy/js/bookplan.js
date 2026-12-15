@@ -108,7 +108,7 @@ export function buildToc(t) {
   const L = (n) => Array.from({ length: Math.max(0, Number(n) || 0) }, (_, k) => String(k + 1));
   const rows = t.rows || []; const out = [];
   if (n1 > 0) for (let i = 1; i <= n1; i++) {
-    const r = rows[i - 1] || {}; const c = r.c != null ? Math.max(0, Number(r.c) || 0) : n2; const l = r.l != null ? r.l : n3;
+    const r = rows[i - 1] || {}; const c = r.c != null && r.c !== '' ? Math.max(0, Number(r.c) || 0) : n2; const l = r.l != null && r.l !== '' ? r.l : n3;
     if (c > 0) for (let j = 1; j <= c; j++) out.push({ name: `${i}단원 ${j}챕터`, un: `${i}-${j}`, group: i, gl: '단원', start: 0, lessons: L(l) });
     else out.push({ name: `${i}단원`, un: `${i}`, group: i, gl: '단원', start: 0, lessons: L(l) });
   } else if (n2 > 0) for (let j = 1; j <= n2; j++) {

@@ -45,12 +45,15 @@ export function unitsSection(bf) {
 const T2 = (bf) => bf._toc2 || (bf._toc2 = tocFromUnits(bf.units));
 export function readToc2(bf) {
   const g = (id) => document.getElementById(id); if (!g('t2-n1')) return false;
-  const t = T2(bf); const v = (id) => (g(id).value === '' ? '' : Math.max(0, Number(g(id).value) || 0));
-  const top = [v('t2-n1'), v('t2-n2'), v('t2-n3')];
+  const t = T2(bf); const v = (id, old) => (!g(id) ? old : g(id).value === '' ? '' : Math.max(0, Number(g(id).value) || 0));
+  const top = [v('t2-n1', t.n1), v('t2-n2', t.n2), v('t2-n3', t.n3)];
+  const wasUnits = Number(t.n1) > 0;
   const changed = top[0] !== t.n1 || top[1] !== t.n2 || top[2] !== t.n3;
+  // 단원(대분류)이 있으면 챕터·회차는 단원마다 직접 적어요 → 표는 지우지 않고 그대로 써요
+  if (wasUnits || !changed) document.querySelectorAll('[data-t2row]').forEach((el) => { const i = Number(el.dataset.t2row); t.rows = t.rows || []; const r = t.rows[i] || (t.rows[i] = {}); r[el.dataset.t2k] = el.value === '' ? '' : Math.max(0, Number(el.value) || 0); });
   [t.n1, t.n2, t.n3] = top;
-  if (changed) t.rows = []; // 위 숫자를 바꾸면 아래 표를 다시 만들어요
-  else document.querySelectorAll('[data-t2row]').forEach((el) => { const i = Number(el.dataset.t2row); const r = t.rows[i] || (t.rows[i] = {}); r[el.dataset.t2k] = el.value === '' ? 0 : Math.max(0, Number(el.value) || 0); });
+  if (Number(t.n1) > 0) { t.n2 = 0; t.n3 = 0; t.rows = (t.rows || []).slice(0, Number(t.n1)); }
+  else if (changed) t.rows = []; // 위 숫자를 바꾸면 아래 표를 다시 만들어요
   return changed;
 }
 export function tocNumSection(bf) {
@@ -58,18 +61,32 @@ export function tocNumSection(bf) {
   const us = buildToc(t); const total = us.reduce((n, u) => n + u.lessons.length, 0);
   const ss = sessionsOf({ total: 1, units: us, plan: { extras: [] } });
   const top = n1 > 0 ? n1 : n2;
-  const rowsHtml = top > 0 && (t.n3 !== '' || (t.rows || []).length) ? `<p class="lbl" style="margin-top:14px">${n1 > 0 ? '단원' : '챕터'}마다 다르면 고쳐요</p>
+  const unitRows = n1 > 0 ? `<p class="lbl" style="margin-top:14px">단원마다 챕터와 회차를 적어 주세요. 챕터가 없으면 0이나 빈칸으로 두세요.</p>
+    <div class="t2-rows">${Array.from({ length: n1 }, (_, i) => { const r = (t.rows || [])[i] || {}; const val = (x) => (x == null || x === '' ? '' : esc(x));
+      return `<div class="row t2-row"><b style="min-width:64px">${i + 1}단원</b>
+        <input class="inp" type="number" inputmode="numeric" min="0" placeholder="0" value="${val(r.c)}" data-t2row="${i}" data-t2k="c" id="t2-c-${i}" style="width:70px"><span>챕터 ×</span>
+        <input class="inp" type="number" inputmode="numeric" min="0" placeholder="회차" value="${val(r.l)}" data-t2row="${i}" data-t2k="l" id="t2-l-${i}" style="width:70px"><span>회차</span></div>`; }).join('')}</div>
+    ${n1 > 1 ? '<button class="link-btn" data-t2copy="1" type="button">2단원부터 1단원과 똑같이 채우기</button>' : ''}` : '';
+  const rowsHtml = n1 > 0 ? unitRows : top > 0 && (t.n3 !== '' || (t.rows || []).length) ? `<p class="lbl" style="margin-top:14px">${n1 > 0 ? '단원' : '챕터'}마다 다르면 고쳐요</p>
     <div class="t2-rows">${Array.from({ length: top }, (_, i) => { const r = (t.rows || [])[i] || {}; const c = r.c != null ? r.c : n2; const l = r.l != null ? r.l : t.n3;
       return `<div class="row t2-row"><b style="min-width:64px">${i + 1}${n1 > 0 ? '단원' : '챕터'}</b>
         ${n1 > 0 && n2 > 0 ? `<input class="inp" type="number" inputmode="numeric" min="0" value="${esc(c)}" data-t2row="${i}" data-t2k="c" id="t2-c-${i}" style="width:70px"><span>챕터 ×</span>` : ''}
         <input class="inp" type="number" inputmode="numeric" min="0" value="${esc(l)}" data-t2row="${i}" data-t2k="l" id="t2-l-${i}" style="width:70px"><span>회차</span></div>`; }).join('')}</div>` : '';
   return `
     <div class="field"><label for="t2-n1">대분류는 몇 단원인가요?</label><div class="row"><input id="t2-n1" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(t.n1)}" placeholder="예: 6" style="width:120px"><span class="lbl">단원 (없으면 0)</span></div></div>
-    <div class="field"><label for="t2-n2">중분류는 ${n1 > 0 ? '단원마다 ' : ''}몇 챕터인가요?</label><div class="row"><input id="t2-n2" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(t.n2)}" placeholder="0" style="width:120px"><span class="lbl">챕터 (없으면 0)</span></div></div>
-    <div class="field"><label for="t2-n3">소분류는 ${n2 > 0 ? '챕터마다 ' : n1 > 0 ? '단원마다 ' : '모두 '}몇 회차인가요?</label><div class="row"><input id="t2-n3" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(t.n3)}" placeholder="예: 5" style="width:120px"><span class="lbl">회차</span></div></div>
+    ${n1 > 0 ? '' : `<div class="field"><label for="t2-n2">중분류는 ${n1 > 0 ? '단원마다 ' : ''}몇 챕터인가요?</label><div class="row"><input id="t2-n2" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(t.n2)}" placeholder="0" style="width:120px"><span class="lbl">챕터 (없으면 0)</span></div></div>
+    <div class="field"><label for="t2-n3">소분류는 ${n2 > 0 ? '챕터마다 ' : n1 > 0 ? '단원마다 ' : '모두 '}몇 회차인가요?</label><div class="row"><input id="t2-n3" class="inp big-inp" type="number" inputmode="numeric" min="0" value="${esc(t.n3)}" placeholder="예: 5" style="width:120px"><span class="lbl">회차</span></div></div>`}
     ${rowsHtml}
     ${total ? `<p class="ai-done">✅ 모두 ${total}회차 · ${esc(ss[0].short)}부터 ${esc(ss[ss.length - 1].short)}까지</p>` : ''}`;
 }
+// 1단원과 똑같이 채우기
+document.addEventListener('click', (e) => {
+  if (!e.target || !e.target.closest || !e.target.closest('[data-t2copy]')) return;
+  const f = state.ui.bookForm; if (!f) return;
+  readToc2(f); const t = T2(f); const r0 = (t.rows || [])[0] || {};
+  for (let i = 1; i < (Number(t.n1) || 0); i++) t.rows[i] = { c: r0.c ?? '', l: r0.l ?? '' };
+  rerender();
+});
 // 숫자를 바꾸면(칸에서 나오면) 바로 다시 그려요
 document.addEventListener('change', (e) => {
   if (!e.target || !/^t2-/.test(e.target.id || '')) return;

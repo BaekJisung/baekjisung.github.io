@@ -782,7 +782,7 @@ const BK_VIEWS = {
     <div class="col-btns wz-when">
       <button class="wz-opt ${bf.split === 'session' ? 'on' : ''}" data-act="bfSplit" data-arg="session"><b>📑 목차(회차)로</b><span class="lbl">1-1, 1-2…처럼 하루에 한 회차씩 해요. 목차가 있는 문제집</span></button>
       <button class="wz-opt ${bf.split === 'page' ? 'on' : ''}" data-act="bfSplit" data-arg="page"><b>📄 쪽수로</b><span class="lbl">전체 쪽수를 끝낼 날까지 하루 몇 쪽씩 고르게 나눠요</span></button></div>`,
-  units: (bf) => `<h2 class="wz-q">목차를 숫자로 넣어 주세요</h2><p class="lbl">예) 6단원, 챕터 없음(0), 단원마다 5회차 → 1-1부터 6-5까지</p>${tocNumSection(bf)}`,
+  units: (bf) => `<h2 class="wz-q">목차를 숫자로 넣어 주세요</h2><p class="lbl">예) 6단원 → 단원마다 챕터 수(없으면 0)와 회차 수를 적어요. 단원이 없으면 0을 넣어요.</p>${tocNumSection(bf)}`,
   extras: (bf) => `<h2 class="wz-q">단원마다 추가로 하는 것이 있나요?</h2><p class="lbl">단원이 끝날 때마다 하는 것을 골라요. 없으면 그냥 다음을 누르세요.</p>${extrasSection(bf)}`,
   progress: (bf) => { const us = unitsFromForm(bf, 0); const ss = us.length ? sessionsOf({ ...bf, total: 9999, units: us, plan: bf.plan }) : []; const v = Number(bf._sessDone) || 0;
     return `<h2 class="wz-q">어디까지 했나요?</h2><p class="lbl">처음 시작하면 그대로 두세요.</p>
