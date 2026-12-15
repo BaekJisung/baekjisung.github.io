@@ -263,7 +263,7 @@ function todayTab() {
             : i.status === 'approved' ? `<button class="chip done-chip" data-act="undoOpen" data-arg="${esc(i.key)}" aria-label="완료 취소하기">✓ 완료</button>` : ''}
           ${i.kind === 'task' && i.status === 'todo' ? `<button class="icon-btn" data-act="delTask" data-arg="${esc(i.id)}" aria-label="할 일 지우기">${icon.trash}</button>` : ''}
           ${i.kind === 'book' && i.status === 'todo' ? `<button class="btn ghost small" data-act="bookItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
-          ${i.kind === 'schedule' && i.status === 'todo' ? `<button class="btn ghost small" data-act="schedItem" data-arg="${esc(i.id)}|${ymd()}">변경</button>` : ''}
+          ${i.kind === 'schedule' && i.status === 'todo' ? `<button class="btn ghost small" data-act="schedItem" data-arg="${esc(i.id)}|${ymd()}|${i.ai ?? ''}">변경</button>` : ''}
         </div>`).join('') : '<p class="lbl">오늘은 정해진 일정이 없어요. 스케줄 탭에서 요일별 일정을 넣어보세요.</p>'}
     </div>
     ${(() => { const ex = earlyItems(); return ex.length ? `<div class="card"><h2>⏩ 미리 한 교재</h2>

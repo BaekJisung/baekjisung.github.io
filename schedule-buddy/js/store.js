@@ -135,6 +135,31 @@ export const evPartSkip = (date, hm) => !!hm && state.events.some((e) => { const
 export const skipSet = () => new Set(state.events.flatMap((e) => e.skipDates || []));
 export const eventsOn = (date) => state.events.filter((e) => e.start <= date && date <= e.end);
 
+// ---- 일정이 그날 몇 번 있는지 ----
+// over[날짜] = { skip, start, end, any, extra(원래 없는 날로 옮겨 옴), add: [{ start, end, from }] (원래 있는 날에 하나 더 옮겨 옴) }
+export function regularOn(s, d) {
+  const wd = new Date(d + 'T00:00:00').getDay();
+  return (s.days || []).includes(wd) && !(s.startDate && d < s.startDate) && !(s.until && d > s.until);
+}
+// 예전에는 원래 있는 날로 옮기면 extra로 덮어써서 원래 일정이 사라졌어요 → 옮겨 온 것(add)으로 읽어요
+export function normOv(s, d) {
+  const o = { ...((s.over || {})[d] || {}) };
+  if (o.extra && regularOn(s, d)) {
+    const a = { start: o.any ? '' : (o.start || s.start || ''), end: o.any ? '' : (o.start ? (o.end || '') : (s.end || '')) };
+    return { ...(o.skip ? { skip: true } : {}), add: [a, ...(o.add || [])] };
+  }
+  return o;
+}
+export function schedInsts(s, d, skipDay = false, partSkip = () => false) {
+  const o = normOv(s, d); const out = [];
+  if (!o.skip) {
+    if (o.extra) out.push({ mk: '', start: o.any ? '' : (o.start || s.start || ''), end: o.any ? '' : (o.start ? (o.end || '') : (s.end || '')), changed: true });
+    else if (regularOn(s, d) && !skipDay && !(s.start && partSkip(d, s.start))) out.push({ mk: '', start: o.any ? '' : (o.start || s.start || ''), end: o.any ? '' : (o.start ? (o.end || '') : (s.end || '')), changed: !!(o.start || o.any) });
+  }
+  (o.add || []).forEach((a, i) => out.push({ mk: '_m' + i, ai: i, start: a.start || '', end: a.end || '', from: a.from || '', changed: true }));
+  return out;
+}
+
 export function itemsFor(date) {
   const wd = new Date(date + 'T00:00:00').getDay();
   const items = [];
@@ -143,30 +168,21 @@ export function itemsFor(date) {
   const bks = bookItems(date);
   const hostOf = (bi) => { if (bi.slot) return ''; const b = state.books.find((x) => x.id === bi.id); const H = b ? hostOn(b, date) : null; return H ? H.id : ''; }; // 옮겨 와 하나 더 생긴 칸은 따로 보여요
   const used = new Set();
-  state.schedules.forEach((s) => {
-    const o = (s.over || {})[date] || {};
-    if (o.skip) return; // 이날만 쉬기
-    if (!o.extra) {
-      if (skipDay) return; // 가족 일정으로 쉬는 날
-      if (s.start && evPartSkip(date, s.start)) return; // 여행 출발·도착 시간에 걸리는 일정
-      if (!s.days || !s.days.includes(wd)) return;
-      if (s.startDate && date < s.startDate) return;
-      if (s.until && date > s.until) return; // 하루만 하는 일정
-    }
-    const key = `${date}_${s.id}`;
+  state.schedules.forEach((s) => schedInsts(s, date, skipDay, evPartSkip).forEach((ins, n) => {
+    const key = `${date}_${s.id}${ins.mk}`;
     const c = state.comps[key];
     const leisure = s.type === 'leisure';
-    const changed = !!(o.extra || o.start || o.any);
-    const books = leisure ? [] : bks.filter((bi) => hostOf(bi) === s.id);
+    const changed = ins.changed;
+    const books = leisure || n ? [] : bks.filter((bi) => hostOf(bi) === s.id);
     books.forEach((bi) => used.add(bi.key));
     const bst = books.length ? (books.every((bi) => bi.status === 'approved') ? 'approved' : books.every((bi) => bi.status !== 'todo') ? 'done' : 'todo') : '';
-    items.push({ kind: 'schedule', id: s.id, key, title: s.title, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end),
+    items.push({ kind: 'schedule', id: s.id, key, ai: ins.ai, title: s.title, start: ins.start, end: ins.end,
       note: books.length ? books.map((bi) => '📘 ' + bi.title).join('\n') + (s.note ? '\n' + s.note : '') : (s.note || ''), changed,
       leisure, points: leisure ? 0 : books.length ? books.reduce((n, bi) => n + (bi.points || 0), 0) : state.books.some((bk) => linkIds(bk).includes(s.id)) ? 0 : (s.points ?? 0), // 교재가 붙은 일정은 교재 점수만 (그날 교재가 없어도 일정 점수는 안 줘요)
       cam: !leisure && (!!s.camCheck || books.some((bi) => bi.cam)) && isPremium(),
       skind: s.kind || (leisure ? 'leisure' : /학교/.test(s.title || '') ? 'school' : 'study'), arrive: !leisure && !!s.askArrival, arrivePts: Number(s.arrivePts) || 0,
       status: books.length ? bst : (c ? c.status : 'todo'), doneAt: c && c.doneAt, ...(books.length ? { books } : {}) });
-  });
+  }));
   state.tasks.forEach((t) => {
     if (t.date !== date) return;
     items.push({ kind: 'task', id: t.id, key: t.id, title: t.title, start: t.time || '', end: '', note: t.note || '',
@@ -711,11 +727,42 @@ export async function setOverlapOk(pair) {
 }
 
 // 일반 일정도 "이날만" 바꾸기
+const schedById = (id) => state.schedules.find((x) => x.id === id) || { id, over: {} };
+const ovVal = (o) => (Object.keys(o).length ? o : deleteField());
+const keepAdd = (o, n) => { if (o.add && o.add.length) n.add = o.add; return n; };
+// 원래(또는 옮겨 온 extra) 일정을 이날만 바꾸기 — 옮겨 온 다른 칸(add)은 그대로 둬요
 export async function setSchedOverride(id, date, value) {
-  await updateDoc(ref('schedules', id), { ['over.' + date]: value ? value : deleteField() });
+  const s = schedById(id); const o = normOv(s, date);
+  if (!value && o.from && o.extra) await restoreFrom(s, o.from);
+  await updateDoc(ref('schedules', id), { ['over.' + date]: ovVal(keepAdd(o, value ? { ...value } : {})) });
 }
-export async function moveSched(id, from, to, time) {
-  await updateDoc(ref('schedules', id), { ['over.' + from]: { skip: true }, ['over.' + to]: { extra: true, ...(time || {}) } });
+// 옮겨 온 칸(add) 하나 바꾸기 / 지우기
+export async function setAddOverride(id, date, ai, value, restore) {
+  const s = schedById(id); const o = normOv(s, date); const add = [...(o.add || [])];
+  const a = add[ai]; if (!a) return;
+  if (value) add[ai] = { ...a, ...value }; else add.splice(ai, 1);
+  const n = { ...o, add }; if (!add.length) delete n.add;
+  if (!value && restore && a.from) await restoreFrom(s, a.from);
+  await updateDoc(ref('schedules', id), { ['over.' + date]: ovVal(n) });
+}
+async function restoreFrom(s, from) {
+  if (from < ymd()) return;
+  const o = normOv(s, from); if (!o.skip) return;
+  delete o.skip;
+  await updateDoc(ref('schedules', s.id), { ['over.' + from]: ovVal(o) });
+}
+// 다른 날로 옮기기: 옮길 날에 원래 같은 일정이 있으면 하나 더 생겨요 (원래 것은 그대로)
+export async function moveSched(id, from, to, time, ai) {
+  const s = schedById(id);
+  let of = normOv(s, from);
+  if (ai != null && ai !== '') { const add = [...(of.add || [])]; add.splice(Number(ai), 1); of = { ...of, add }; if (!add.length) delete of.add; }
+  else of = keepAdd(of, { skip: true });
+  let ot = normOv(s, to);
+  const st = (time && time.start) || s.start || ''; const en = (time && time.start) ? (time.end || '') : (s.end || '');
+  if (regularOn(s, to) && ot.skip && !ot.extra) { delete ot.skip; if (st !== s.start) { ot.start = st; ot.end = en; } }
+  else if (regularOn(s, to) || (ot.extra && !ot.skip)) ot = { ...ot, add: [...(ot.add || []), { start: st, end: en, from }] };
+  else { ot = { ...ot, extra: true, start: st, end: en, from }; delete ot.skip; }
+  await updateDoc(ref('schedules', id), { ['over.' + from]: ovVal(of), ['over.' + to]: ovVal(ot) });
 }
 
 // 공부 타이머 기록 (같은 일을 여러 번 하면 시간이 더해져요)

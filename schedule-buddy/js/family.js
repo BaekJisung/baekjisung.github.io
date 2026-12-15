@@ -2,7 +2,7 @@
 import {
   db, doc, collection, onSnapshot, setDoc, deleteDoc, serverTimestamp, query, where
 } from './firebase.js';
-import { state, rerender, selectKid, addKid, saveFamilyFields, notifyUid, fid, kidById } from './store.js';
+import { state, rerender, selectKid, addKid, saveFamilyFields, notifyUid, fid, kidById, schedInsts } from './store.js';
 import { esc, toast, ymd, addDays, parseYmd, fmtMD, toMin, DAYS } from './util.js';
 import { peventSheet, peventHandlers } from './pevents.js';
 import { voiceSupported } from './voice.js';
@@ -36,21 +36,12 @@ export function stopSummaries() { sumSubs.forEach((u) => u && u()); sumSubs = []
 
 const skipOn = (d) => state.events.some((e) => (e.skipDates || []).includes(d));
 // 그날 실제로 있는 일정 (이날만 바꾼 것 반영)
-function schedOn(s, d) {
-  const o = (s.over || {})[d] || {};
-  if (o.skip) return null;
-  const wd = parseYmd(d).getDay();
-  if (!o.extra) {
-    if (skipOn(d) || !(s.days || []).includes(wd)) return null;
-    if (s.startDate && d < s.startDate) return null;
-    if (s.until && d > s.until) return null;
-  }
-  return { ...s, start: o.any ? '' : (o.start || s.start), end: o.any ? '' : (o.start ? (o.end || '') : s.end) };
-}
+// 같은 일정이 그날 두 번 있을 수도 있어요 (다른 날에서 옮겨 온 것)
+const schedOn = (s, d) => schedInsts(s, d, skipOn(d)).map((x) => ({ ...s, start: x.start, end: x.end, rid: x.ai != null ? `${s.id}-m${x.ai}` : s.id }));
 function kidSummary(k) {
   const S = (state.sum || {})[k.id] || { schedules: [], tasks: [], comps: [] };
   const today = ymd();
-  const sch = S.schedules.map((s) => schedOn(s, today)).filter((s) => s && s.type !== 'leisure' && s.kind !== 'school');
+  const sch = S.schedules.flatMap((s) => schedOn(s, today)).filter((s) => s && s.type !== 'leisure' && s.kind !== 'school');
   const tasks = S.tasks.filter((t) => t.date === today);
   const comps = S.comps.filter((c) => c.date === today);
   const done = comps.filter((c) => !String(c.id).includes('_bk_')).length + tasks.filter((t) => t.status !== 'todo').length + comps.filter((c) => String(c.id).includes('_bk_')).length;
@@ -83,20 +74,21 @@ export function ridesOn(d) {
     const S = (state.sum || {})[k.id]; if (!S) return;
     S.schedules.forEach((s0) => {
       const r = s0.ride; if (!r || (!r.drop && !r.pick)) return;
-      const s = schedOn(s0, d); if (!s || !s.start) return;
+      schedOn(s0, d).forEach((s) => { if (!s.start) return;
       const add = (type, at) => {
-        const key = rideKey(d, k.id, s.id, type);
+        const key = rideKey(d, k.id, s.rid, type);
         const doc0 = state.rides[key] || {};
         const who = doc0.status === 'me' ? doc0.by : doc0.status === 'asked' ? doc0.askedTo : (r.who || state.family.driver || '');
         out.push({ key, date: d, kid: k, s, type, at, lead: r.lead ?? 10, leads: Array.isArray(r.leads) && r.leads.length ? r.leads : [r.lead ?? 10], who, status: doc0.status || '', doc: doc0 });
       };
       if (r.drop) add('drop', s.start);
       if (r.pick && s.end) add('pick', s.end);
+      });
     });
   });
   out.sort((a, b) => toMin(a.at) - toMin(b.at));
   // 같은 사람이 30분 안에 두 곳
-  out.forEach((x, i) => { x.clash = out.some((y, j) => j !== i && y.who && y.who === x.who && Math.abs(toMin(y.at) - toMin(x.at)) < 30 && y.s.id !== x.s.id); });
+  out.forEach((x, i) => { x.clash = out.some((y, j) => j !== i && y.who && y.who === x.who && Math.abs(toMin(y.at) - toMin(x.at)) < 30 && y.s.rid !== x.s.rid); });
   return out;
 }
 
