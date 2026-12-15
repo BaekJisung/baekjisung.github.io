@@ -170,7 +170,10 @@ function stepPoints(fm) {
 }
 const yesNo = (q, sub, on, act, extra = '') => `<h2 class="wz-q">${q} ${extra}</h2><p class="lbl">${sub}</p>
   <div class="col-btns"><button class="wz-opt ${on ? 'on' : ''}" data-act="${act}" data-arg="1">네, 켜 주세요</button><button class="wz-opt ${!on ? 'on' : ''}" data-act="${act}" data-arg="0">아니요</button></div>`;
-function stepArrive(fm) { return yesNo('시작할 때 도착했는지 아이에게 물을까요?', '학원처럼 가는 곳이면 켜 주세요. 아이가 누르면 부모님께 알림이 가요.', fm.askArrival, 'wzArrive'); }
+function stepArrive(fm) {
+  return yesNo('시작할 때 도착했는지 아이에게 물을까요?', '학원처럼 가는 곳이면 켜 주세요. 아이가 누르면 부모님께 알림이 가요.', fm.askArrival, 'wzArrive')
+    + (fm.askArrival ? `<h2 class="wz-q" style="margin-top:18px">도착을 알리면 포인트를 줄까요?</h2><div class="row wrap wz-hints">${[0, 5, 10, 20].map((p) => `<button class="chip-sel ${Number(fm.arrivePts || 0) === p ? 'on' : ''}" data-act="wzArrPts" data-arg="${p}">${p ? '+' + p + '점' : '안 줘요'}</button>`).join('')}</div>` : '');
+}
 function stepCam(fm) {
   if (!isPremium()) return `<h2 class="wz-q">완료할 때 카메라로 숙제 확인 ${premiumBadge}</h2><button class="btn soft full" data-act="upsellOpen">🔒 유료 기능이에요</button>`;
   return yesNo('완료할 때 카메라로 숙제를 확인할까요?', '켜면 아이가 사진을 찍어야만 완료할 수 있어요.', fm.camCheck, 'wzCam');
@@ -205,7 +208,7 @@ function stepSave(fm) {
     ${row('time', '시간', ORDER.filter((d) => days.includes(d)).map((d) => fm.dayTimes[d] ? `${DAYS[d]} ${fm.dayTimes[d].start}~${fm.dayTimes[d].end}` : `${DAYS[d]} —`).join('<br>'))}
     ${st.includes('books') ? row('books', '교재', books.length ? esc(books.join(', ')) : '없음') : ''}
     ${st.includes('points') ? row('points', '포인트', `${fm.points ?? 0}점`) : ''}
-    ${st.includes('arrive') ? row('arrive', '도착 확인', fm.askArrival ? '켜짐' : '꺼짐') : ''}
+    ${st.includes('arrive') ? row('arrive', '도착 확인', fm.askArrival ? `켜짐${Number(fm.arrivePts) ? ` · +${fm.arrivePts}점` : ''}` : '꺼짐') : ''}
     ${st.includes('cam') ? row('cam', '사진 확인', fm.camCheck ? '켜짐' : '꺼짐') : ''}
     ${row('ride', '픽드랍', r.drop || r.pick ? `${r.drop && r.pick ? '둘 다' : r.drop ? '데려다주기' : '데리러 가기'} · ${leadsOf(r).map((m) => (m === 60 ? '1시간' : m + '분')).join(', ')} 전` : '없음')}
     ${row('alarm', '아이의 폰 알림', alarmList(fm).length ? alarmList(fm).map((m) => m ? `${m}분 전` : (isLeisure(fm) ? '끝날 때' : '시작할 때')).join(', ') : '없음')}
@@ -315,6 +318,7 @@ export function wizardHandlers() {
     wzBook: (el) => { const fm = state.ui.form; const id = el.dataset.arg; const l = fm.linkBooks || []; fm.linkBooks = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]; rerender(); },
     wzPoints: (el) => { state.ui.form.points = Number(el.dataset.arg); rerender(); },
     wzArrive: (el) => { state.ui.form.askArrival = el.dataset.arg === '1'; rerender(); },
+    wzArrPts: (el) => { state.ui.form.arrivePts = Number(el.dataset.arg); rerender(); },
     wzCam: (el) => { state.ui.form.camCheck = el.dataset.arg === '1'; rerender(); },
     wzRide: (el) => { const fm = state.ui.form; const k = el.dataset.arg; const r = fm.ride || { who: '', leads: [10] }; fm.ride = { ...r, who: r.who || state.user.uid, drop: k === 'drop' || k === 'both', pick: k === 'pick' || k === 'both' }; rerender(); },
     wzRideWho: (el) => { const fm = state.ui.form; fm.ride = { ...(fm.ride || {}), who: el.dataset.arg }; rerender(); },

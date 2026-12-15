@@ -164,7 +164,7 @@ export function itemsFor(date) {
       note: books.length ? books.map((bi) => '📘 ' + bi.title).join('\n') + (s.note ? '\n' + s.note : '') : (s.note || ''), changed,
       leisure, points: leisure ? 0 : books.length ? books.reduce((n, bi) => n + (bi.points || 0), 0) : state.books.some((bk) => linkIds(bk).includes(s.id)) ? 0 : (s.points ?? 0), // 교재가 붙은 일정은 교재 점수만 (그날 교재가 없어도 일정 점수는 안 줘요)
       cam: !leisure && (!!s.camCheck || books.some((bi) => bi.cam)) && isPremium(),
-      skind: s.kind || (leisure ? 'leisure' : /학교/.test(s.title || '') ? 'school' : 'study'), arrive: !leisure && !!s.askArrival,
+      skind: s.kind || (leisure ? 'leisure' : /학교/.test(s.title || '') ? 'school' : 'study'), arrive: !leisure && !!s.askArrival, arrivePts: Number(s.arrivePts) || 0,
       status: books.length ? bst : (c ? c.status : 'todo'), doneAt: c && c.doneAt, ...(books.length ? { books } : {}) });
   });
   state.tasks.forEach((t) => {
@@ -215,7 +215,7 @@ export function alarmList(s) {
 export async function saveSchedule(data, id) {
   const clean = {
     title: data.title.trim(), days: data.days, start: data.start, end: data.end || '',
-    alarm: data.alarm !== false && alarmList(data).length > 0, alarmAt: alarmList(data), askArrival: !!data.askArrival, note: (data.note || '').trim(),
+    alarm: data.alarm !== false && alarmList(data).length > 0, alarmAt: alarmList(data), askArrival: !!data.askArrival, arrivePts: data.askArrival ? Math.max(0, Number(data.arrivePts) || 0) : 0, note: (data.note || '').trim(),
     // 하루만: until=startDate=그날 / 기간 반복: startDate~until, range=true / 매주 반복: until 없음
     until: data.once || (data.range ? data.rangeTo : '') || '', range: !data.once && !!data.range,
     ...(data.once ? { startDate: data.once } : data.range ? { startDate: data.rangeFrom } : {}),
@@ -565,7 +565,7 @@ export async function arrive(item, date, type) {
     date, scheduleId: item.id, title: item.title, type, by: state.user.uid, at: serverTimestamp(), atHM: new Date().toTimeString().slice(0, 5)
   });
   if (type === 'arrive') {
-    await setDoc(ref('ledger', 'ar_' + arrivalKey(date, item.id, type)), { kind: 'bonus', amount: 10, status: 'confirmed', reason: item.title + ' 도착 알림', date, createdAt: serverTimestamp(), createdAtMs: Date.now() });
+    if (item.arrivePts > 0) await setDoc(ref('ledger', 'ar_' + arrivalKey(date, item.id, type)), { kind: 'bonus', amount: item.arrivePts, status: 'confirmed', reason: item.title + ' 도착 알림', date, createdAt: serverTimestamp(), createdAtMs: Date.now() });
     notifyParent(`📍 ${childName()} 도착`, `${item.title}에 도착했어요 (${new Date().toTimeString().slice(0, 5)})`, 'arrive');
   } else {
     notifyParent(`🏠 ${childName()} 출발`, `${item.title} 끝! 집으로 가요 (${new Date().toTimeString().slice(0, 5)})`, 'leave');

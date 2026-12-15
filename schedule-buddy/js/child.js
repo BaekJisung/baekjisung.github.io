@@ -294,8 +294,9 @@ export function childView() {
       try {
         await arrive(it, ymd(), type);
         confettiFrom(el, type === 'arrive' ? 50 : 30); buzz(30);
-        if (type === 'arrive') { floatText(el, '+⭐10'); yay(); }
-        toast(type === 'arrive' ? '부모님께 도착을 알렸어요! +⭐10' : '부모님께 출발을 알렸어요');
+        const ap = type === 'arrive' ? it.arrivePts || 0 : 0;
+        if (type === 'arrive') { if (ap) floatText(el, '+⭐' + ap); yay(); }
+        toast(type === 'arrive' ? '부모님께 도착을 알렸어요!' + (ap ? ' +⭐' + ap : '') : '부모님께 출발을 알렸어요');
       } catch (e) { console.error(e); toast('알리지 못했어요'); el.disabled = false; }
     },
     snooze: (el) => { snoozed[el.dataset.arg] = Date.now() + 10 * 60000; toast('알겠어, 조심히 가! 조금 뒤에 다시 물어볼게'); rerender(); },
@@ -340,7 +341,7 @@ function arrivalPrompt(items, today, nowM) {
     const arrived = state.arrivals[arrivalKey(today, i.id, 'arrive')];
     const left = state.arrivals[arrivalKey(today, i.id, 'leave')];
     if (!arrived && nowM >= st - 10 && nowM <= st + 40 && !(snoozed[i.id] > Date.now())) {
-      return `<div class="arrive-card" role="alert"><p class="arrive-q">${esc(i.title)}에 도착했어?</p><p class="lbl">부모님께 알릴까요? 알리면 +⭐10</p>
+      return `<div class="arrive-card" role="alert"><p class="arrive-q">${esc(i.title)}에 도착했어?</p><p class="lbl">부모님께 알릴까요?${i.arrivePts ? ` 알리면 +⭐${i.arrivePts}` : ''}</p>
         <div class="row"><button class="btn ghost grow" data-act="snooze" data-arg="${esc(i.id)}">아직 가는 중</button>
         <button class="btn primary grow" data-act="arrive" data-arg="${esc(i.id)}|arrive">도착했어요</button></div></div>`;
     }

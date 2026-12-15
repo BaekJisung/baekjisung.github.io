@@ -379,7 +379,7 @@ function schedTags(s) {
   if (s.type !== 'leisure' && pt) t.push(`⭐ ${pt}점${lb.length ? ' (교재)' : ''}`); // 0점은 안 보여요
   if (s.type !== 'leisure' && (s.camCheck || lb.some((b) => b.plan && b.plan.camCheck))) t.push('📷 사진 확인');
   else if (s.type !== 'leisure' && lb.length) t.push('📷 사진 확인 꺼짐');
-  if (s.askArrival) t.push('📍 도착 확인');
+  if (s.askArrival) t.push('📍 도착 확인' + (Number(s.arrivePts) ? ` +${s.arrivePts}` : ''));
   const r = s.ride || {};
   if (r.drop || r.pick) t.push('🚗 픽드랍');
   const bks = state.books.filter((b) => linkIds(b).includes(s.id));
@@ -469,7 +469,8 @@ function scheduleForm() {
         ${lb.length ? '<p class="lbl">고른 교재는 이 일정 시간에 해요. 그날 분량이 이 일정 안에 같이 보이고, 포인트는 교재 포인트로 줘요.</p>' : ''}</div>`; })() : ''}
       ${fm.type !== 'leisure' && !(fm.linkBooks || []).length ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 0)}"></div>` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>시작할 때 도착했는지 아이에게 묻기<br><span class="lbl">학원처럼 가는 곳이면 켜주세요. 아이가 누르면 부모님께 알림이 가요</span></span>
-        <button class="toggle ${fm.askArrival ? 'on' : ''}" data-act="formArrive" aria-pressed="${!!fm.askArrival}">${fm.askArrival ? '켜짐' : '꺼짐'}</button></div>` : ''}
+        <button class="toggle ${fm.askArrival ? 'on' : ''}" data-act="formArrive" aria-pressed="${!!fm.askArrival}">${fm.askArrival ? '켜짐' : '꺼짐'}</button></div>
+        ${fm.askArrival ? `<div class="field"><label>도착을 알리면 주는 포인트</label><div class="row wrap wz-hints">${[0, 5, 10, 20].map((p) => `<button class="chip-sel ${Number(fm.arrivePts || 0) === p ? 'on' : ''}" data-act="formArrPts" data-arg="${p}">${p ? '+' + p + '점' : '안 줘요'}</button>`).join('')}</div></div>` : ''}` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>완료할 때 카메라로 숙제 확인 ${premiumBadge}<br><span class="lbl">숙제처럼 확인이 필요한 일정에 켜주세요</span></span>
         ${isPremium() ? `<button class="toggle ${fm.camCheck ? 'on' : ''}" data-act="formCam" aria-pressed="${!!fm.camCheck}">${fm.camCheck ? '켜짐' : '꺼짐'}</button>` : '<button class="toggle locked" data-act="upsellOpen">🔒</button>'}</div>` : ''}
       ${(() => { const r = fm.ride || {}; const mode = r.drop && r.pick ? 'both' : r.drop ? 'drop' : r.pick ? 'pick' : 'none'; const ps = state.members.filter((m) => m.role === 'parent'); return `
@@ -517,6 +518,7 @@ function formHandlers() {
     formType: (el) => { const fm = readForm(); fm.type = el.dataset.arg; rerender(); },
     formCam: () => { const fm = readForm(); fm.camCheck = !fm.camCheck; rerender(); },
     formArrive: () => { const fm = readForm(); fm.askArrival = !fm.askArrival; rerender(); },
+    formArrPts: (el) => { const fm = readForm(); fm.arrivePts = Number(el.dataset.arg); rerender(); },
     formRide: (el) => { const fm = readForm(); const k = el.dataset.arg; const r = fm.ride || { who: '', lead: 10 }; fm.ride = { ...r, drop: k === 'drop' || k === 'both', pick: k === 'pick' || k === 'both' }; rerender(); },
     formRideWho: (el) => { const fm = readForm(); fm.ride = { ...(fm.ride || {}), who: el.dataset.arg }; rerender(); },
     formRideLead: (el) => { const fm = readForm(); fm.ride = { ...(fm.ride || {}), lead: Number(el.dataset.arg) }; rerender(); },
