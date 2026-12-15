@@ -366,6 +366,9 @@ export async function unapprove(item, date) {
   else await updateDoc(ref('tasks', item.id), { status: 'done', approvedBy: deleteField(), approvedAt: deleteField() });
 }
 // ---- 교재 ----
+// 다 끝낸 날 기록 (한 번만)
+export async function markBookFinished(id, date) { await updateDoc(ref('books', id), { finishedAt: date }); }
+export async function clearBookFinished(id) { await updateDoc(ref('books', id), { finishedAt: deleteField() }); }
 export async function saveBook(data, id) {
   const total = Math.max(1, Number(data.total) || 1);
   const done = Math.min(total, Math.max(0, Number(data.done) || 0));

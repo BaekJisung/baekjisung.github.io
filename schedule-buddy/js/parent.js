@@ -1,5 +1,5 @@
 // 부모 화면
-import { kidPushOff, setScheduleDays , sendBack , unapprove, undoDone } from './store.js';
+import { kidPushOff, setScheduleDays , sendBack , unapprove, undoDone, markBookFinished, clearBookFinished } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, remapBookComps, bookPlan, parseUnits, unitsToText } from './store.js';
 import { weekView, calendarView, planHandlers, unitList, unitHandlers, eventSheet } from './plan.js';
@@ -23,7 +23,7 @@ import { perText, isTextPer, isDaily, dailyRange, isStudyDay, aheadBy, linkIds, 
 import { rewardsTab, rewardHandlers } from './rewards.js';
 import { viewPhotos } from './camera.js';
 import { pushStatus, enablePush } from './push.js';
-import { esc, toast, DAYS, ymd, addDays, fmtMD, parseYmd, icon, isStandalone } from './util.js';
+import { esc, toast, DAYS, ymd, addDays, fmtMD, parseYmd, daysBetween, icon, isStandalone } from './util.js';
 import { listen, voiceSupported, parseSchedule } from './voice.js';
 import { wizardView, wizardHandlers, timeGrid, allCats } from './schedwizard.js';
 
@@ -622,9 +622,47 @@ function aheadText(b, pages) {
   const u = (x) => (pages ? `${Math.round(x * Math.max(1, (b.plan && b.plan.pps) || 4))}쪽` : `${x}회차`);
   return n > 0 ? `<b class="ahead up">목표보다 ${u(n)} 빨라요</b>` : n < 0 ? `<b class="ahead down">목표보다 ${u(-n)} 늦어요</b>` : '<b class="ahead">목표에 딱 맞아요</b>';
 }
+// ---- 다 끝낸 교재 ----
+export function bookFinished(b) {
+  if (isDaily(b)) return false;
+  if (hasPlan(b)) { const ps = planSummary(b); return !!ps.total && ps.done >= ps.total; }
+  return !!b.total && (b.done || 0) >= b.total;
+}
+const finSeen = new Set();
+// 끝낸 날: 그 교재의 마지막 완료 기록 날짜 (없으면 오늘) → 한 번 저장해 둬요
+function finishDate(b) {
+  if (b.finishedAt) return b.finishedAt;
+  const ds = Object.entries(state.comps).filter(([k, c]) => k.includes('_bk_' + b.id) || (c && c.bookId === b.id)).map(([k, c]) => (c && c.date) || k.slice(0, 10)).sort();
+  const d = ds[ds.length - 1] || ymd();
+  if ((state.profile && state.profile.role === 'parent') && !finSeen.has(b.id)) { finSeen.add(b.id); markBookFinished(b.id, d).catch(() => {}); }
+  return d;
+}
+function finishedRow(b, canEdit) {
+  const end = finishDate(b);
+  const start = (b.plan && b.plan.startDate) || (b.createdAtMs ? ymd(new Date(b.createdAtMs)) : '');
+  const days = start && start <= end ? daysBetween(start, end) + 1 : 0;
+  const due = b.due || (b.plan && b.plan.goal) || '';
+  const diff = due ? daysBetween(end, due) : null;
+  const vs = diff == null ? '' : diff > 0 ? ` · <b class="ahead up">목표보다 ${diff}일 빨리</b>` : diff < 0 ? ` · <b class="ahead down">목표보다 ${-diff}일 늦게</b>` : ' · <b class="ahead">목표한 날에 딱</b>';
+  return `<div class="fin-row"><div class="grow"><b>${esc(b.name)}</b><p class="lbl">${start ? `${fmtMD(start)}~` : ''}${fmtMD(end)}${days ? ` (${days}일)` : ''}${vs}</p></div>
+    ${canEdit ? `<div class="row">${bookBtns(b)}</div>` : ''}</div>`;
+}
+function finishedCard(list, canEdit) {
+  if (!list.length) return '';
+  const open = !!state.ui.doneBooksOpen;
+  return `<div class="card fin-card"><button class="fin-head" data-donebooks="1" aria-expanded="${open}"><span>🏁 다 끝낸 교재 <b>${list.length}권</b></span><span class="lbl">${open ? '접기 ▲' : '펼치기 ▼'}</span></button>
+    ${open ? list.sort((a, b) => (finishDate(b) > finishDate(a) ? 1 : -1)).map((b) => finishedRow(b, canEdit)).join('') : ''}</div>`;
+}
+document.addEventListener('click', (e) => {
+  if (!e.target || !e.target.closest || !e.target.closest('[data-donebooks]')) return;
+  state.ui.doneBooksOpen = !state.ui.doneBooksOpen; rerender();
+});
 export function bookCards(canEdit) {
   if (!state.books.length) return '';
-  return state.books.map((b) => {
+  const fin = state.books.filter(bookFinished);
+  // 다시 이어서 하게 되면(수정 등) 끝낸 기록을 지워요
+  if ((state.profile && state.profile.role === 'parent')) state.books.forEach((b) => { if (b.finishedAt && !bookFinished(b) && !finSeen.has('x' + b.id)) { finSeen.add('x' + b.id); clearBookFinished(b.id).catch(() => {}); } });
+  return state.books.filter((b) => !bookFinished(b)).map((b) => {
     if (isDaily(b)) return dailyCard(b, canEdit);
     const planned = hasPlan(b);
     const p = bookPlan(b);
@@ -667,7 +705,7 @@ export function bookCards(canEdit) {
           canEdit && !planned ? bookBtns(b) : ''].join('');
           return row ? `<div class="row">${row}</div>` : ''; })()}
     </div>`;
-  }).join('') + histBtn() + bookTable(!canEdit);
+  }).join('') + finishedCard(fin, canEdit) + histBtn() + bookTable(!canEdit);
 }
 
 function progTab() {

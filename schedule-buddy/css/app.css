@@ -841,3 +841,8 @@ button.bd-row.today { background: var(--blue-soft); }
 .sl-ico { width: 24px; text-align: center; }
 .sl-tag { font-size: 11px; background: #EEF0F4; border-radius: 6px; padding: 1px 6px; color: var(--muted); }
 .sl-open { margin-top: 4px; font-size: 13px; color: #7A3B00; padding: 0; }
+/* 다 끝낸 교재 */
+.fin-card { padding: 12px 16px; }
+.fin-head { width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: 0; padding: 6px 0; font-size: 16px; font-weight: 600; color: inherit; cursor: pointer; }
+.fin-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid #F1F2F4; }
+.fin-row p { margin: 2px 0 0; }
