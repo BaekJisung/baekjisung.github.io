@@ -820,7 +820,7 @@ const BK_VIEWS = {
     <div class="col-btns wz-when">
       <button class="wz-opt ${bf.split === 'session' ? 'on' : ''}" data-act="bfSplit" data-arg="session"><b>📑 목차(회차)로</b><span class="lbl">1-1, 1-2…처럼 하루에 한 회차씩 해요. 목차가 있는 문제집</span></button>
       <button class="wz-opt ${bf.split === 'page' ? 'on' : ''}" data-act="bfSplit" data-arg="page"><b>📄 쪽수로</b><span class="lbl">전체 쪽수를 끝낼 날까지 하루 몇 쪽씩 고르게 나눠요</span></button></div>`,
-  units: (bf) => `<h2 class="wz-q">목차를 숫자로 넣어 주세요</h2><p class="lbl">예) 6단원 → 단원마다 챕터 수(없으면 0)와 회차 수를 적어요. 단원이 없으면 0을 넣어요.</p>${tocNumSection(bf)}`,
+  units: (bf) => `<h2 class="wz-q">목차가 몇 가지 분류로 나뉘나요?</h2>${tocNumSection(bf)}`,
   extras: (bf) => `<h2 class="wz-q">단원마다 추가로 하는 것이 있나요?</h2><p class="lbl">단원이 끝날 때마다 하는 것을 골라요. 없으면 그냥 다음을 누르세요.</p>${extrasSection(bf)}`,
   progress: (bf) => { const us = unitsFromForm(bf, 0); const ss = us.length ? sessionsOf({ ...bf, total: 9999, units: us, plan: bf.plan }) : []; const v = Number(bf._sessDone) || 0;
     return `<h2 class="wz-q">어디까지 했나요?</h2><p class="lbl">처음 시작하면 그대로 두세요.</p>
@@ -925,7 +925,7 @@ function bookCheck(bf, step) {
   if (step === 'pages') { if (!(Number(bf.total) > 0)) return '전체 쪽수를 숫자로 넣어 주세요.'; if (Number(bf.done) > Number(bf.total)) return '지금까지 한 쪽수가 전체 쪽수보다 많아요.'; }
   if (step === 'split' && !bf.split) return '목차(회차)로 할지, 쪽수로 할지 골라 주세요.';
   if (step === 'due' && !bf.due && !(bf.plan.noDue && bf.split === 'session')) return '끝낼 날짜를 정해 주세요.';
-  if (step === 'units' && bf.split === 'session') { const us = unitsFromForm(bf, 0); if (!us.length) return '몇 회차인지 숫자로 넣어 주세요.'; const nl = us.find((u) => !(u.lessons || []).length); if (nl) return `'${nl.name}' 단원의 회차를 적어 주세요. 예) 1-1~1-5`; }
+  if (step === 'units' && bf.split === 'session') { const us = unitsFromForm(bf, 0); if (!us.length) return state.ui.bookForm && state.ui.bookForm._toc2 && !Number(state.ui.bookForm._toc2.lv) ? '목차가 몇 가지 분류로 나뉘는지 먼저 골라 주세요.' : '몇 회차인지 숫자로 넣어 주세요.'; const nl = us.find((u) => !(u.lessons || []).length); if (nl) return `'${nl.name}' 단원의 회차를 적어 주세요. 예) 1-1~1-5`; }
   if (step === 'units' && missingStart(bf._unitText || '')) return `'${missingStart(bf._unitText).replace(' (시작 쪽?)', '').replace(/\s*\(\d+회차\)$/, '')}' 단원의 시작 쪽을 적어 주세요.`;
   if (step === 'units' && (bf._unitText || '').trim() && !unitsFromForm(bf, Number(bf.total)).length) return '단원은 "단원 이름 시작쪽" 형식으로 한 줄에 하나씩 적어 주세요.';
   if (step === 'days') {

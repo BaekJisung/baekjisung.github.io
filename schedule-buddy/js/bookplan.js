@@ -106,9 +106,10 @@ export function sessionsOf(b) {
 export function buildToc(t) {
   const n1 = Math.max(0, Number(t.n1) || 0), n2 = Math.max(0, Number(t.n2) || 0), n3 = Math.max(0, Number(t.n3) || 0);
   const L = (n) => Array.from({ length: Math.max(0, Number(n) || 0) }, (_, k) => String(k + 1));
-  const rows = t.rows || []; const out = [];
+  const rows = t.rows || []; const out = []; const lv = Number(t.lv) || 0;
+  if (lv === 1) return n3 > 0 ? [{ name: '회차', flat: 1, start: 0, lessons: L(n3) }] : [];
   if (n1 > 0) for (let i = 1; i <= n1; i++) {
-    const r = rows[i - 1] || {}; const c = r.c != null && r.c !== '' ? Math.max(0, Number(r.c) || 0) : n2; const l = r.l != null && r.l !== '' ? r.l : n3;
+    const r = rows[i - 1] || {}; const c = lv === 2 ? 0 : r.c != null && r.c !== '' ? Math.max(0, Number(r.c) || 0) : n2; const l = r.l != null && r.l !== '' ? r.l : n3;
     if (c > 0) for (let j = 1; j <= c; j++) out.push({ name: `${i}단원 ${j}챕터`, un: `${i}-${j}`, group: i, gl: '단원', start: 0, lessons: L(l) });
     else out.push({ name: `${i}단원`, un: `${i}`, group: i, gl: '단원', start: 0, lessons: L(l) });
   } else if (n2 > 0) for (let j = 1; j <= n2; j++) {
@@ -119,15 +120,15 @@ export function buildToc(t) {
 // 이미 있는 단원 목록 → 숫자 입력 칸
 export function tocFromUnits(units) {
   const us = (units || []).filter((u) => (u.lessons || []).length);
-  if (!us.length) return { n1: '', n2: 0, n3: '', rows: [] };
-  if (us.length === 1 && us[0].flat) return { n1: 0, n2: 0, n3: us[0].lessons.length, rows: [] };
+  if (!us.length) return { lv: 0, n1: '', n2: 0, n3: '', rows: [] };
+  if (us.length === 1 && us[0].flat) return { lv: 1, n1: 0, n2: 0, n3: us[0].lessons.length, rows: [] };
   if (us.every((u) => u.group != null)) {
     const gs = [...new Set(us.map((u) => u.group))];
-    if (us[0].gl === '챕터') return { n1: 0, n2: us.length, n3: us[0].lessons.length, rows: us.map((u) => ({ l: u.lessons.length })) };
+    if (us[0].gl === '챕터') return { lv: 2, n1: us.length, n2: 0, n3: 0, rows: us.map((u) => ({ c: 0, l: u.lessons.length })) };
     const rows = gs.map((g) => { const cs = us.filter((u) => u.group === g); const ch = cs.some((u) => /-/.test(u.un || '')); return { c: ch ? cs.length : 0, l: cs[0].lessons.length }; });
-    return { n1: gs.length, n2: rows[0].c, n3: rows[0].l, rows };
+    return { lv: rows.some((r) => r.c > 0) ? 3 : 2, n1: gs.length, n2: 0, n3: 0, rows };
   }
-  return { n1: us.length, n2: 0, n3: us[0].lessons.length, rows: us.map((u) => ({ c: 0, l: u.lessons.length })) };
+  return { lv: 2, n1: us.length, n2: 0, n3: 0, rows: us.map((u) => ({ c: 0, l: u.lessons.length })) };
 }
 
 // 목차 없이 쪽수로만 나누는 교재

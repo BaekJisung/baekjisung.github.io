@@ -846,3 +846,7 @@ button.bd-row.today { background: var(--blue-soft); }
 .fin-head { width: 100%; display: flex; justify-content: space-between; align-items: center; background: none; border: 0; padding: 6px 0; font-size: 16px; font-weight: 600; color: inherit; cursor: pointer; }
 .fin-row { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid #F1F2F4; }
 .fin-row p { margin: 2px 0 0; }
+.t2-lv { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.t2-lv .wz-opt { display: block; text-align: left; }
+.t2-lv .wz-opt b, .t2-lv .wz-opt .lbl { display: block; }
+.t2-lv .wz-opt .lbl { margin-top: 2px; }
