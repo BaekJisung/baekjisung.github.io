@@ -172,7 +172,7 @@ const yesNo = (q, sub, on, act, extra = '') => `<h2 class="wz-q">${q} ${extra}</
   <div class="col-btns"><button class="wz-opt ${on ? 'on' : ''}" data-act="${act}" data-arg="1">네, 켜 주세요</button><button class="wz-opt ${!on ? 'on' : ''}" data-act="${act}" data-arg="0">아니요</button></div>`;
 function stepArrive(fm) {
   return yesNo('시작할 때 도착했는지 아이에게 물을까요?', '학원처럼 가는 곳이면 켜 주세요. 아이가 누르면 부모님께 알림이 가요.', fm.askArrival, 'wzArrive')
-    + (fm.askArrival ? `<h2 class="wz-q" style="margin-top:18px">도착을 알리면 포인트를 줄까요?</h2><div class="row wrap wz-hints">${[0, 5, 10, 20].map((p) => `<button class="chip-sel ${Number(fm.arrivePts || 0) === p ? 'on' : ''}" data-act="wzArrPts" data-arg="${p}">${p ? '+' + p + '점' : '안 줘요'}</button>`).join('')}</div>` : '');
+    + (fm.askArrival ? `<h2 class="wz-q" style="margin-top:18px">도착을 알리면 몇 포인트 줄까요?</h2><input id="wz-arrpts" class="inp big-inp" type="number" inputmode="numeric" min="0" max="1000" placeholder="0" value="${Number(fm.arrivePts) || ''}"><p class="lbl">비워 두면 0점이에요.</p>` : '');
 }
 function stepCam(fm) {
   if (!isPremium()) return `<h2 class="wz-q">완료할 때 카메라로 숙제 확인 ${premiumBadge}</h2><button class="btn soft full" data-act="upsellOpen">🔒 유료 기능이에요</button>`;
@@ -243,6 +243,7 @@ function readWz() {
   if (g('wz-date')) fm.once = g('wz-date').value || fm.once;
   if (g('wz-rfrom')) { fm.rangeFrom = g('wz-rfrom').value; fm.rangeTo = g('wz-rto').value; }
   if (g('wz-points')) fm.points = Number(g('wz-points').value) || 0;
+  if (g('wz-arrpts')) fm.arrivePts = Math.max(0, Number(g('wz-arrpts').value) || 0);
   if (g('wz-note')) fm.note = g('wz-note').value;
   return fm;
 }
@@ -317,8 +318,7 @@ export function wizardHandlers() {
     wzLate: () => { gridTarget()._late = true; rerender(); },
     wzBook: (el) => { const fm = state.ui.form; const id = el.dataset.arg; const l = fm.linkBooks || []; fm.linkBooks = l.includes(id) ? l.filter((x) => x !== id) : [...l, id]; rerender(); },
     wzPoints: (el) => { state.ui.form.points = Number(el.dataset.arg); rerender(); },
-    wzArrive: (el) => { state.ui.form.askArrival = el.dataset.arg === '1'; rerender(); },
-    wzArrPts: (el) => { state.ui.form.arrivePts = Number(el.dataset.arg); rerender(); },
+    wzArrive: (el) => { readWz().askArrival = el.dataset.arg === '1'; rerender(); },
     wzCam: (el) => { state.ui.form.camCheck = el.dataset.arg === '1'; rerender(); },
     wzRide: (el) => { const fm = state.ui.form; const k = el.dataset.arg; const r = fm.ride || { who: '', leads: [10] }; fm.ride = { ...r, who: r.who || state.user.uid, drop: k === 'drop' || k === 'both', pick: k === 'pick' || k === 'both' }; rerender(); },
     wzRideWho: (el) => { const fm = state.ui.form; fm.ride = { ...(fm.ride || {}), who: el.dataset.arg }; rerender(); },
