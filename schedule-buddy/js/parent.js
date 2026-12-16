@@ -372,6 +372,13 @@ function schedTab() {
 const alarmText = (s) => { const l = alarmList(s); return l.length ? '알림 ' + l.map((m) => (m ? m + '분 전' : '정각')).join('·') : '알림 꺼짐'; };
 // 일정 목록에 붙이는 설정 표시: 종류·포인트·사진 확인·도착 확인·픽드랍·교재·메모
 const catEmoji = (s) => { const c = allCats().find((x) => x[0] === s.cat); return c ? ` <span class="s-cat" title="${esc(c[2])}" aria-label="${esc(c[2])}">${esc(c[1])}</span>` : ''; };
+// 같은 문제집 이름은 한 번만: "디딤돌 기본응용 4-1, 디딤돌 기본응용 4-2" → "디딤돌 기본응용 4-1, 4-2"
+export function joinBookNames(names) {
+  const ws = names.map((n) => String(n || '').trim().split(/\s+/));
+  let k = 0;
+  if (ws.length > 1) while (ws.every((w) => w.length > k + 1 && w[k] === ws[0][k])) k++;
+  return ws.map((w, i) => (i && k ? w.slice(k) : w).join(' ')).join(', ');
+}
 function schedTags(s) {
   const t = [];
   const lb = state.books.filter((b) => linkIds(b).includes(s.id)); // 교재가 붙은 일정은 교재 점수·교재 사진 확인을 따라요
@@ -383,7 +390,7 @@ function schedTags(s) {
   const r = s.ride || {};
   if (r.drop || r.pick) t.push('🚗 픽드랍');
   const bks = state.books.filter((b) => linkIds(b).includes(s.id));
-  if (bks.length) t.push('📘 ' + bks.map((b) => esc(b.name)).join(', '));
+  if (bks.length) t.push('📘 ' + esc(joinBookNames(bks.map((b) => b.name))));
   if (s.note) t.push('📝 ' + esc(s.note));
   return t.length ? `<div class="s-tags">${t.map((x) => `<span>${x}</span>`).join('')}</div>` : '';
 }
