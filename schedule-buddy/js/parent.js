@@ -430,7 +430,7 @@ function delSchedSheet() {
   return `<div class="sheet-back" data-act="delClose"></div>
     <div class="sheet" role="dialog" aria-label="일정 삭제">
       <div class="row between"><h2 style="font-size:18px">'${esc(s.title)}' 삭제</h2><button class="icon-btn" data-act="delClose" aria-label="닫기">✕</button></div>
-      <p class="lbl">${(s.days || []).map((x) => DAYS[x]).join('·')} ${esc(s.start || '')}~${esc(s.end || '')}${links.length ? ` · 연결된 교재: ${links.map((b) => esc(b.name)).join(', ')}` : ''}</p>
+      <p class="lbl">${(s.days || []).map((x) => DAYS[x]).join('·')} ${esc(s.start || '')}~${esc(s.end || '')}${links.length ? ` · 연결된 교재: ${esc(joinBookNames(links.map((b) => b.name)))}` : ''}</p>
       ${multi ? `<button class="share-opt" data-act="delDo" data-arg="day"><b>${DAYS[f.day]}요일에서만 빼기</b><span>다른 요일(${s.days.filter((x) => x !== f.day).map((x) => DAYS[x]).join('·')})은 그대로 둬요</span></button>` : ''}
       <button class="share-opt danger" data-act="delDo" data-arg="all"><b>🗑 ${multi ? '모든 요일에서 지우기' : '이 일정 지우기'}</b><span>지우면 되돌릴 수 없어요${links.length ? '. 연결된 교재는 남고 연결만 풀려요' : ''}</span></button>
       <button class="btn soft full" data-act="delClose">취소</button>
