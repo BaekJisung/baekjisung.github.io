@@ -382,7 +382,7 @@ export function planSummary(b) {
 // 교재 회차를 그날 할 일로
 // 미리 할 수 있는 다음 날 (오늘 것이 남아 있으면 오늘 것부터)
 export function nextAhead(b) {
-  if (!hasPlan(b)) return null;
+  if (!hasPlan(b) || b.plan.allowAhead === false) return null;
   const today = ymd(); const a = assignments(b);
   if (a[today]) return null;
   const d = Object.keys(a).filter((x) => x > today).sort()[0];

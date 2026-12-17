@@ -774,7 +774,7 @@ function bookSteps(bf) {
     st.push('split');
     if (bf.split === 'session') st.push('units', 'extras', ...(bf.id ? [] : ['progress'])); // 목차(회차)로: 쪽수는 묻지 않아요
     else if (bf.split === 'page') st.push('pages'); // 쪽수로: 목차는 묻지 않아요
-    st.push('due', 'teacher', 'plan', ...(on ? ['when'] : []));
+    st.push('due', 'teacher', 'plan', ...(on ? ['ahead', 'when'] : []));
   }
   if (on && !isLinked(bf.plan)) st.push('days');
   if (on) st.push('points');
@@ -783,6 +783,8 @@ function bookSteps(bf) {
 }
 function bookInit(bf) {
   if (!bf.plan) bf.plan = { on: !bf.id, week: DEFAULT_WEEK(), extras: [], points: 0, camCheck: true, alarm: true, startDate: ymd() };
+  // 예전에 등록한 교재: 문제집은 미리 하기가 열려 있었고, 매일 하는 교재는 닫혀 있었어요
+  if (bf.id && typeof bf.plan.allowAhead !== 'boolean') bf.plan.allowAhead = bf.kind !== 'daily';
   if (!bf.plan.week) bf.plan.week = DEFAULT_WEEK();
   bf.plan.extras = uniqExtras(bf.plan.extras); // 띄어쓰기만 다른 같은 활동은 하나로
   if (bf.kind === 'daily') { bf.plan.on = true; if (!bf.daily) bf.daily = { per: 10, unit: '쪽', prefix: '', start: '' }; }
@@ -866,7 +868,7 @@ const BK_VIEWS = {
       <div class="wz-sums">
       ${row('종류', daily ? '🔁 매일 하는 교재' : '📚 문제집')}
       ${row('이름', esc(bf.name || ''))}
-      ${daily ? row('미리 하기', p.allowAhead ? '⏩ 허용' : '그날 분량만') : ''}
+      ${daily || p.on ? row('미리 하기', p.allowAhead ? '⏩ 허용' : '그날 분량만') : ''}
       ${daily ? row('하루 분량', `${esc(perText(bf.daily.per, bf.daily.unit || '쪽'))}${bf.daily.start ? ` · ${esc(bf.daily.prefix || '')} ${esc(bf.daily.start)}부터` : ''}`)
         : bf.split === 'session' ? (() => { const pe = previewEnd(bf); return row('목차', `모두 ${pe.total}회차`) + row('끝', bf.plan.noDue ? (pe.last ? `하루 ${Number(bf.plan.perDay) || 1}회차씩 · 이대로면 <b>${fmtMD(pe.last)}</b>에 끝나요` : '—') : fmtMD(bf.due)); })()
         : row('쪽수', `${esc(bf.total)}쪽 (지금 ${esc(bf.done || 0)}쪽)`) + row('끝낼 날', fmtMD(bf.due))}
