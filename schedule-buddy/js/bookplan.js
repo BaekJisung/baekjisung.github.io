@@ -637,3 +637,10 @@ export function targetCheck(b) {
   const oneDates = Object.keys(one).sort();
   return { left, days, need: Math.round(need * 10) / 10, cap, tight: need > cap.value + 0.05, suggest: end, oneEnd: oneDates[oneDates.length - 1] || '' };
 }
+
+// 다 끝낸 교재 (매일 하는 교재는 끝이 없어요)
+export function bookFinished(b) {
+  if (isDaily(b)) return false;
+  if (hasPlan(b)) { const ps = planSummary(b); return !!ps.total && ps.done >= ps.total; }
+  return !!b.total && (b.done || 0) >= b.total;
+}

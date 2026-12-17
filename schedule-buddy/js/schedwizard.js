@@ -1,7 +1,7 @@
 // 일정 추가·수정: 한 화면에 하나씩 고르고 '다음'으로 넘어가는 방식
 // 맨 위에는 말로 넣기 줄이 늘 떠 있어요. 매주 반복이면 요일마다 시간을 표에서 손가락으로 끌어 정해요.
 import { state, rerender, saveSchedule, deleteSchedule, ALARM_OPTS, alarmList, setBookLink, kidDoc, saveKidFields } from './store.js';
-import { linkIds, hasPlan } from './bookplan.js';
+import { linkIds, hasPlan, bookFinished } from './bookplan.js';
 import { esc, toast, DAYS, ymd, parseYmd, fmtMD, icon } from './util.js';
 import { listen, voiceSupported, parseSchedule } from './voice.js';
 import { isPremium, premiumBadge } from './member.js';
@@ -39,7 +39,7 @@ const plain = (fm) => ['school', 'etc'].includes(fm.kind); // 포인트·교재�
 // 이 일정에서 보여 줄 화면 순서
 function steps(fm) {
   const s = ['cat', 'name', 'when', 'time'];
-  if (!isLeisure(fm) && !plain(fm) && state.books.some((b) => b.plan && b.plan.on)) s.push('books');
+  if (!isLeisure(fm) && !plain(fm) && state.books.some((b) => b.plan && b.plan.on && (!bookFinished(b) || (fm.linkBooks || []).includes(b.id)))) s.push('books');
   if (!isLeisure(fm) && !plain(fm) && !(fm.linkBooks || []).length) s.push('points');
   if (!isLeisure(fm) && fm.kind !== 'school') s.push('arrive');
   if (!isLeisure(fm) && !plain(fm)) s.push('cam');
@@ -160,7 +160,7 @@ function timeHead(fm) {
 function stepBooks(fm) {
   const lb = fm.linkBooks || [];
   return `<h2 class="wz-q">이 시간에 할 교재가 있나요?</h2><p class="lbl">여러 권 고를 수 있어요. 없으면 그냥 다음을 누르세요.</p>
-    <div class="col-btns">${state.books.filter((b) => b.plan && b.plan.on).map((b) => `<button class="wz-opt ${lb.includes(b.id) ? 'on' : ''}" data-act="wzBook" data-arg="${esc(b.id)}">📘 ${esc(b.name)}${lb.includes(b.id) ? ' ✓' : ''}</button>`).join('')}</div>
+    <div class="col-btns">${state.books.filter((b) => b.plan && b.plan.on && (!bookFinished(b) || lb.includes(b.id))).map((b) => `<button class="wz-opt ${lb.includes(b.id) ? 'on' : ''}" data-act="wzBook" data-arg="${esc(b.id)}">📘 ${esc(b.name)}${lb.includes(b.id) ? ' ✓' : ''}</button>`).join('')}</div>
     ${lb.length ? '<p class="lbl">고른 교재의 그날 분량이 이 일정 안에 같이 보이고, 포인트는 교재 포인트로 줘요.</p>' : ''}`;
 }
 function stepPoints(fm) {

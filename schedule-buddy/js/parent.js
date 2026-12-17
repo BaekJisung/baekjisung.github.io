@@ -1,4 +1,6 @@
 // 부모 화면
+import { bookFinished } from './bookplan.js';
+export { bookFinished };
 import { kidPushOff, setScheduleDays , sendBack , unapprove, undoDone, markBookFinished, clearBookFinished } from './store.js';
 import { renameMember, ALARM_OPTS, alarmList, setBookLink, reviewable, reviewOf, reviewDefault, setReview, setDailyStart, setTeacherSeen } from './store.js';
 import { state, rerender, saveFamilyFields, saveKidFields, kidDoc, childName, selectKid, readKidCol, setKidDoc, itemsFor, saveSchedule, deleteSchedule, addTask, deleteTask, approve, saveBook, logBook, deleteBook, remapBookComps, bookPlan, parseUnits, unitsToText } from './store.js';
@@ -472,7 +474,7 @@ function scheduleForm() {
       </div>
       <div class="field"><label for="f-note">메모 (선택)</label><input id="f-note" class="inp" value="${esc(fm.note || '')}" placeholder="예: 교재 챙기기" maxlength="60"></div>
       ${fm.type !== 'leisure' && state.books.some((b) => b.plan && b.plan.on) ? (() => { const lb = fm.linkBooks || []; return `<div class="field"><label>이 시간에 할 교재 <span class="opt">(여러 권 고를 수 있어요)</span></label>
-        <div class="row wrap">${state.books.filter((b) => b.plan && b.plan.on).map((b) => `<button class="chip-sel ${lb.includes(b.id) ? 'on' : ''}" data-act="formBook" data-arg="${esc(b.id)}" aria-pressed="${lb.includes(b.id)}">📘 ${esc(b.name)}</button>`).join('')}</div>
+        <div class="row wrap">${state.books.filter((b) => b.plan && b.plan.on && (!bookFinished(b) || lb.includes(b.id))).map((b) => `<button class="chip-sel ${lb.includes(b.id) ? 'on' : ''}" data-act="formBook" data-arg="${esc(b.id)}" aria-pressed="${lb.includes(b.id)}">📘 ${esc(b.name)}</button>`).join('')}</div>
         ${lb.length ? '<p class="lbl">고른 교재는 이 일정 시간에 해요. 그날 분량이 이 일정 안에 같이 보이고, 포인트는 교재 포인트로 줘요.</p>' : ''}</div>`; })() : ''}
       ${fm.type !== 'leisure' && !(fm.linkBooks || []).length ? `<div class="field"><label for="f-points">완료하면 받는 포인트</label><input id="f-points" class="inp" type="number" inputmode="numeric" min="0" max="1000" value="${esc(fm.points ?? 0)}"></div>` : ''}
       ${fm.type !== 'leisure' ? `<div class="row between"><span>시작할 때 도착했는지 아이에게 묻기<br><span class="lbl">학원처럼 가는 곳이면 켜주세요. 아이가 누르면 부모님께 알림이 가요</span></span>
@@ -630,11 +632,6 @@ function aheadText(b, pages) {
   return n > 0 ? `<b class="ahead up">목표보다 ${u(n)} 빨라요</b>` : n < 0 ? `<b class="ahead down">목표보다 ${u(-n)} 늦어요</b>` : '<b class="ahead">목표에 딱 맞아요</b>';
 }
 // ---- 다 끝낸 교재 ----
-export function bookFinished(b) {
-  if (isDaily(b)) return false;
-  if (hasPlan(b)) { const ps = planSummary(b); return !!ps.total && ps.done >= ps.total; }
-  return !!b.total && (b.done || 0) >= b.total;
-}
 const finSeen = new Set();
 // 끝낸 날: 그 교재의 마지막 완료 기록 날짜 (없으면 오늘) → 한 번 저장해 둬요
 function finishDate(b) {
