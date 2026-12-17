@@ -206,11 +206,14 @@ export function bookTableRows(b) {
   if (!rows.length) return { rows, units };
   // 쉬는 기간 줄
   const first = rows[0].date, last = rows[rows.length - 1].date;
-  state.events.forEach((e) => {
-    const sk = (e.skipDates || []).filter((d) => d >= first && d <= last).sort();
-    if (!sk.length) return;
-    rows.push({ date: sk[0], rest: true, title: e.title || '휴식', until: sk[sk.length - 1] });
-  });
+  // 기간이 겹치거나 바로 이어지는 쉬는 일정은 한 줄로 합쳐요
+  const rests = state.events.map((e) => { const sk = (e.skipDates || []).filter((d) => d >= first && d <= last).sort(); return sk.length ? { from: sk[0], until: sk[sk.length - 1], titles: [e.title || '휴식'] } : null; })
+    .filter(Boolean).sort((x, y) => (x.from < y.from ? -1 : 1));
+  const merged = [];
+  rests.forEach((r) => { const m = merged[merged.length - 1];
+    if (m && r.from <= addDays(m.until, 1)) { if (r.until > m.until) m.until = r.until; r.titles.forEach((t) => { if (!m.titles.includes(t)) m.titles.push(t); }); }
+    else merged.push({ ...r, titles: [...r.titles] }); });
+  merged.forEach((m) => rows.push({ date: m.from, rest: true, title: m.titles.join(', '), until: m.until }));
   rows.sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.rest ? -1 : 1));
   return { rows, units };
 }
