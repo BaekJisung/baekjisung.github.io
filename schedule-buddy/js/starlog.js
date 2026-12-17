@@ -9,6 +9,15 @@ function kindOf(l) {
   return { ico: l.status === 'confirmed' ? '✅' : '⏳', tag: l.status === 'confirmed' ? '' : '확인 대기', sign: 1 };
 }
 
+// 선물에 쓴 때: 신청한 날짜·시간, 받은 시간
+const msOf = (v) => (typeof v === 'number' ? v : v && v.toMillis ? v.toMillis() : v && v.seconds ? v.seconds * 1000 : 0);
+function hm(ms) { const d = new Date(ms); const h = d.getHours(); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`; }
+function spendWhen(x) {
+  const a = msOf(x.createdAtMs) || msOf(x.createdAt); if (!a) return '';
+  const d = new Date(a); const p = msOf(x.paidAtMs) || msOf(x.paidAt);
+  const pd = p ? new Date(p) : null; const same = pd && pd.toDateString() === d.toDateString();
+  return `<span class="sl-when">${d.getMonth() + 1}월 ${d.getDate()}일 ${hm(a)} 신청${p ? ` · ${same ? '' : `${pd.getMonth() + 1}월 ${pd.getDate()}일 `}${hm(p)} 받음` : ''}</span>`;
+}
 export function starLogSheet(kid) {
   const f = state.ui.starLog; if (!f) return '';
   const u = (n) => (kid ? `⭐${n.toLocaleString()}` : `${n.toLocaleString()}점`);
@@ -33,7 +42,7 @@ export function starLogSheet(kid) {
       <div class="seg sl-seg">${[['all', '전체'], ['earn', '받은 것'], ['spend', '쓴 것']].map(([k, l]) => `<button class="${f === k ? 'on' : ''}" data-act="starFilter" data-arg="${k}">${l}</button>`).join('')}</div>
       <div class="sl-list">
         ${groups.length ? groups.map((g) => `<p class="sl-day">${dayLbl(g.d)}</p>${g.items.map((x) => `<div class="sl-row ${x.k.sign < 0 ? 'minus' : ''} ${x.status === 'pending' || x.status === 'requested' ? 'wait' : ''}">
-          <span class="sl-ico">${x.k.ico}</span><span class="grow">${esc(x.reason || x.title || (x.k.sign < 0 ? '선물' : '할 일'))}${x.k.tag ? ` <span class="sl-tag">${x.k.tag}</span>` : ''}</span>
+          <span class="sl-ico">${x.k.ico}</span><span class="grow">${esc(x.reason || x.title || (x.k.sign < 0 ? '선물' : '할 일'))}${x.k.tag ? ` <span class="sl-tag">${x.k.tag}</span>` : ''}${x.k.sign < 0 ? spendWhen(x) : ''}</span>
           <b>${x.k.sign < 0 ? '−' : '+'}${u(x.amt)}</b></div>`).join('')}`).join('')
           : '<p class="lbl" style="text-align:center;margin:24px 0">아직 내역이 없어요</p>'}
       </div>

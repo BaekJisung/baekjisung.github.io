@@ -458,7 +458,7 @@ export async function redeem(menuItem) {
   });
   notifyParent(`🎁 ${childName()} 보상 교환 요청`, `${menuItem.cost}점으로 '${menuItem.name}' 받고 싶어요`, 'redeem');
 }
-export const markPaid = (ledgerId) => updateDoc(ref('ledger', ledgerId), { status: 'paid', paidAt: serverTimestamp() });
+export const markPaid = (ledgerId) => updateDoc(ref('ledger', ledgerId), { status: 'paid', paidAt: serverTimestamp(), paidAtMs: Date.now() });
 export const cancelRedeem = (ledgerId) => deleteDoc(ref('ledger', ledgerId));
 
 // ---- 위시리스트 ----
